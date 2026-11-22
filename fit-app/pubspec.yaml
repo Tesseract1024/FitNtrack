@@ -1,0 +1,39 @@
+name: fit_n_track
+description: Fit N Track - coaching app for clients and the coach.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.5.0
+
+# Packages are added with `flutter pub add` (see README) so you always get the
+# newest versions that fit your Flutter SDK.
+dependencies:
+  connectivity_plus: ^7.3.2
+  dio: ^5.11.1
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  flutter_secure_storage: ^11.2.0
+  go_router: ^18.1.4
+  # Steps on Home: Health Connect (Android) and Apple Health (iOS), read only.
+  health: ^13.1.0
+  shared_preferences: ^2.5.6
+  url_launcher: ^6.3.3
+  # Exercise demos play inside the app (never hand off to the YouTube app).
+  webview_flutter: ^4.13.0
+  youtube_player_iframe: ^6.0.4
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
+  fonts:
+    - family: Archivo
+      fonts:
+        - asset: assets/fonts/Archivo.ttf

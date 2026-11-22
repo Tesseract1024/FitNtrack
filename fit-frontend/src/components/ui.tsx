@@ -1,0 +1,199 @@
+'use client';
+
+import clsx from 'clsx';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { initials } from '@/lib/format';
+
+export function PageHeader({ title, note, actions }: { title: string; note?: ReactNode; actions?: ReactNode }) {
+  return (
+    <header className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div className="min-w-0">
+        <h1 className="page-title">{title}</h1>
+        {note ? <p className="muted mt-1.5 max-w-[60ch]">{note}</p> : null}
+      </div>
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+    </header>
+  );
+}
+
+export function Field({ label, hint, error, children, className }: { label: string; hint?: string; error?: string; children: ReactNode; className?: string }) {
+  return (
+    <label className={clsx('block', className)}>
+      <span className="label mb-1 block">{label}</span>
+      {children}
+      {error ? <span className="mt-1 block text-[0.8rem] text-red">{error}</span> : hint ? <span className="faint mt-1 block text-[0.8rem]">{hint}</span> : null}
+    </label>
+  );
+}
+
+export type Tone = 'green' | 'yellow' | 'red' | 'blue' | 'none';
+export const Plate = ({ tone, className }: { tone: Tone; className?: string }) => <span aria-hidden className={clsx('plate', `plate-${tone}`, className)} />;
+export const Chip = ({ tone = 'grey', children }: { tone?: 'green' | 'yellow' | 'red' | 'blue' | 'grey'; children: ReactNode }) => (
+  <span className={clsx('chip', `chip-${tone}`)}>{children}</span>
+);
+
+export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
+  return (
+    <span
+      aria-hidden
+      style={{ width: size, height: size, fontSize: size * 0.38 }}
+      className="inline-flex flex-none items-center justify-center rounded-full bg-blue-tint font-bold text-blue-deep"
+    >
+      {initials(name)}
+    </span>
+  );
+}
+
+export function Skeleton({ className }: { className?: string }) {
+  return <div aria-hidden className={clsx('animate-pulse rounded bg-[#e8eae4]', className)} />;
+}
+
+export function LoadingRows({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className="space-y-3 p-4" aria-busy="true" aria-label="Loading">
+      {Array.from({ length: rows }).map((_, i) => (
+        <Skeleton key={i} className="h-5" />
+      ))}
+    </div>
+  );
+}
+
+export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="px-6 py-12 text-center">
+      <p className="font-semibold">{title}</p>
+      {children ? <p className="muted mx-auto mt-1 max-w-[46ch] text-sm">{children}</p> : null}
+      {action ? <div className="mt-4">{action}</div> : null}
+    </div>
+  );
+}
+
+export function ErrorNote({ error, retry }: { error: unknown; retry?: () => void }) {
+  const text = error instanceof Error ? error.message : 'Something went wrong.';
+  return (
+    <div role="alert" className="flex items-start gap-3 rounded-[var(--radius-panel)] border border-[#e8c3be] bg-red-tint px-4 py-3 text-sm">
+      <Plate tone="red" className="mt-0.5" />
+      <div className="flex-1">
+        <p>{text}</p>
+      </div>
+      {retry ? (
+        <button className="btn btn-text" onClick={retry}>
+          Try again
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** Native <dialog>: focus trap, escape and backdrop come from the browser. */
+export function Sheet({ open, onClose, title, children, wide, footer }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean; footer?: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) {
+      d.showModal();
+      // Start on the first field, not on the Close button.
+      const first = d.querySelector<HTMLElement>('input:not([readonly]), textarea, select');
+      (first ?? d).focus();
+    }
+    if (!open && d.open) d.close();
+  }, [open]);
+  return (
+    <dialog
+      ref={ref}
+      tabIndex={-1}
+      className={clsx('sheet', wide && 'wide')}
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose();
+      }}
+    >
+      {open ? (
+        <div className="flex max-h-[calc(100vh-3rem)] flex-col">
+          <div className="flex items-center justify-between gap-4 border-b border-rule px-5 py-4">
+            <h2 className="section-title">{title}</h2>
+            <button className="btn btn-text" onClick={onClose} aria-label="Close">
+              Close
+            </button>
+          </div>
+          <div className="overflow-y-auto px-5 py-5">{children}</div>
+          {footer ? <div className="flex justify-end gap-2 border-t border-rule bg-[#fafaf8] px-5 py-3">{footer}</div> : null}
+        </div>
+      ) : null}
+    </dialog>
+  );
+}
+
+export function ConfirmSheet({
+  open, onClose, title, body, confirmLabel, danger, busy, onConfirm,
+}: { open: boolean; onClose: () => void; title: string; body: ReactNode; confirmLabel: string; danger?: boolean; busy?: boolean; onConfirm: () => void }) {
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={title}
+      footer={
+        <>
+          <button className="btn btn-quiet" onClick={onClose}>Cancel</button>
+          <button className={clsx('btn', danger ? 'btn-danger' : 'btn-primary')} disabled={busy} onClick={onConfirm}>
+            {busy ? 'Working…' : confirmLabel}
+          </button>
+        </>
+      }
+    >
+      <div className="muted">{body}</div>
+    </Sheet>
+  );
+}
+
+export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { id: T; label: string; count?: number }[] }) {
+  return (
+    <div role="tablist" className="mb-6 flex gap-5 overflow-x-auto border-b border-rule">
+      {items.map((t) => (
+        <button
+          key={t.id}
+          role="tab"
+          aria-selected={value === t.id}
+          onClick={() => onChange(t.id)}
+          className={clsx(
+            '-mb-px whitespace-nowrap border-b-2 pb-2.5 pt-1 text-[0.93rem] font-semibold',
+            value === t.id ? 'border-blue text-ink' : 'border-transparent text-ink-2 hover:text-ink',
+          )}
+        >
+          {t.label}
+          {t.count ? <span className="ml-1.5 rounded-full bg-blue-tint px-1.5 py-px text-xs text-blue-deep">{t.count}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Pager({ page, totalPages, onPage }: { page: number; totalPages: number; onPage: (p: number) => void }) {
+  if (totalPages <= 1) return null;
+  return (
+    <div className="flex items-center justify-between border-t border-rule px-4 py-3 text-sm">
+      <span className="muted">Page {page} of {totalPages}</span>
+      <div className="flex gap-2">
+        <button className="btn btn-quiet btn-sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
+        <button className="btn btn-quiet btn-sm" disabled={page >= totalPages} onClick={() => onPage(page + 1)}>Next</button>
+      </div>
+    </div>
+  );
+}
+
+/** Small value-with-label pair used in client summaries. */
+export function Figure({ label, value, unit, tone }: { label: string; value: ReactNode; unit?: string; tone?: Tone }) {
+  return (
+    <div className="min-w-0">
+      <div className="flex items-center gap-2">
+        {tone ? <Plate tone={tone} className="!h-4" /> : null}
+        <span className="label">{label}</span>
+      </div>
+      <p className="mt-0.5 text-[1.55rem] font-bold leading-tight" style={{ fontStretch: '82%' }}>
+        {value}
+        {unit ? <span className="faint ml-1 text-sm font-semibold">{unit}</span> : null}
+      </p>
+    </div>
+  );
+}

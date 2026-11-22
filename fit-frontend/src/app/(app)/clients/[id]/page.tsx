@@ -1,0 +1,175 @@
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState, type FormEvent } from 'react';
+import { DEFAULT_PASSWORD_SUFFIX, defaultPassword, LoginDetailsPanel, statusLabel, statusTone, suggestUsername, usernameProblem } from '@/components/client-bits';
+import { useToast } from '@/components/toast';
+import { Chip, ConfirmSheet, ErrorNote, Field, Figure, LoadingRows, PageHeader, Sheet, Skeleton, Tabs } from '@/components/ui';
+import { del, errorText, get, post } from '@/lib/api';
+import { fmtDayYear } from '@/lib/format';
+import type { Client, ClientOverview, LoginDetails, UsernameType } from '@/lib/types';
+import { OverviewTab } from './tab-overview';
+import { TrainingTab } from './tab-training';
+import { CheckinsTab } from './tab-checkins';
+import { ProgressTab } from './tab-progress';
+import { NotesTab, ProfileTab } from './tab-notes';
+
+type TabId = 'overview' | 'training' | 'checkins' | 'progress' | 'notes' | 'profile';
+
+const USERNAME_KIND: Record<UsernameType, string> = { CUSTOM: 'custom', EMAIL: 'their email', PHONE: 'their mobile number' };
+
+/** For clients added through the old invite link, who never got a login. */
+function SetUpLoginSheet({ open, clientId, fullName, onClose, onDone }: {
+  open: boolean; clientId: string; fullName: string; onClose: () => void; onDone: (d: LoginDetails) => void;
+}) {
+  const [username, setUsername] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { if (open) { setUsername(suggestUsername(fullName)); setError(null); } }, [open, fullName]);
+  const problem = usernameProblem(username);
+  const save = useMutation({
+    mutationFn: () => post<LoginDetails>(`admin/clients/${clientId}/reset-password`, { username }),
+    onSuccess: onDone,
+    onError: (e) => setError(errorText(e)),
+  });
+  const submit = (e: FormEvent) => { e.preventDefault(); setError(null); save.mutate(); };
+  return (
+    <Sheet open={open} onClose={onClose} title="Set up login">
+      <form onSubmit={submit} className="space-y-4">
+        <p className="muted text-sm">{fullName} was added with an invitation link and has no login yet. Give them a username. Their starting password is the username followed by <span className="font-semibold text-ink">{DEFAULT_PASSWORD_SUFFIX}</span></p>
+        <Field label="Username" error={problem ?? undefined} hint={username ? `Starting password: ${defaultPassword(username)}` : undefined}>
+          <input className="input" required autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false} value={username}
+            onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, ''))} />
+        </Field>
+        {error ? <p role="alert" className="rounded-[var(--radius-control)] bg-red/10 px-3 py-2 text-sm text-red">{error}</p> : null}
+        <div className="flex justify-end gap-2 pt-2">
+          <button type="button" className="btn btn-quiet" onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" disabled={save.isPending || !username || !!problem}>{save.isPending ? 'Saving…' : 'Create login'}</button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}
+
+function Inner() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const sp = useSearchParams();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const tab = (sp.get('tab') as TabId) || 'overview';
+  const [confirm, setConfirm] = useState<null | 'suspend' | 'remove' | 'reset'>(null);
+  const [login, setLogin] = useState<{ details: LoginDetails; intro: string } | null>(null);
+  const [settingUp, setSettingUp] = useState(false);
+
+  const overview = useQuery({ queryKey: ['client-overview', id], queryFn: () => get<ClientOverview>(`admin/dashboard/clients/${id}`), retry: false });
+  const c = overview.data?.client;
+
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['client-overview', id] });
+    qc.invalidateQueries({ queryKey: ['clients'] });
+    qc.invalidateQueries({ queryKey: ['overview'] });
+  };
+
+  const act = useMutation({
+    mutationFn: async (what: 'suspend' | 'reactivate' | 'remove' | 'reset') => {
+      switch (what) {
+        case 'suspend': return post(`admin/clients/${id}/suspend`);
+        case 'reactivate': return post(`admin/clients/${id}/reactivate`);
+        case 'remove': return del(`admin/clients/${id}`);
+        case 'reset': return post<LoginDetails>(`admin/clients/${id}/reset-password`, {});
+      }
+    },
+    onSuccess: (data, what) => {
+      refresh();
+      setConfirm(null);
+      if (what === 'remove') { toast.ok('Client removed'); router.replace('/clients'); }
+      else if (what === 'suspend') toast.ok('Client suspended. They are signed out of the app.');
+      else if (what === 'reactivate') toast.ok('Client reactivated');
+      else if (what === 'reset') {
+        setLogin({ details: data as LoginDetails, intro: 'The password is back to the default and the client is signed out everywhere. Share the details again.' });
+      }
+    },
+    onError: toast.error,
+  });
+
+  if (overview.isError) return <><Link href="/clients" className="btn btn-text mb-4 -ml-2">All clients</Link><ErrorNote error={overview.error} retry={() => overview.refetch()} /></>;
+
+  const o = overview.data;
+  const setTab = (t: TabId) => router.replace(`/clients/${id}?tab=${t}`, { scroll: false });
+
+  return (
+    <>
+      <Link href="/clients" className="btn btn-text -ml-2 mb-3">All clients</Link>
+      {!c ? (
+        <div className="mb-8 space-y-3"><Skeleton className="h-9 w-64" /><Skeleton className="h-4 w-80" /></div>
+      ) : (
+        <PageHeader
+          title={c.fullName}
+          note={<span className="flex flex-wrap items-center gap-x-3 gap-y-1"><Chip tone={statusTone(c.status)}>{statusLabel(c.status)}</Chip>{c.username ? <span>Signs in as <span className="font-semibold text-ink">{c.username}</span>{c.usernameType !== 'CUSTOM' ? <span className="faint"> ({USERNAME_KIND[c.usernameType]})</span> : null}</span> : null}{c.usingDefaultPassword ? <Chip tone="yellow">Default password</Chip> : null}<span>{c.email}</span>{c.phone ? <span>{c.phone}</span> : null}<span className="faint">Joined {fmtDayYear(c.createdAt)}</span></span>}
+          actions={
+            <>
+              {c.status === 'INVITED' ? <button className="btn btn-primary" onClick={() => setSettingUp(true)}>Set up login</button> : null}
+              {c.status === 'ACTIVE' ? <Link href={`/messages?client=${c.id}`} className="btn btn-primary">Message</Link> : null}
+              <Link href={`/tracker?client=${c.id}`} className="btn btn-quiet">Tracker</Link>
+              {c.status === 'ACTIVE' ? <button className="btn btn-quiet" onClick={() => setConfirm('reset')}>Reset password</button> : null}
+              {c.status === 'ACTIVE' ? <button className="btn btn-quiet" onClick={() => setConfirm('suspend')}>Suspend</button> : null}
+              {c.status === 'SUSPENDED' ? <button className="btn btn-primary" disabled={act.isPending} onClick={() => act.mutate('reactivate')}>Reactivate</button> : null}
+              <button className="btn btn-danger" onClick={() => setConfirm('remove')}>Remove</button>
+            </>
+          }
+        />
+      )}
+
+      {o ? (
+        <div className="mb-8 grid grid-cols-2 gap-x-8 gap-y-5 border-y border-rule py-5 sm:grid-cols-4">
+          <Figure label="Workouts, 30 days" tone={o.last30Days.workouts.adherencePct === null ? 'none' : o.last30Days.workouts.adherencePct >= 75 ? 'green' : o.last30Days.workouts.adherencePct >= 40 ? 'yellow' : 'red'}
+            value={o.last30Days.workouts.adherencePct === null ? 'No plan' : `${o.last30Days.workouts.completed} of ${o.last30Days.workouts.scheduled}`} />
+          <Figure label="Daily check-ins" value={`${o.last30Days.checkins.compliancePct}%`} unit="of days" />
+          <Figure label="Current streak" value={o.streakDays} unit={o.streakDays === 1 ? 'day' : 'days'} />
+          <Figure label="Weight" value={o.weight.currentKg ?? 'Not logged'} unit={o.weight.currentKg ? 'kg' : undefined} />
+        </div>
+      ) : null}
+
+      <Tabs<TabId> value={tab} onChange={setTab} items={[
+        { id: 'overview', label: 'Overview' },
+        { id: 'training', label: 'Training' },
+        { id: 'checkins', label: 'Check-ins', count: o?.unreviewedCheckins },
+        { id: 'progress', label: 'Progress' },
+        { id: 'notes', label: 'Coach notes' },
+        { id: 'profile', label: 'Profile' },
+      ]} />
+
+      {!o ? <LoadingRows /> : tab === 'overview' ? <OverviewTab o={o} onTab={setTab} /> : tab === 'training' ? <TrainingTab clientId={id} o={o} /> : tab === 'checkins' ? <CheckinsTab clientId={id} />
+        : tab === 'progress' ? <ProgressTab clientId={id} o={o} /> : tab === 'notes' ? <NotesTab clientId={id} /> : <ProfileTab client={o.client as Client} onSaved={refresh} />}
+
+      <ConfirmSheet open={confirm === 'suspend'} onClose={() => setConfirm(null)} title="Suspend this client?" confirmLabel="Suspend" busy={act.isPending} onConfirm={() => act.mutate('suspend')}
+        body="They are signed out and cannot use the app until you reactivate them. Their history is kept." />
+      <ConfirmSheet open={confirm === 'reset'} onClose={() => setConfirm(null)} title="Reset password?" confirmLabel="Reset password" busy={act.isPending} onConfirm={() => act.mutate('reset')}
+        body={`The client is signed out on every device and their password goes back to: ${defaultPassword(c?.username ?? 'username')}`} />
+      <ConfirmSheet open={confirm === 'remove'} onClose={() => setConfirm(null)} title={`Remove ${c?.fullName ?? 'this client'}?`} danger confirmLabel="Remove client" busy={act.isPending} onConfirm={() => act.mutate('remove')}
+        body="They can no longer sign in and disappear from your lists. Their logged history is kept in the database." />
+      <Sheet open={!!login} onClose={() => setLogin(null)} title="Login details" footer={<button className="btn btn-primary" onClick={() => setLogin(null)}>Done</button>}>
+        {login && c ? <LoginDetailsPanel login={login.details} name={c.fullName} intro={login.intro} /> : null}
+      </Sheet>
+      {c ? (
+        <SetUpLoginSheet
+          open={settingUp}
+          clientId={id}
+          fullName={c.fullName}
+          onClose={() => setSettingUp(false)}
+          onDone={(details) => {
+            setSettingUp(false);
+            refresh();
+            setLogin({ details, intro: `${c.fullName} can sign in to the app now. Share these details with them.` });
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+export default function ClientPage() {
+  return <Suspense><Inner /></Suspense>;
+}

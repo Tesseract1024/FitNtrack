@@ -1,0 +1,119 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/archivo/wdth.css';
+
+/*
+  Fit N Track admin.
+  Colour comes from competition weight plates: green is on track, yellow is due,
+  red needs attention, blue is the action colour. Everything else is paper and ink.
+*/
+@theme {
+  --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-paper: #f3f4f1;
+  --color-surface: #ffffff;
+  --color-ink: #17233b;
+  --color-ink-2: #566175;
+  --color-ink-3: #838c9b;
+  --color-rule: #dfe2dc;
+  --color-rule-strong: #c5c9c1;
+
+  --color-blue: #2b50c4;
+  --color-blue-deep: #203f9e;
+  --color-blue-tint: #e7ecfa;
+  --color-green: #2c7a4d;
+  --color-green-tint: #e1f0e7;
+  --color-yellow: #d9a514;
+  --color-yellow-tint: #fbf0cd;
+  --color-red: #c0352b;
+  --color-red-tint: #f8e2df;
+
+  --radius-control: 6px;
+  --radius-panel: 10px;
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+  body { min-height: 100vh; }
+  h1, h2, h3 { font-stretch: 78%; font-weight: 700; letter-spacing: -0.005em; line-height: 1.1; }
+  ::selection { background: var(--color-blue-tint); }
+  :focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; border-radius: 3px; }
+  button, a, input, select, textarea { transition: background-color 120ms, border-color 120ms, color 120ms; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+}
+
+@layer components {
+  .page-title { font-size: 2rem; font-stretch: 75%; }
+  .section-title { font-size: 1.15rem; font-stretch: 80%; }
+  .muted { color: var(--color-ink-2); }
+  .faint { color: var(--color-ink-3); }
+  .label { font-size: 0.8rem; font-weight: 600; color: var(--color-ink-2); }
+
+  .input {
+    width: 100%; background: var(--color-surface); border: 1px solid var(--color-rule-strong);
+    border-radius: var(--radius-control); padding: 0.5rem 0.65rem; font: inherit; color: inherit;
+    min-height: 2.35rem;
+  }
+  .input::placeholder { color: var(--color-ink-3); }
+  .input:hover { border-color: var(--color-ink-3); }
+  .input:focus { border-color: var(--color-blue); outline: 2px solid var(--color-blue-tint); outline-offset: 0; }
+  .input[aria-invalid='true'] { border-color: var(--color-red); }
+  textarea.input { min-height: 5rem; resize: vertical; line-height: 1.45; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+    min-height: 2.35rem; padding: 0 0.95rem; border-radius: var(--radius-control);
+    font-weight: 600; font-size: 0.9rem; cursor: pointer; border: 1px solid transparent; white-space: nowrap;
+  }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: var(--color-blue); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--color-blue-deep); }
+  .btn-quiet { background: var(--color-surface); border-color: var(--color-rule-strong); color: var(--color-ink); }
+  .btn-quiet:hover:not(:disabled) { border-color: var(--color-ink-3); background: #fafaf8; }
+  .btn-text { color: var(--color-blue); padding: 0 0.3rem; min-height: 1.8rem; }
+  .btn-text:hover:not(:disabled) { text-decoration: underline; }
+  .btn-danger { background: var(--color-surface); border-color: var(--color-rule-strong); color: var(--color-red); }
+  .btn-danger:hover:not(:disabled) { background: var(--color-red-tint); border-color: var(--color-red); }
+  .btn-sm { min-height: 1.9rem; padding: 0 0.65rem; font-size: 0.82rem; }
+
+  .panel { background: var(--color-surface); border: 1px solid var(--color-rule); border-radius: var(--radius-panel); }
+
+  /* Ruled lists, the main way data is shown */
+  .ledger { width: 100%; border-collapse: collapse; }
+  .ledger th { text-align: left; font-size: 0.8rem; font-weight: 600; color: var(--color-ink-2); padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--color-rule-strong); white-space: nowrap; }
+  .ledger td { padding: 0.7rem 0.75rem; border-bottom: 1px solid var(--color-rule); vertical-align: middle; }
+  .ledger tbody tr:last-child td { border-bottom: 0; }
+  .ledger tbody tr.row-link { position: relative; }
+  .ledger tbody tr.row-link:hover { background: #f8f9f6; cursor: pointer; }
+  .ledger .num { text-align: right; }
+
+  /* The plate: a slim coloured bar that carries status */
+  .plate { display: inline-block; width: 5px; height: 1.35rem; border-radius: 2px; flex: none; }
+  .plate-green { background: var(--color-green); }
+  .plate-yellow { background: var(--color-yellow); }
+  .plate-red { background: var(--color-red); }
+  .plate-blue { background: var(--color-blue); }
+  .plate-none { background: var(--color-rule-strong); }
+
+  .chip { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.78rem; font-weight: 600; padding: 0.12rem 0.55rem; border-radius: 999px; }
+  .chip-green { background: var(--color-green-tint); color: #1d5a37; }
+  .chip-yellow { background: var(--color-yellow-tint); color: #7a5a00; }
+  .chip-red { background: var(--color-red-tint); color: #8f2119; }
+  .chip-blue { background: var(--color-blue-tint); color: var(--color-blue-deep); }
+  .chip-grey { background: #eceee9; color: var(--color-ink-2); }
+}
+
+dialog.sheet {
+  margin: auto; border: 0; border-radius: var(--radius-panel); padding: 0; width: min(34rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 3rem); background: var(--color-surface); color: var(--color-ink);
+  box-shadow: 0 18px 50px rgba(23, 35, 59, 0.28);
+}
+dialog.sheet.wide { width: min(52rem, calc(100vw - 2rem)); }
+dialog.sheet::backdrop { background: rgba(23, 35, 59, 0.45); }

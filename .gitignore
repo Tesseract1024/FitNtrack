@@ -1,0 +1,86 @@
+# ---------------------------------------------------------------------------
+# Fit N Track - repository-wide ignores
+# Applies to fit-backend/, fit-frontend/ and fit-app/.
+# Each sub-project may add its own .gitignore for extra rules.
+# ---------------------------------------------------------------------------
+
+# === SECRETS - never commit these ==========================================
+# Real configuration: database URLs, JWT secrets, API keys, passwords.
+.env
+.env.*
+*.env
+# ...but the committed templates are safe and must stay tracked:
+!.env.example
+!.env.template
+!.env.sample
+
+# Credentials, certificates and keys
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+*service-account*.json
+*credentials*.json
+secrets/
+.secrets/
+
+# Android/Flutter signing - committing these lets anyone publish as you
+key.properties
+**/android/key.properties
+**/android/app/upload-keystore.jks
+
+# === Node / JavaScript (backend + frontend) ================================
+node_modules/
+dist/
+build/
+out/
+.next/
+.nuxt/
+coverage/
+*.tsbuildinfo
+.npm/
+.eslintcache
+.turbo/
+.vercel/
+
+# === Flutter / Dart (fit-app) ==============================================
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+**/ios/Pods/
+**/ios/.symlinks/
+**/android/.gradle/
+**/android/local.properties
+*.iml
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# === Logs and temp files ===================================================
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.pid
+*.tmp
+tmp/
+
+# === Editors and OS ========================================================
+.vscode/
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/

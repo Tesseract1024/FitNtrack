@@ -1,0 +1,384 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/common.dart';
+import '../../core/widgets/plate.dart';
+import '../auth/session_controller.dart';
+import '../client/profile/change_password_sheet.dart';
+import '../notifications/notifications.dart';
+import 'data/coach_models.dart';
+import 'data/coach_providers.dart';
+import 'widgets/coach_widgets.dart';
+
+const _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+class CoachTodayScreen extends ConsumerWidget {
+  const CoachTodayScreen({super.key});
+
+  Future<void> _refresh(WidgetRef ref) async {
+    ref.invalidate(overviewProvider);
+    ref.invalidate(activityProvider);
+    ref.invalidate(unreadCountProvider);
+    try {
+      await Future.wait([ref.read(overviewProvider.future), ref.read(activityProvider.future)]);
+    } catch (_) {
+      // Each section shows its own error.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final coach = ref.watch(sessionProvider.select((s) => s.user));
+    final overview = ref.watch(overviewProvider);
+    final now = DateTime.now();
+    final side = math.max(16.0, (MediaQuery.sizeOf(context).width - 760) / 2);
+
+    return SafeArea(
+      bottom: false,
+      child: RefreshIndicator(
+        onRefresh: () => _refresh(ref),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(side, 16, side, 24),
+          children: [
+            Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${_weekdays[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}',
+                      style: AppText.label.copyWith(color: p.muted)),
+                  const SizedBox(height: 2),
+                  Text('Today', style: AppText.display),
+                ]),
+              ),
+              const NotificationBell(),
+              const SizedBox(width: 4),
+              Semantics(
+                button: true,
+                label: 'Account',
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => _account(context, ref),
+                  child: Initials(name: coach?.fullName ?? 'Coach', size: 44),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 18),
+            overview.when(
+              loading: () => const _Loading(),
+              error: (e, _) => SizedBox(height: 260, child: ErrorView(error: e, onRetry: () => ref.invalidate(overviewProvider))),
+              data: (o) => _Body(o: o),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _account(BuildContext context, WidgetRef ref) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        final u = ref.read(sessionProvider).user;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(u?.fullName ?? 'Coach', style: AppText.title),
+              Text(u?.email ?? '', style: AppText.body.copyWith(color: ctx.palette.muted)),
+              const SizedBox(height: 16),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  showChangePassword(context);
+                },
+                icon: const Icon(Icons.lock_outline_rounded),
+                label: const Text('Change password'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  ref.read(sessionProvider.notifier).signOut();
+                },
+                icon: const Icon(Icons.logout_rounded),
+                label: const Text('Sign out'),
+              ),
+            ]),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _Body extends ConsumerWidget {
+  const _Body({required this.o});
+  final Overview o;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      LayoutBuilder(builder: (context, c) {
+        final cols = c.maxWidth >= 560 ? 4 : 2;
+        final tiles = [
+          FigureTile(
+            label: 'Trained today, of ${plural(o.activeClients, 'client')}',
+            value: '${o.trainedToday}',
+            color: o.trainedToday > 0 ? p.good : null,
+          ),
+          FigureTile(
+            label: o.checkinsPending > 0 ? 'Checked in today, ${o.checkinsPending} pending' : 'Checked in today',
+            value: '${o.checkinsToday}',
+          ),
+          FigureTile(
+            label: 'Waiting for your review',
+            value: '${o.reviewQueue}',
+            color: o.reviewQueue > 0 ? p.dueText : null,
+            onTap: () => context.go('/coach/checkins'),
+          ),
+          FigureTile(label: 'Workouts in the last 7 days', value: '${o.workoutsWeek}'),
+        ];
+        const gap = 12.0;
+        final w = (c.maxWidth - gap * (cols - 1)) / cols;
+        return Wrap(spacing: gap, runSpacing: gap, children: [for (final t in tiles) SizedBox(width: w, child: t)]);
+      }),
+      const SizedBox(height: 20),
+      _NeedsYou(o: o),
+      const SizedBox(height: 12),
+      SectionHeader('Clients', action: TextButton(onPressed: () => context.go('/coach/clients'), child: const Text('See all'))),
+      if (o.roster.isEmpty)
+        AppCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('No active clients yet', style: AppText.bodyStrong),
+            const SizedBox(height: 4),
+            Text('Add a client and share their username and password with them.', style: AppText.body.copyWith(color: p.muted, fontSize: 15)),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: () => context.go('/coach/clients?add=1'), child: const Text('Add a client')),
+          ]),
+        )
+      else
+        AppCard(
+          padding: EdgeInsets.zero,
+          child: Column(children: [
+            for (var i = 0; i < o.roster.length; i++) ...[
+              if (i > 0) Divider(height: 1, color: p.line, indent: 16, endIndent: 16),
+              _RosterTile(r: o.roster[i]),
+            ],
+          ]),
+        ),
+      const SizedBox(height: 10),
+      Wrap(spacing: 14, runSpacing: 6, children: [
+        const _Legend(status: PlateStatus.onTrack, text: 'Active today'),
+        const _Legend(status: PlateStatus.due, text: 'Nothing logged yet'),
+        const _Legend(status: PlateStatus.attention, text: 'Quiet 3+ days'),
+      ]),
+      const SizedBox(height: 20),
+      const SectionHeader('Recent activity'),
+      const _Activity(),
+    ]);
+  }
+}
+
+class _NeedsYou extends StatelessWidget {
+  const _NeedsYou({required this.o});
+  final Overview o;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final items = <(PlateStatus, String, VoidCallback)>[
+      if (o.reviewQueue > 0)
+        (PlateStatus.due, '${plural(o.reviewQueue, 'check-in')} waiting for review', () => context.go('/coach/checkins')),
+      for (final q in o.needsAttention)
+        (
+          PlateStatus.attention,
+          '${q.fullName} has been quiet ${q.daysSinceActivity == null ? 'since joining' : 'for ${plural(q.daysSinceActivity!, 'day')}'}',
+          () => context.push('/coach/clients/${q.id}'),
+        ),
+      if (o.withoutProgram > 0)
+        (PlateStatus.due, '${plural(o.withoutProgram, 'client')} without a program', () => context.go('/coach/clients')),
+      if (o.invitedClients > 0)
+        (PlateStatus.none, '${plural(o.invitedClients, 'client')} without a login yet', () => context.go('/coach/clients')),
+    ];
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SectionHeader('Needs you'),
+      if (items.isEmpty)
+        AppCard(
+          child: Row(children: [
+            IconTile(icon: Icons.check_rounded, color: p.good, size: 44),
+            const SizedBox(width: 14),
+            Expanded(child: Text('Nothing needs you right now.', style: AppText.bodyStrong)),
+          ]),
+        )
+      else
+        AppCard(
+          padding: EdgeInsets.zero,
+          child: Column(children: [
+            for (var i = 0; i < items.length; i++) ...[
+              if (i > 0) Divider(height: 1, color: p.line, indent: 16, endIndent: 16),
+              InkWell(
+                onTap: items[i].$3,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+                  child: Row(children: [
+                    StatusPlate(status: items[i].$1, height: 22),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(items[i].$2, style: AppText.bodyStrong.copyWith(fontSize: 15))),
+                    Icon(Icons.chevron_right_rounded, color: p.muted),
+                  ]),
+                ),
+              ),
+            ],
+          ]),
+        ),
+    ]);
+  }
+}
+
+class _RosterTile extends ConsumerWidget {
+  const _RosterTile({required this.r});
+  final RosterRow r;
+
+  PlateStatus get _status {
+    if (r.daysSinceActivity == null || r.daysSinceActivity! >= 3) return PlateStatus.attention;
+    if (!r.checkedInToday && !r.loggedToday) return PlateStatus.due;
+    return PlateStatus.onTrack;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final week = List<PlateStatus>.generate(7, (i) => i < r.workoutsThisWeek ? PlateStatus.onTrack : PlateStatus.none);
+    return InkWell(
+      onTap: () => context.push('/coach/clients/${r.id}'),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+        child: Row(children: [
+          StatusPlate(status: _status, height: 36),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Flexible(child: Text(r.fullName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.bodyStrong)),
+                if (r.unreviewedCheckins > 0) ...[
+                  const SizedBox(width: 6),
+                  StatusChip('${r.unreviewedCheckins} to review', tone: ChipTone.due),
+                ],
+              ]),
+              const SizedBox(height: 2),
+              Text(
+                '${r.programName ?? 'No program'}  ·  ${relativeTime(r.lastActivityAt, never: 'No activity yet')}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.caption.copyWith(color: p.muted, fontSize: 13),
+              ),
+              const SizedBox(height: 6),
+              AdherencePlates(days: week, height: 12),
+            ]),
+          ),
+          IconButton(
+            tooltip: 'View as ${r.fullName}',
+            icon: Icon(Icons.visibility_outlined, color: p.action),
+            onPressed: () => viewAsClient(context, ref, id: r.id, name: r.fullName),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Legend extends StatelessWidget {
+  const _Legend({required this.status, required this.text});
+  final PlateStatus status;
+  final String text;
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        StatusPlate(status: status, height: 12, width: 4),
+        const SizedBox(width: 6),
+        Text(text, style: AppText.caption.copyWith(color: context.palette.muted, fontSize: 12)),
+      ]);
+}
+
+class _Activity extends ConsumerWidget {
+  const _Activity();
+
+  IconData _icon(String type) => switch (type) {
+        'workout_completed' => Icons.fitness_center_rounded,
+        'checkin_submitted' => Icons.fact_check_rounded,
+        'daily_log' => Icons.edit_calendar_rounded,
+        'photo_uploaded' => Icons.photo_camera_outlined,
+        _ => Icons.login_rounded,
+      };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final feed = ref.watch(activityProvider);
+    return feed.when(
+      loading: () => const SkeletonBox(height: 120),
+      error: (e, _) => SizedBox(height: 180, child: ErrorView(error: e, onRetry: () => ref.invalidate(activityProvider))),
+      data: (list) => list.isEmpty
+          ? Text('When clients train, check in or log, it shows up here.', style: AppText.body.copyWith(color: p.muted, fontSize: 15))
+          : AppCard(
+              padding: EdgeInsets.zero,
+              child: Column(children: [
+                for (var i = 0; i < list.length; i++) ...[
+                  if (i > 0) Divider(height: 1, color: p.line, indent: 56),
+                  InkWell(
+                    onTap: list[i].clientId.isEmpty ? null : () => context.push('/coach/clients/${list[i].clientId}'),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Icon(_icon(list[i].type), size: 22, color: p.muted),
+                        const SizedBox(width: 18),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text.rich(TextSpan(children: [
+                              TextSpan(text: list[i].clientName, style: AppText.bodyStrong.copyWith(fontSize: 15)),
+                              TextSpan(text: ' ${list[i].summary}', style: AppText.body.copyWith(fontSize: 15, color: p.muted)),
+                            ])),
+                            Text(relativeTime(list[i].at), style: AppText.caption.copyWith(color: p.muted, fontSize: 12)),
+                          ]),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ],
+              ]),
+            ),
+    );
+  }
+}
+
+class _Loading extends StatelessWidget {
+  const _Loading();
+  @override
+  Widget build(BuildContext context) => const Column(children: [
+        Row(children: [
+          Expanded(child: SkeletonBox(height: 84)),
+          SizedBox(width: 10),
+          Expanded(child: SkeletonBox(height: 84)),
+        ]),
+        SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: SkeletonBox(height: 84)),
+          SizedBox(width: 10),
+          Expanded(child: SkeletonBox(height: 84)),
+        ]),
+        SizedBox(height: 20),
+        SkeletonBox(height: 160),
+      ]);
+}
+
+// ignore: unused_element
+const _keep = AppColors.ink;
