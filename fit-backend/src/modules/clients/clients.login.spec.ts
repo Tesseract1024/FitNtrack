@@ -49,19 +49,19 @@ describe('ClientsService login setup', () => {
   describe('create', () => {
     const dto = { email: 'anil@example.com', fullName: 'Anil', username: 'anil' };
 
-    it('creates an active client whose password is username)(713)(', async () => {
+    it('creates an active client whose password is username#713', async () => {
       const result = await service.create(dto, admin, meta);
-      expect(passwords.hash).toHaveBeenCalledWith('anil)(713)(');
+      expect(passwords.hash).toHaveBeenCalledWith('anil#713');
       const data = dataOf('create');
       expect(data).toMatchObject({
         username: 'anil',
         usernameType: UsernameType.CUSTOM,
         status: UserStatus.ACTIVE,
         usingDefaultPassword: true,
-        passwordHash: 'hash(anil)(713)()',
+        passwordHash: 'hash(anil#713)',
         role: Role.CLIENT,
       });
-      expect(result.login).toEqual({ username: 'anil', password: 'anil)(713)(' });
+      expect(result.login).toEqual({ username: 'anil', password: 'anil#713' });
       expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'client.created' }));
     });
 
@@ -87,13 +87,13 @@ describe('ClientsService login setup', () => {
   });
 
   describe('resetPassword', () => {
-    it('resets to username)(713)(, flags the default and signs the client out', async () => {
+    it('resets to username#713, flags the default and signs the client out', async () => {
       prisma.user.findFirst.mockResolvedValue(client);
       const result = await service.resetPassword('c1', {}, admin, meta);
-      expect(result).toEqual({ username: 'anil', password: 'anil)(713)(' });
+      expect(result).toEqual({ username: 'anil', password: 'anil#713' });
       expect(prisma.user.update).toHaveBeenCalledWith({
         where: { id: 'c1' },
-        data: { passwordHash: 'hash(anil)(713)()', usingDefaultPassword: true },
+        data: { passwordHash: 'hash(anil#713)', usingDefaultPassword: true },
       });
       expect(tokens.revokeAllForUser).toHaveBeenCalledWith('c1');
     });
@@ -101,7 +101,7 @@ describe('ClientsService login setup', () => {
     it('uses the current username even when it is the email or mobile number', async () => {
       prisma.user.findFirst.mockResolvedValue({ ...client, username: '9876543210', usernameType: UsernameType.PHONE });
       const result = await service.resetPassword('c1', {}, admin, meta);
-      expect(result).toEqual({ username: '9876543210', password: '9876543210)(713)(' });
+      expect(result).toEqual({ username: '9876543210', password: '9876543210#713' });
     });
 
     it('needs a username for a client who has no login yet, then activates them', async () => {
@@ -112,11 +112,11 @@ describe('ClientsService login setup', () => {
       await expect(service.resetPassword('c1', {}, admin, meta)).rejects.toThrow(BadRequestException);
 
       const result = await service.resetPassword('c1', { username: 'alam' }, admin, meta);
-      expect(result).toEqual({ username: 'alam', password: 'alam)(713)(' });
+      expect(result).toEqual({ username: 'alam', password: 'alam#713' });
       expect(prisma.user.update).toHaveBeenCalledWith({
         where: { id: 'c1' },
         data: {
-          passwordHash: 'hash(alam)(713)()',
+          passwordHash: 'hash(alam#713)',
           usingDefaultPassword: true,
           username: 'alam',
           usernameType: UsernameType.CUSTOM,

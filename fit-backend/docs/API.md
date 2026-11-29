@@ -19,7 +19,7 @@ Response envelope
 ## Auth
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| POST | `/auth/login` | public | `{ identifier (username, email or mobile number), password }` → `{ tokens, user }`. `user.usingDefaultPassword` is true while the password is still `<username>)(713)(` |
+| POST | `/auth/login` | public | `{ identifier (username, email or mobile number), password }` → `{ tokens, user }`. `user.usingDefaultPassword` is true while the password is still `<username>#713` |
 | POST | `/auth/refresh` | public | `{ refreshToken }` → new pair; old token revoked; reuse revokes the family |
 | POST | `/auth/logout` | any | `{ refreshToken? }` — omit to sign out everywhere |
 | GET | `/auth/me` | any | session user incl. `impersonatedBy` |
@@ -33,10 +33,10 @@ Response envelope
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/` | `?search&status&page&pageSize` |
-| POST | `/` | `{ email, fullName, username, phone?, timezone?, profile? }` → active client + `login: { username, password }` + `restored` (true when the email belonged to a removed or self-deleted client, whose history is back) where password is `<username>)(713)(` |
+| POST | `/` | `{ email, fullName, username, phone?, timezone?, profile? }` → active client + `login: { username, password }` + `restored` (true when the email belonged to a removed or self-deleted client, whose history is back) where password is `<username>#713` |
 | GET / PATCH / DELETE | `/:clientId` | details / update account+profile / soft delete |
 | POST | `/:clientId/suspend` · `/reactivate` | |
-| POST | `/:clientId/reset-password` | `{}` → password back to `<username>)(713)(`, signed out everywhere, returns `{ username, password }`. For a client with no login yet send `{ username }` |
+| POST | `/:clientId/reset-password` | `{}` → password back to `<username>#713`, signed out everywhere, returns `{ username, password }`. For a client with no login yet send `{ username }` |
 | POST | `/:clientId/impersonate` | login as client → `{ tokens, user }` (1 h) |
 | GET / POST | `/:clientId/notes` | private coach notes |
 | PATCH / DELETE | `/:clientId/notes/:noteId` | |
@@ -80,7 +80,7 @@ POST /admin/programs/:templateId/push { clientIds: [...] }
 ## Admin — check-ins `/admin/checkins`
 | Method | Path | Notes |
 |---|---|---|
-| GET / POST | `/templates` | forms; `questions[].type` ∈ NUMBER, SCALE, BOOLEAN, TEXT, SINGLE_CHOICE, PHOTO |
+| GET / POST | `/templates` | monthly check-in forms (`frequency`: MONTHLY, `dueDayOfMonth?`); `questions[].type` ∈ NUMBER, SCALE, BOOLEAN, TEXT, SINGLE_CHOICE, PHOTO |
 | GET / PATCH / DELETE | `/templates/:id` | keep question `id`s when editing to preserve history |
 | GET / POST | `/templates/:id/assignments` | `{ clientIds[] }` |
 | DELETE | `/templates/:id/assignments/:clientId` | |
@@ -95,6 +95,16 @@ POST /admin/programs/:templateId/push { clientIds: [...] }
 | GET | `/clients/:clientId/exercises/:exerciseId/history` |
 | POST | `/clients/:clientId/measurements` |
 | GET | `/sessions/:id` |
+
+## Exercise files (workout guides)
+An exercise can carry a PDF, Excel (.xlsx/.xls) or CSV file, up to 15 MB, in the private storage bucket at `library/<uuid>.<ext>`.
+1. `POST /admin/exercises/file-upload-url` `{ fileName, mimeType, sizeBytes }` → `{ path, uploadUrl, name, method: 'PUT', headers }`.
+2. `PUT` the file bytes to `uploadUrl` with that `content-type`.
+3. `POST /admin/exercises` or `PATCH /admin/exercises/:id` with `attachment: { path, name, mimeType, sizeBytes }` (`null` on PATCH removes the file; the old file is deleted from storage).
+
+Exercise responses carry `attachment: { name, mimeType, sizeBytes, kind: 'pdf' | 'spreadsheet' } | null`; the storage path never leaves the server.
+`GET /admin/exercises/:id/file` and `GET /me/exercises/:id/file` return `{ url, name, mimeType, kind, expiresInSeconds }`: a 1-hour link (PDFs open inline, spreadsheets download with their name).
+Needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`; without them these endpoints answer 503.
 
 ## Admin — dashboard `/admin/dashboard`
 GET `/overview`, GET `/activity?limit`, GET `/clients/:clientId`.

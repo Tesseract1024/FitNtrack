@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { parseDateOnly, resolveRange, todayIn } from '@/common/utils/date.util';
+import { parseDateOnly, resolveRange, toDateOnly, todayIn } from '@/common/utils/date.util';
+import { computeWeightProgress } from '@/common/utils/goal-progress.util';
 import { PrismaService } from '@/infrastructure/prisma/prisma.service';
 import { StorageService } from '@/infrastructure/storage/storage.service';
 import { isOwnedPhotoPath } from '@/common/utils/photo-path.util';
@@ -134,7 +135,7 @@ export class TrackingService {
   /** Weight trend merged from daily logs and measurements, plus profile anchors. */
   async weightTrend(clientId: string, timezone: string, from?: string, to?: string) {
     const range = resolveRange(from, to, timezone, 90);
-    const [logs, measurements, profile] = await Promise.all([
+    const [logs, measurements, profile, latestLog, latestMeasurement] = await Promise.all([
       this.prisma.dailyLog.findMany({
         where: { clientId, weightKg: { not: null }, logDate: { gte: range.from, lte: range.to } },
         select: { logDate: true, weightKg: true },
@@ -145,21 +146,47 @@ export class TrackingService {
       }),
       this.prisma.clientProfile.findUnique({
         where: { userId: clientId },
-        select: { startingWeightKg: true, goalWeightKg: true },
+        select: { startingWeightKg: true, goalWeightKg: true, targetDate: true },
+      }),
+      this.prisma.dailyLog.findFirst({
+        where: { clientId, weightKg: { not: null } },
+        orderBy: { logDate: 'desc' },
+        select: { logDate: true, weightKg: true },
+      }),
+      this.prisma.bodyMeasurement.findFirst({
+        where: { clientId, weightKg: { not: null } },
+        orderBy: { measuredAt: 'desc' },
+        select: { measuredAt: true, weightKg: true },
       }),
     ]);
 
     const byDate = new Map<string, number>();
-    for (const l of logs) byDate.set(l.logDate.toISOString().slice(0, 10), l.weightKg!.toNumber());
     for (const m of measurements) byDate.set(m.measuredAt.toISOString().slice(0, 10), m.weightKg!.toNumber());
+    for (const l of logs) byDate.set(l.logDate.toISOString().slice(0, 10), l.weightKg!.toNumber());
     const points = [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, weightKg]) => ({ date, weightKg }));
 
     const first = points[0]?.weightKg ?? null;
     const last = points[points.length - 1]?.weightKg ?? null;
+    const startingWeightKg = profile?.startingWeightKg?.toNumber() ?? null;
+    const goalWeightKg = profile?.goalWeightKg?.toNumber() ?? null;
+    const latestEver =
+      latestLog && (!latestMeasurement || latestLog.logDate >= latestMeasurement.measuredAt)
+        ? latestLog.weightKg!.toNumber()
+        : (latestMeasurement?.weightKg?.toNumber() ?? null);
+    const currentWeightKg = latestEver ?? startingWeightKg;
+    const progress = computeWeightProgress({
+      startingKg: startingWeightKg,
+      currentKg: currentWeightKg,
+      goalKg: goalWeightKg,
+    });
+
     return {
-      startingWeightKg: profile?.startingWeightKg?.toNumber() ?? null,
-      goalWeightKg: profile?.goalWeightKg?.toNumber() ?? null,
+      startingWeightKg,
+      currentWeightKg,
+      goalWeightKg,
+      targetDate: profile?.targetDate ? toDateOnly(profile.targetDate) : null,
       changeKg: first !== null && last !== null ? Math.round((last - first) * 100) / 100 : null,
+      ...progress,
       points,
     };
   }

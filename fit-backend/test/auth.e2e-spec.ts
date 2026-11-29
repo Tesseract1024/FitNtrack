@@ -92,7 +92,7 @@ describeIfDb('Auth + username onboarding flow (e2e)', () => {
     clientId = res.body.data.id;
     expect(res.body.data.status).toBe('ACTIVE');
     expect(res.body.data.usingDefaultPassword).toBe(true);
-    expect(res.body.data.login).toEqual({ username: clientUsername, password: `${clientUsername})(713)(` });
+    expect(res.body.data.login).toEqual({ username: clientUsername, password: `${clientUsername}#713` });
     expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|password_hash|\$argon2/);
   });
 
@@ -116,8 +116,8 @@ describeIfDb('Auth + username onboarding flow (e2e)', () => {
 
   let clientAccess: string;
   let clientRefresh: string;
-  it('client signs in with username and username)(713)(', async () => {
-    const res = await login(clientUsername, `${clientUsername})(713)(`).expect(200);
+  it('client signs in with username and username#713', async () => {
+    const res = await login(clientUsername, `${clientUsername}#713`).expect(200);
     clientAccess = res.body.data.tokens.accessToken;
     clientRefresh = res.body.data.tokens.refreshToken;
     expect(res.body.data.user.role).toBe('CLIENT');
@@ -147,8 +147,8 @@ describeIfDb('Auth + username onboarding flow (e2e)', () => {
       .expect(200);
     const digits = clientPhone.replace(/\D/g, '').slice(-10);
     expect(res.body.data).toMatchObject({ usernameType: 'PHONE', username: digits });
-    await login(clientPhone, `${clientUsername})(713)(`).expect(200);
-    await login(clientUsername, `${clientUsername})(713)(`).expect(401);
+    await login(clientPhone, `${clientUsername}#713`).expect(200);
+    await login(clientUsername, `${clientUsername}#713`).expect(401);
   });
 
   it('switches the username to the email', async () => {
@@ -182,37 +182,37 @@ describeIfDb('Auth + username onboarding flow (e2e)', () => {
       .send({ type: 'CUSTOM', username: `${clientUsername}x` })
       .expect(200);
     expect(res.body.data).toMatchObject({ usernameType: 'CUSTOM', username: `${clientUsername}x` });
-    await login(`${clientUsername}x`, `${clientUsername})(713)(`).expect(200);
+    await login(`${clientUsername}x`, `${clientUsername}#713`).expect(200);
   });
 
   it('client changes the password; the default flag clears and other sessions end', async () => {
     await api()
       .post('/api/v1/auth/password/change')
       .set('Authorization', `Bearer ${clientAccess}`)
-      .send({ currentPassword: `${clientUsername})(713)(`, newPassword: 'weak' })
+      .send({ currentPassword: `${clientUsername}#713`, newPassword: 'weak' })
       .expect(400);
     await api()
       .post('/api/v1/auth/password/change')
       .set('Authorization', `Bearer ${clientAccess}`)
-      .send({ currentPassword: `${clientUsername})(713)(`, newPassword: 'Client-Pass-1' })
+      .send({ currentPassword: `${clientUsername}#713`, newPassword: 'Client-Pass-1' })
       .expect(200);
-    await login(`${clientUsername}x`, `${clientUsername})(713)(`).expect(401);
+    await login(`${clientUsername}x`, `${clientUsername}#713`).expect(401);
     const after = await login(`${clientUsername}x`, 'Client-Pass-1').expect(200);
     expect(after.body.data.user.usingDefaultPassword).toBe(false);
     clientAccess = after.body.data.tokens.accessToken;
     clientRefresh = after.body.data.tokens.refreshToken;
   });
 
-  it('admin reset puts the password back to username)(713)(', async () => {
+  it('admin reset puts the password back to username#713', async () => {
     const res = await api()
       .post(`/api/v1/admin/clients/${clientId}/reset-password`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({})
       .expect(200);
-    expect(res.body.data).toEqual({ username: `${clientUsername}x`, password: `${clientUsername}x)(713)(` });
+    expect(res.body.data).toEqual({ username: `${clientUsername}x`, password: `${clientUsername}x#713` });
     // signed out everywhere
     await api().post('/api/v1/auth/refresh').send({ refreshToken: clientRefresh }).expect(401);
-    const back = await login(`${clientUsername}x`, `${clientUsername}x)(713)(`).expect(200);
+    const back = await login(`${clientUsername}x`, `${clientUsername}x#713`).expect(200);
     expect(back.body.data.user.usingDefaultPassword).toBe(true);
     clientAccess = back.body.data.tokens.accessToken;
     clientRefresh = back.body.data.tokens.refreshToken;
@@ -258,7 +258,7 @@ describeIfDb('Auth + username onboarding flow (e2e)', () => {
     await request(app.getHttpServer())
       .post('/api/v1/auth/password/change')
       .set('Authorization', `Bearer ${asClient}`)
-      .send({ currentPassword: `${clientUsername}x)(713)(`, newPassword: 'Other-Pass-2' })
+      .send({ currentPassword: `${clientUsername}x#713`, newPassword: 'Other-Pass-2' })
       .expect(403);
 
     await request(app.getHttpServer())
@@ -270,7 +270,7 @@ describeIfDb('Auth + username onboarding flow (e2e)', () => {
     await request(app.getHttpServer())
       .post('/api/v1/me/account/delete')
       .set('Authorization', `Bearer ${asClient}`)
-      .send({ password: `${clientUsername}x)(713)(` })
+      .send({ password: `${clientUsername}x#713` })
       .expect(403);
 
     await request(app.getHttpServer())
@@ -294,14 +294,14 @@ describeIfDb('Auth + username onboarding flow (e2e)', () => {
     await api()
       .post('/api/v1/me/account/delete')
       .set('Authorization', `Bearer ${clientAccess}`)
-      .send({ password: `${clientUsername}x)(713)(` })
+      .send({ password: `${clientUsername}x#713` })
       .expect(200);
 
     const gone = await prisma.user.findUniqueOrThrow({ where: { id: before.id } });
     expect(gone.deletedAt).not.toBeNull();
     expect(gone.username).toBeNull();
     await api().get('/api/v1/auth/me').set('Authorization', `Bearer ${clientAccess}`).expect(401);
-    await login(`${clientUsername}x`, `${clientUsername}x)(713)(`).expect(401);
+    await login(`${clientUsername}x`, `${clientUsername}x#713`).expect(401);
 
     const back = await api()
       .post('/api/v1/admin/clients')

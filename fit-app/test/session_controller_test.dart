@@ -236,7 +236,7 @@ void main() {
       id: 'cl9', email: 'a@x.com', fullName: 'Anil', role: 'CLIENT', timezone: 'Asia/Kolkata',
       username: 'anil', usingDefaultPassword: true,
     );
-    await ctl().login('anil', 'anil)(713)(');
+    await ctl().login('anil', 'anil#713');
     expect(st().user?.usingDefaultPassword, isTrue);
 
     remote.meUser = const SessionUser(

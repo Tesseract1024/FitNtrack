@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { API_URL, clearTokens, readTokens, refreshOnce, writeTokens } from '@/lib/server-session';
+import { API_URL, clearTokens, PRIVATE_NO_STORE_HEADERS, readTokens, refreshOnce, writeTokens } from '@/lib/server-session';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,7 +43,7 @@ async function forward(req: NextRequest, path: string[]) {
   } catch {
     return NextResponse.json(
       { success: false, statusCode: 503, error: 'UNREACHABLE', message: 'Cannot reach the Fit N Track API. Check that the backend is running.' },
-      { status: 503 },
+      { status: 503, headers: { ...PRIVATE_NO_STORE_HEADERS, Vary: 'Cookie' } },
     );
   }
 
@@ -57,7 +57,11 @@ async function forward(req: NextRequest, path: string[]) {
   const text = await res.text();
   return new NextResponse(text || null, {
     status: res.status,
-    headers: { 'content-type': res.headers.get('content-type') ?? 'application/json' },
+    headers: {
+      'content-type': res.headers.get('content-type') ?? 'application/json',
+      ...PRIVATE_NO_STORE_HEADERS,
+      Vary: 'Cookie',
+    },
   });
 }
 
@@ -65,7 +69,7 @@ async function sessionExpired() {
   await clearTokens();
   return NextResponse.json(
     { success: false, statusCode: 401, error: 'SESSION_EXPIRED', message: 'Your session has ended. Sign in again.' },
-    { status: 401 },
+    { status: 401, headers: { ...PRIVATE_NO_STORE_HEADERS, Vary: 'Cookie' } },
   );
 }
 

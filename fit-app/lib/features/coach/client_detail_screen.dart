@@ -383,7 +383,7 @@ class _OverviewTab extends StatelessWidget {
             value: adherence == null ? 'No plan' : '${o.workoutsCompleted}/${o.workoutsScheduled}',
             color: adherence == null ? null : (adherence >= 75 ? p.good : adherence >= 40 ? p.dueText : p.bad),
           ),
-          FigureTile(label: 'Daily check-ins', value: '${o.checkinCompliancePct}%'),
+          FigureTile(label: 'Check-in compliance', value: '${o.checkinCompliancePct}%'),
           FigureTile(label: 'Current streak', value: plural(o.streakDays, 'day')),
           FigureTile(label: 'Weight now', value: o.currentKg == null ? 'Not logged' : '${kg(o.currentKg)} kg'),
         ];

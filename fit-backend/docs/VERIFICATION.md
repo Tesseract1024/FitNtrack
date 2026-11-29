@@ -95,7 +95,7 @@ Then seed the owner account:
 ```bash
 npm run prisma:seed
 ```
-**Pass:** prints `Created admin …` and `Created default daily check-in template.`
+**Pass:** prints `Created admin …` and `Created default monthly check-in template.`
 Running it twice is safe — the second run skips both.
 
 ## Gate 3 — the unit tests pass

@@ -44,7 +44,7 @@ function Forms() {
   return (
     <div className="panel overflow-x-auto">
       {q.isLoading ? <LoadingRows rows={3} /> : q.isError ? <div className="p-3"><ErrorNote error={q.error} retry={() => q.refetch()} /></div> : q.data && q.data.length === 0 ? (
-        <Empty title="No forms yet" action={<Link href="/checkins/forms/new" className="btn btn-primary">Create a form</Link>}>A form is the set of questions clients answer each day or week.</Empty>
+        <Empty title="No forms yet" action={<Link href="/checkins/forms/new" className="btn btn-primary">Create a form</Link>}>A form is the set of questions clients answer each month.</Empty>
       ) : (
         <table className="ledger">
           <thead><tr><th>Form</th><th>How often</th><th className="num">Questions</th><th>Given to</th><th className="num">Submitted</th></tr></thead>

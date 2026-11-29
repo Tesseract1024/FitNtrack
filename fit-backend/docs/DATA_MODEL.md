@@ -37,7 +37,7 @@ users ──1:1── client_profiles
 * **One `users` table for both roles.** `role` + `status` drive behaviour; `client_profiles`
   holds coaching-specific fields. Simpler auth, one audit trail, trivial impersonation.
 * **The admin creates the login.** A new client is `ACTIVE` with a username and the
-  argon2id hash of `<username>)(713)(`; `using_default_password` is true until they change it.
+  argon2id hash of `<username>#713`; `using_default_password` is true until they change it.
   `username_type` (CUSTOM / EMAIL / PHONE) records what the username is; EMAIL and PHONE
   keep `username` equal to the email / the last 10 digits of the mobile number.
   `INVITED` remains only for legacy rows from the old invitation links (no login yet);
@@ -66,5 +66,5 @@ users ──1:1── client_profiles
 ## Enums
 `Role` ADMIN|CLIENT · `UserStatus` INVITED|ACTIVE|SUSPENDED · `MuscleGroup` ·
 `ProgramKind` TEMPLATE|CLIENT_PLAN · `AssignmentStatus` ACTIVE|COMPLETED|CANCELLED ·
-`SessionStatus` IN_PROGRESS|COMPLETED|SKIPPED · `CheckinFrequency` DAILY|WEEKLY ·
+`SessionStatus` IN_PROGRESS|COMPLETED|SKIPPED · `CheckinFrequency` MONTHLY ·
 `QuestionType` NUMBER|TEXT|SCALE|BOOLEAN|SINGLE_CHOICE|PHOTO · `PhotoPose` FRONT|SIDE|BACK|OTHER · `Gender`

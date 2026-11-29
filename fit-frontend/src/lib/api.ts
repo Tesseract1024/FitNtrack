@@ -1,3 +1,5 @@
+import { clearAppCaches } from '@/lib/pwa';
+
 export class ApiError extends Error {
   status: number;
   details: string[];
@@ -41,7 +43,9 @@ async function request(method: string, path: string, opts: { query?: Query; body
   const json = await res.json().catch(() => null);
   if (!res.ok || json?.success === false) {
     if (res.status === 401 && json?.error === 'SESSION_EXPIRED' && typeof window !== 'undefined') {
-      window.location.assign(`/login?expired=1&next=${encodeURIComponent(window.location.pathname)}`);
+      void clearAppCaches().finally(() => {
+        window.location.assign(`/login?expired=1&next=${encodeURIComponent(window.location.pathname)}`);
+      });
     }
     const details = Array.isArray(json?.details) ? json.details.map(String) : [];
     throw new ApiError(res.status, json?.message ?? 'Something went wrong. Try again.', json?.error, details);

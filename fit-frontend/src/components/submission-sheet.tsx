@@ -19,7 +19,7 @@ function answerText(a: Submission['answers'][number], photoUrls?: Record<string,
   return a.valueText ?? '';
 }
 
-export function SubmissionSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
+export function SubmissionSheet({ id, onClose, readOnly = false }: { id: string | null; onClose: () => void; readOnly?: boolean }) {
   const qc = useQueryClient();
   const toast = useToast();
   const [reply, setReply] = useState('');
@@ -39,7 +39,16 @@ export function SubmissionSheet({ id, onClose }: { id: string | null; onClose: (
 
   return (
     <Sheet open={!!id} onClose={onClose} wide title={s ? `${s.client.fullName}, ${s.template.name}` : 'Check-in'}
-      footer={s ? <><button className="btn btn-quiet" onClick={onClose}>Close</button><button className="btn btn-primary" disabled={review.isPending} onClick={() => review.mutate()}>{s.reviewedAt ? 'Update reply' : reply.trim() ? 'Send reply and mark reviewed' : 'Mark as reviewed'}</button></> : undefined}>
+      footer={s ? (
+        <>
+          <button className="btn btn-quiet" onClick={onClose}>Close</button>
+          {!readOnly ? (
+            <button className="btn btn-primary" disabled={review.isPending} onClick={() => review.mutate()}>
+              {s.reviewedAt ? 'Update reply' : reply.trim() ? 'Send reply and mark reviewed' : 'Mark as reviewed'}
+            </button>
+          ) : null}
+        </>
+      ) : undefined}>
       {q.isLoading ? <LoadingRows /> : q.isError ? <ErrorNote error={q.error} /> : s ? (
         <div className="space-y-6">
           <p className="muted flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
@@ -54,11 +63,15 @@ export function SubmissionSheet({ id, onClose }: { id: string | null; onClose: (
               </div>
             ))}
           </dl>
-          {s.clientNotes ? <div><p className="label mb-1">Client's note</p><p className="whitespace-pre-wrap">{s.clientNotes}</p></div> : null}
-          <div>
-            <label className="label mb-1 block" htmlFor="reply">Your reply to the client</label>
-            <textarea id="reply" className="input" value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Optional. The client sees this in the app." maxLength={2000} />
-          </div>
+          {s.clientNotes ? <div><p className="label mb-1">Client&apos;s note</p><p className="whitespace-pre-wrap">{s.clientNotes}</p></div> : null}
+          {readOnly ? (
+            s.coachReply ? <div><p className="label mb-1">Coach reply</p><p className="whitespace-pre-wrap">{s.coachReply}</p></div> : null
+          ) : (
+            <div>
+              <label className="label mb-1 block" htmlFor="reply">Your reply to the client</label>
+              <textarea id="reply" className="input" value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Optional. The client sees this in the app." maxLength={2000} />
+            </div>
+          )}
         </div>
       ) : null}
     </Sheet>

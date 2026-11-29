@@ -37,7 +37,7 @@ cp .env.example .env
 # 3. database
 npm run prisma:generate
 npm run prisma:migrate -- --name init     # creates tables in Supabase
-npm run prisma:seed                       # creates the admin + default daily check-in
+npm run prisma:seed                       # creates the admin + default monthly check-in
 
 # 4. Supabase Storage: create a PRIVATE bucket named "progress-photos"
 #    (Storage > New bucket > Public: OFF). Nothing else to configure.
@@ -65,7 +65,7 @@ Sign in with `ADMIN_USERNAME` / `ADMIN_INITIAL_PASSWORD`, then change the passwo
 
 ### Onboarding (admin creates the login)
 1. `POST /admin/clients { email, fullName, username, ... }` → the client is `ACTIVE` at once.
-   Their password is **`<username>)(713)(`** (username `anil` → `anil)(713)(`). The response
+   Their password is **`<username>#713`** (username `anil` → `anil#713`). The response
    carries `login: { username, password }` for the coach to pass on.
 2. The client signs in with that username and password. Changing the password is optional;
    `usingDefaultPassword` stays true until they do, so the app can remind them.
@@ -76,7 +76,7 @@ Sign in with `ADMIN_USERNAME` / `ADMIN_INITIAL_PASSWORD`, then change the passwo
      **mobile number**, or a **custom** username. Exactly one applies; a typed username is
      refused when email or mobile is chosen.
 4. Admin can suspend / reactivate / remove clients and reset a password back to
-   `<username>)(713)(` (`POST /admin/clients/:id/reset-password`).
+   `<username>#713` (`POST /admin/clients/:id/reset-password`).
 5. A client can delete their own account from the app (`POST /me/account/delete` with their
    password). It does exactly what Remove does: signed out, cannot sign in, username freed,
    **nothing erased**. To bring them back, add them again with the **same email**: the same
@@ -85,7 +85,7 @@ Sign in with `ADMIN_USERNAME` / `ADMIN_INITIAL_PASSWORD`, then change the passwo
    creates one with `reset-password { username }`. Open invitation links were closed by
    the `20261121000000_username_login` migration.
 
-**Security note.** `<username>)(713)(` can be guessed by anyone who knows the username. This
+**Security note.** `<username>#713` can be guessed by anyone who knows the username. This
 was chosen deliberately for ease of onboarding; the password change is optional. Login is
 rate limited (10/min per IP) and every failed attempt is audited. To tighten this later,
 force a change while `usingDefaultPassword` is true.
@@ -117,7 +117,7 @@ session cannot outlive the admin's own access.
   completes (or skips) it. History and best-set (Epley e1RM) per exercise are available.
 
 ### Tracking
-* **Check-ins** — admin-defined forms (daily or weekly) with NUMBER / SCALE / BOOLEAN /
+* **Check-ins** — admin-defined monthly forms with NUMBER / SCALE / BOOLEAN /
   TEXT / SINGLE_CHOICE / PHOTO questions. A *default* form applies to everyone; others
   can be assigned per client. Submissions land in the admin review queue; the coach marks
   them reviewed and can reply. Numeric questions flagged `isMetric` become charts.

@@ -7,6 +7,7 @@ import '../../../core/utils/dates.dart';
 import '../../../core/utils/json.dart';
 import '../../../core/widgets/demo_video.dart';
 import '../../../core/widgets/common.dart';
+import '../../../core/widgets/exercise_file.dart';
 import '../../auth/session_controller.dart';
 import '../data/client_logic.dart';
 import '../models/client_models.dart';
@@ -38,6 +39,9 @@ class ExerciseDetailScreen extends ConsumerWidget {
     final thumb = js(d?['thumbnailUrl']) ?? preview?.thumbnailUrl;
     final demo = js(d?['videoUrl']) ?? preview?.demoUrl;
     final demoId = js(d?['youtubeVideoId']) ?? preview?.youtubeVideoId;
+    final file = jmap(d?['attachment']);
+    final fileName = js(file?['name']) ?? preview?.attachmentName;
+    final fileMime = js(file?['mimeType']) ?? preview?.attachmentMime;
 
     return Scaffold(
       appBar: AppBar(),
@@ -71,6 +75,10 @@ class ExerciseDetailScreen extends ConsumerWidget {
               icon: const Icon(Icons.play_arrow_rounded),
               label: const Text('Watch demo'),
             ),
+          ],
+          if (fileName != null) ...[
+            const SizedBox(height: 12),
+            ExerciseFileCard(exerciseId: exerciseId, name: fileName, mimeType: fileMime, exerciseName: name),
           ],
           const SizedBox(height: 20),
           detail.when(

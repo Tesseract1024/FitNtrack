@@ -33,7 +33,10 @@ class CheckinCard extends ConsumerWidget {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(d.name, style: AppText.bodyStrong),
                       const SizedBox(height: 2),
-                      Text(d.done ? 'Submitted. Tap to update.' : 'Due today', style: AppText.caption.copyWith(color: d.done ? p.muted : p.dueText, fontSize: 13.5)),
+                      Text(
+                        d.done ? 'Submitted. Tap to update.' : 'Monthly check-in · Due this month',
+                        style: AppText.caption.copyWith(color: d.done ? p.muted : p.dueText, fontSize: 13.5),
+                      ),
                     ]),
                   ),
                   Icon(Icons.chevron_right_rounded, color: p.muted),

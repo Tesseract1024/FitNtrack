@@ -342,7 +342,7 @@ await step('client saves a daily log', async () => {
   check(data.weightKg === 81.5, `weight came back as ${data.weightKg} (should be a number, not a string)`);
 });
 
-await step('client submits the seeded daily check-in', async () => {
+await step('client submits the seeded monthly check-in', async () => {
   const due = await call('GET', '/me/checkins/due', { token: state.clientToken });
   check(due.data.length > 0, 'no check-in due — was the seed run?');
   const { template, forDate } = due.data[0];
@@ -465,6 +465,7 @@ await step('dashboard overview reflects the activity', async () => {
   const row = data.roster.find((r) => r.id === state.clientId);
   check(row, 'client missing from the roster');
   check(row.checkedInToday === true, 'checkedInToday should be true');
+  check(row.checkedInThisPeriod === true, 'checkedInThisPeriod should be true');
   check(row.loggedToday === true, 'loggedToday should be true');
   check(row.workoutsThisWeek >= 1, 'workoutsThisWeek should be at least 1');
   check(data.today.workoutsCompleted >= 1, 'today.workoutsCompleted should be at least 1');

@@ -243,7 +243,10 @@ class _Plan extends StatelessWidget {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(ex.exercise.name, style: AppText.bodyStrong, maxLines: 2, overflow: TextOverflow.ellipsis),
                       const SizedBox(height: 2),
-                      Text('${ex.targetSets} sets × ${ex.targetReps}', style: AppText.caption.copyWith(color: p.muted, fontSize: 13.5)),
+                      Text(
+                        '${ex.targetSets} sets × ${ex.targetReps}${ex.exercise.hasFile ? ', guide attached' : ''}',
+                        style: AppText.caption.copyWith(color: p.muted, fontSize: 13.5),
+                      ),
                     ]),
                   ),
                   Icon(Icons.chevron_right_rounded, color: p.muted),

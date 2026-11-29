@@ -22,6 +22,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { MessagesModule } from './modules/messages/messages.module';
 import { ExercisesModule } from './modules/exercises/exercises.module';
 import { HealthModule } from './modules/health/health.module';
+import { PainReportsModule } from './modules/pain-reports/pain-reports.module';
 import { ProgramsModule } from './modules/programs/programs.module';
 import { TrackingModule } from './modules/tracking/tracking.module';
 import { WorkoutsModule } from './modules/workouts/workouts.module';
@@ -76,6 +77,7 @@ import { WorkoutsModule } from './modules/workouts/workouts.module';
     TrackingModule,
     DashboardModule,
     MessagesModule,
+    PainReportsModule,
   ],
   providers: [
     // Order matters: throttle -> authenticate -> authorise

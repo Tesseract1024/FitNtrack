@@ -13,6 +13,8 @@ class RosterRow {
     this.programName,
     this.lastActivityAt,
     this.checkedInToday = false,
+    this.checkedInThisPeriod = false,
+    this.pendingCheckins = 0,
     this.loggedToday = false,
     this.workoutsThisWeek = 0,
     this.unreviewedCheckins = 0,
@@ -22,8 +24,8 @@ class RosterRow {
   final String id, fullName;
   final String? programName;
   final DateTime? lastActivityAt;
-  final bool checkedInToday, loggedToday;
-  final int workoutsThisWeek, unreviewedCheckins;
+  final bool checkedInToday, checkedInThisPeriod, loggedToday;
+  final int pendingCheckins, workoutsThisWeek, unreviewedCheckins;
   final int? daysSinceActivity;
 
   factory RosterRow.fromJson(Map<String, dynamic> j) => RosterRow(
@@ -32,6 +34,8 @@ class RosterRow {
         programName: js(j['programName']),
         lastActivityAt: _instant(j['lastActivityAt']),
         checkedInToday: jb(j['checkedInToday']),
+        checkedInThisPeriod: jb(j['checkedInThisPeriod']),
+        pendingCheckins: ji(j['pendingCheckins']) ?? 0,
         loggedToday: jb(j['loggedToday']),
         workoutsThisWeek: ji(j['workoutsThisWeek']) ?? 0,
         unreviewedCheckins: ji(j['unreviewedCheckins']) ?? 0,
@@ -52,6 +56,8 @@ class Overview {
     required this.withoutProgram,
     required this.trainedToday,
     required this.checkinsToday,
+    required this.checkinsSubmittedPeriod,
+    required this.checkinsWithForms,
     required this.checkinsPending,
     required this.workoutsWeek,
     required this.reviewQueue,
@@ -60,13 +66,14 @@ class Overview {
   });
 
   final int activeClients, invitedClients, withoutProgram;
-  final int trainedToday, checkinsToday, checkinsPending, workoutsWeek, reviewQueue;
+  final int trainedToday, checkinsToday, checkinsSubmittedPeriod, checkinsWithForms, checkinsPending, workoutsWeek, reviewQueue;
   final List<QuietClient> needsAttention;
   final List<RosterRow> roster;
 
   factory Overview.fromJson(Map<String, dynamic> j) {
     final clients = jmap(j['clients']) ?? const {};
     final today = jmap(j['today']) ?? const {};
+    final checkins = jmap(j['checkins']) ?? const {};
     final week = jmap(j['week']) ?? const {};
     return Overview(
       activeClients: ji(clients['active']) ?? 0,
@@ -74,7 +81,9 @@ class Overview {
       withoutProgram: ji(clients['withoutProgram']) ?? 0,
       trainedToday: ji(today['workoutsCompleted']) ?? 0,
       checkinsToday: ji(today['checkinsSubmitted']) ?? 0,
-      checkinsPending: ji(today['checkinsPending']) ?? 0,
+      checkinsSubmittedPeriod: ji(checkins['submittedThisPeriod']) ?? 0,
+      checkinsWithForms: ji(checkins['totalClientsWithForms']) ?? 0,
+      checkinsPending: ji(checkins['pendingThisPeriod']) ?? ji(today['checkinsPending']) ?? 0,
       workoutsWeek: ji(week['workoutsCompleted']) ?? 0,
       reviewQueue: ji(j['reviewQueue']) ?? 0,
       needsAttention: jlist(j['needsAttention'])

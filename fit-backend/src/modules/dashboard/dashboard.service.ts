@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { Role, UserStatus } from '@prisma/client';
-import { addDays, toDateOnly, todayIn } from '@/common/utils/date.util';
+import { CheckinFrequency, PainStatus, Role, UserStatus } from '@prisma/client';
+import { addDays, parseDateOnly, toDateOnly, todayIn } from '@/common/utils/date.util';
+import { computeWeightProgress } from '@/common/utils/goal-progress.util';
+import { detectStrengthStagnation, detectWeightPlateau } from './tracker.logic';
 import { PrismaService } from '@/infrastructure/prisma/prisma.service';
+import { checkinPeriodDate, expectedPeriodKeysInRange } from '../checkins/checkin-period.util';
 import { ClientsService } from '../clients/clients.service';
 import { ProgramsService } from '../programs/programs.service';
 import { programDayIndexFor } from '../workouts/schedule.util';
@@ -15,6 +18,8 @@ export interface RosterRow {
   lastLoginAt: Date | null;
   lastActivityAt: Date | null;
   checkedInToday: boolean;
+  checkedInThisPeriod: boolean;
+  pendingCheckins: number;
   loggedToday: boolean;
   workoutsThisWeek: number;
   unreviewedCheckins: number;
@@ -43,25 +48,31 @@ export class DashboardService {
 
   async overview(timezone: string) {
     const today = todayIn(timezone);
+    const todayKey = toDateOnly(today);
     const weekStart = addDays(today, -6);
     const todayEnd = addDays(today, 1);
     const since = addDays(today, -INACTIVE_AFTER_DAYS);
 
     const [
       statusCounts,
-      checkinsToday,
       unreviewed,
       sessionsToday,
       sessionsWeek,
       dailyLogsToday,
       activeClients,
+      activeTemplates,
     ] = await Promise.all([
       this.prisma.user.groupBy({ by: ['status'], where: { role: Role.CLIENT, deletedAt: null }, _count: { _all: true } }),
-      this.prisma.checkinSubmission.count({ where: { forDate: today } }),
-      this.prisma.checkinSubmission.count({ where: { reviewedAt: null } }),
-      this.prisma.workoutSession.count({ where: { status: 'COMPLETED', scheduledDate: today } }),
-      this.prisma.workoutSession.count({ where: { status: 'COMPLETED', scheduledDate: { gte: weekStart, lte: today } } }),
-      this.prisma.dailyLog.count({ where: { logDate: today } }),
+      this.prisma.checkinSubmission.count({ where: { reviewedAt: null, client: { role: Role.CLIENT, deletedAt: null } } }),
+      this.prisma.workoutSession.count({
+        where: { status: 'COMPLETED', scheduledDate: today, client: { role: Role.CLIENT, deletedAt: null } },
+      }),
+      this.prisma.workoutSession.count({
+        where: { status: 'COMPLETED', scheduledDate: { gte: weekStart, lte: today }, client: { role: Role.CLIENT, deletedAt: null } },
+      }),
+      this.prisma.dailyLog.count({
+        where: { logDate: today, client: { role: Role.CLIENT, deletedAt: null } },
+      }),
       this.prisma.user.findMany({
         where: { role: Role.CLIENT, deletedAt: null, status: UserStatus.ACTIVE },
         select: {
@@ -70,8 +81,8 @@ export class DashboardService {
           avatarPath: true,
           status: true,
           lastLoginAt: true,
+          profile: { select: { startingWeightKg: true, goalWeightKg: true } },
           assignments: { where: { status: 'ACTIVE' }, select: { program: { select: { name: true } } }, take: 1 },
-          checkinSubmissions: { where: { forDate: today }, select: { id: true }, take: 1 },
           dailyLogs: { where: { logDate: today }, select: { id: true }, take: 1 },
           workoutSessions: {
             where: { status: 'COMPLETED', scheduledDate: { gte: weekStart, lte: today } },
@@ -81,12 +92,120 @@ export class DashboardService {
         },
         orderBy: { fullName: 'asc' },
       }),
+      this.prisma.checkinTemplate.findMany({
+        where: { isActive: true },
+        select: {
+          id: true,
+          frequency: true,
+          dueDayOfMonth: true,
+          isDefault: true,
+          assignments: { select: { clientId: true } },
+        },
+      }),
     ]);
 
-    const lastActivity = await this.lastActivityMap(activeClients.map((c) => c.id));
+    const periodByTemplate = new Map<string, string>();
+    let earliestPeriod = today;
+    for (const t of activeTemplates) {
+      const pDate = checkinPeriodDate(t, today);
+      periodByTemplate.set(t.id, toDateOnly(pDate));
+      if (pDate < earliestPeriod) earliestPeriod = pDate;
+    }
+
+    const clientIds = activeClients.map((c) => c.id);
+    const plateauSince = addDays(today, -35);
+    const strengthSince = addDays(today, -45);
+    const painSince = addDays(today, -29);
+    const [lastActivity, periodSubmissions, painAlerts, recentLogsForPlateau, recentMeasForPlateau, recentSessionsForStrength, recentPainCounts] = await Promise.all([
+      this.lastActivityMap(clientIds),
+      clientIds.length > 0
+        ? this.prisma.checkinSubmission.findMany({
+            where: {
+              clientId: { in: clientIds },
+              forDate: { gte: earliestPeriod, lte: today },
+            },
+            select: { clientId: true, templateId: true, forDate: true, submittedAt: true },
+          })
+        : Promise.resolve([]),
+      this.prisma.painReport.findMany({
+        where: { status: PainStatus.ACTIVE, client: { role: Role.CLIENT, deletedAt: null } },
+        select: {
+          id: true,
+          clientId: true,
+          bodyArea: true,
+          severity: true,
+          reportedDate: true,
+          client: { select: { fullName: true } },
+          exercise: { select: { name: true } },
+        },
+        orderBy: [{ severity: 'desc' }, { reportedDate: 'desc' }],
+        take: 15,
+      }),
+      clientIds.length > 0
+        ? this.prisma.dailyLog.findMany({
+            where: { clientId: { in: clientIds }, weightKg: { not: null }, logDate: { gte: plateauSince, lte: today } },
+            select: { clientId: true, logDate: true, weightKg: true },
+            orderBy: { logDate: 'asc' },
+          })
+        : Promise.resolve([]),
+      clientIds.length > 0
+        ? this.prisma.bodyMeasurement.findMany({
+            where: { clientId: { in: clientIds }, weightKg: { not: null }, measuredAt: { gte: plateauSince, lte: today } },
+            select: { clientId: true, measuredAt: true, weightKg: true },
+            orderBy: { measuredAt: 'asc' },
+          })
+        : Promise.resolve([]),
+      clientIds.length > 0
+        ? this.prisma.workoutSession.findMany({
+            where: { clientId: { in: clientIds }, status: 'COMPLETED', scheduledDate: { gte: strengthSince, lte: today } },
+            select: {
+              clientId: true,
+              scheduledDate: true,
+              sets: {
+                where: { completed: true, isWarmup: false, weightKg: { not: null }, reps: { not: null } },
+                select: { exerciseId: true, weightKg: true, reps: true, exercise: { select: { name: true } } },
+              },
+            },
+            orderBy: { scheduledDate: 'asc' },
+          })
+        : Promise.resolve([]),
+      clientIds.length > 0
+        ? this.prisma.painReport.groupBy({
+            by: ['clientId'],
+            where: { clientId: { in: clientIds }, status: PainStatus.ACTIVE, reportedDate: { gte: painSince } },
+            _count: { _all: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const submittedPeriodSet = new Set(
+      periodSubmissions.map((s) => `${s.clientId}:${s.templateId}:${toDateOnly(s.forDate)}`),
+    );
+    const submittedTodayClients = new Set(
+      periodSubmissions
+        .filter((s) => toDateOnly(todayIn(timezone, s.submittedAt)) === todayKey)
+        .map((s) => s.clientId),
+    );
+
+    let clientsCompletedPeriod = 0;
+    let clientsPendingPeriod = 0;
+    let clientsWithForms = 0;
 
     const roster: RosterRow[] = activeClients.map((c) => {
       const lastActivityAt = lastActivity.get(c.id) ?? null;
+      const assigned = activeTemplates.filter((t) => t.isDefault || t.assignments.some((a) => a.clientId === c.id));
+      let pendingCheckins = 0;
+      for (const t of assigned) {
+        const key = `${c.id}:${t.id}:${periodByTemplate.get(t.id)}`;
+        if (!submittedPeriodSet.has(key)) pendingCheckins++;
+      }
+      const checkedInThisPeriod = assigned.length > 0 && pendingCheckins === 0;
+      if (assigned.length > 0) {
+        clientsWithForms++;
+        if (pendingCheckins === 0) clientsCompletedPeriod++;
+        else clientsPendingPeriod++;
+      }
+
       return {
         id: c.id,
         fullName: c.fullName,
@@ -95,7 +214,9 @@ export class DashboardService {
         programName: c.assignments[0]?.program.name ?? null,
         lastLoginAt: c.lastLoginAt,
         lastActivityAt,
-        checkedInToday: c.checkinSubmissions.length > 0,
+        checkedInToday: submittedTodayClients.has(c.id),
+        checkedInThisPeriod,
+        pendingCheckins,
         loggedToday: c.dailyLogs.length > 0,
         workoutsThisWeek: c.workoutSessions.length,
         unreviewedCheckins: c._count.checkinSubmissions,
@@ -103,10 +224,67 @@ export class DashboardService {
       };
     });
 
+    const painCountByClient = new Map(recentPainCounts.map((p) => [p.clientId, p._count._all]));
+    const plateauAlerts: { clientId: string; fullName: string; kind: 'weight' | 'strength' | 'pain'; reason: string }[] = [];
+
+    for (const c of activeClients) {
+      const wMap = new Map<string, number>();
+      for (const m of recentMeasForPlateau) {
+        if (m.clientId === c.id && m.weightKg) wMap.set(toDateOnly(m.measuredAt), m.weightKg.toNumber());
+      }
+      for (const l of recentLogsForPlateau) {
+        if (l.clientId === c.id && l.weightKg) wMap.set(toDateOnly(l.logDate), l.weightKg.toNumber());
+      }
+      const wPts = [...wMap.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, value]) => ({ date, value }));
+      const wp = detectWeightPlateau(wPts, c.profile?.startingWeightKg?.toNumber() ?? null, c.profile?.goalWeightKg?.toNumber() ?? null);
+      if (wp) {
+        plateauAlerts.push({
+          clientId: c.id,
+          fullName: c.fullName,
+          kind: 'weight',
+          reason:
+            wp.status === 'regression'
+              ? `Weight moving away from goal (${wp.deltaTowardGoalKg} kg over ${wp.spanDays}d)`
+              : `Weight plateaued (${wp.deltaTowardGoalKg >= 0 ? '+' : ''}${wp.deltaTowardGoalKg} kg over ${wp.spanDays}d)`,
+        });
+      }
+
+      const clientSess = recentSessionsForStrength
+        .filter((s) => s.clientId === c.id)
+        .map((s) => ({
+          date: toDateOnly(s.scheduledDate),
+          sets: s.sets.map((st) => ({
+            exerciseId: st.exerciseId,
+            name: st.exercise.name,
+            weightKg: st.weightKg?.toNumber() ?? 0,
+            reps: st.reps ?? 0,
+          })),
+        }));
+      const stalled = detectStrengthStagnation(clientSess);
+      if (stalled.length > 0) {
+        plateauAlerts.push({
+          clientId: c.id,
+          fullName: c.fullName,
+          kind: 'strength',
+          reason: `Strength stalled on ${stalled.slice(0, 2).map((s) => s.name).join(', ')}`,
+        });
+      }
+
+      const pc = painCountByClient.get(c.id) ?? 0;
+      if (pc >= 2) {
+        plateauAlerts.push({
+          clientId: c.id,
+          fullName: c.fullName,
+          kind: 'pain',
+          reason: `${pc} pain reports in the last 30 days`,
+        });
+      }
+    }
+
     const counts = Object.fromEntries(statusCounts.map((s) => [s.status, s._count._all])) as Partial<Record<UserStatus, number>>;
 
     return {
-      date: toDateOnly(today),
+      date: todayKey,
       clients: {
         active: counts.ACTIVE ?? 0,
         invited: counts.INVITED ?? 0,
@@ -114,40 +292,60 @@ export class DashboardService {
         withoutProgram: roster.filter((r) => !r.programName).length,
       },
       today: {
-        checkinsSubmitted: checkinsToday,
+        checkinsSubmitted: submittedTodayClients.size,
         dailyLogs: dailyLogsToday,
         workoutsCompleted: sessionsToday,
-        checkinsPending: Math.max(0, roster.length - checkinsToday),
+        checkinsPending: clientsPendingPeriod,
+      },
+      checkins: {
+        submittedThisPeriod: clientsCompletedPeriod,
+        pendingThisPeriod: clientsPendingPeriod,
+        totalClientsWithForms: clientsWithForms,
+        submittedToday: submittedTodayClients.size,
       },
       week: { workoutsCompleted: sessionsWeek },
       reviewQueue: unreviewed,
       needsAttention: roster
         .filter((r) => r.lastActivityAt === null || r.lastActivityAt < since)
         .map((r) => ({ id: r.id, fullName: r.fullName, lastActivityAt: r.lastActivityAt, daysSinceActivity: r.daysSinceActivity })),
+      painAlerts: painAlerts.map((p) => ({
+        id: p.id,
+        clientId: p.clientId,
+        clientName: p.client.fullName,
+        bodyArea: p.bodyArea,
+        severity: p.severity,
+        exerciseName: p.exercise?.name ?? null,
+        reportedDate: toDateOnly(p.reportedDate),
+      })),
+      plateauAlerts,
       roster,
     };
   }
 
   async activityFeed(limit = 30): Promise<ActivityEvent[]> {
     const client = { select: { id: true, fullName: true } } as const;
+    const clientWhere = { client: { role: Role.CLIENT, deletedAt: null } };
     const [sessions, checkins, logs, photos] = await Promise.all([
       this.prisma.workoutSession.findMany({
-        where: { status: 'COMPLETED', completedAt: { not: null } },
+        where: { status: 'COMPLETED', completedAt: { not: null }, ...clientWhere },
         select: { id: true, title: true, completedAt: true, client },
         orderBy: { completedAt: 'desc' },
         take: limit,
       }),
       this.prisma.checkinSubmission.findMany({
+        where: clientWhere,
         select: { id: true, submittedAt: true, template: { select: { name: true } }, client },
         orderBy: { submittedAt: 'desc' },
         take: limit,
       }),
       this.prisma.dailyLog.findMany({
+        where: clientWhere,
         select: { id: true, updatedAt: true, logDate: true, weightKg: true, steps: true, client },
         orderBy: { updatedAt: 'desc' },
         take: limit,
       }),
       this.prisma.progressPhoto.findMany({
+        where: clientWhere,
         select: { id: true, createdAt: true, pose: true, client },
         orderBy: { createdAt: 'desc' },
         take: limit,
@@ -196,11 +394,29 @@ export class DashboardService {
   // ------------------------------------------------------ client detail ---
 
   async clientOverview(clientId: string) {
-    const client = await this.clients.getById(clientId);
+    const client = await this.clients.getById(clientId, { includeDeleted: true });
     const today = todayIn(client.timezone);
     const from30 = addDays(today, -29);
+    const clientJoined = todayIn(client.timezone, client.createdAt);
+    const windowStart = clientJoined > from30 ? clientJoined : from30;
 
-    const [assignment, sessions30, checkins30, logs30, lastWeightLog, unreviewed, pinnedNotes, recentSessions, latestMeasurement, photoCount] =
+    const assignedTemplates = await this.prisma.checkinTemplate.findMany({
+      where: { isActive: true, OR: [{ isDefault: true }, { assignments: { some: { clientId } } }] },
+      select: { id: true, frequency: true, dueDayOfMonth: true },
+    });
+
+    const expectedPairs: { templateId: string; key: string; frequency: CheckinFrequency }[] = [];
+    let earliestExpected = from30;
+    for (const t of assignedTemplates) {
+      const keys = expectedPeriodKeysInRange(t, windowStart, today);
+      for (const key of keys) {
+        expectedPairs.push({ templateId: t.id, key, frequency: t.frequency });
+        const kd = parseDateOnly(key);
+        if (kd < earliestExpected) earliestExpected = kd;
+      }
+    }
+
+    const [assignment, sessions30, checkinsWindow, logs30, lastWeightLog, unreviewed, pinnedNotes, recentSessions, latestMeasurement, photoCount, activePainReports] =
       await Promise.all([
         this.programs.activeAssignmentFor(clientId),
         this.prisma.workoutSession.findMany({
@@ -208,8 +424,8 @@ export class DashboardService {
           select: { scheduledDate: true, status: true, programDayId: true },
         }),
         this.prisma.checkinSubmission.findMany({
-          where: { clientId, forDate: { gte: from30, lte: today } },
-          select: { forDate: true, template: { select: { frequency: true } } },
+          where: { clientId, forDate: { gte: earliestExpected, lte: today } },
+          select: { templateId: true, forDate: true, submittedAt: true, template: { select: { frequency: true } } },
         }),
         this.prisma.dailyLog.findMany({
           where: { clientId, logDate: { gte: from30, lte: today } },
@@ -227,6 +443,7 @@ export class DashboardService {
         }),
         this.prisma.bodyMeasurement.findFirst({ where: { clientId }, orderBy: { measuredAt: 'desc' } }),
         this.prisma.progressPhoto.count({ where: { clientId } }),
+        this.prisma.painReport.count({ where: { clientId, status: PainStatus.ACTIVE } }),
       ]);
 
     // --- workout adherence over the last 30 days
@@ -249,17 +466,33 @@ export class DashboardService {
       }
     }
 
-    // --- check-in compliance (daily templates) & streak
-    const dailyDates = new Set(
-      checkins30.filter((c) => c.template.frequency === 'DAILY').map((c) => toDateOnly(c.forDate)),
+    // --- check-in compliance across assigned monthly templates
+    const submissionKeys = new Set(checkinsWindow.map((c) => `${c.templateId}:${toDateOnly(c.forDate)}`));
+    const completedExpected = expectedPairs.filter((p) => submissionKeys.has(`${p.templateId}:${p.key}`));
+    const monthlySubmitted = completedExpected.filter((p) => p.frequency === CheckinFrequency.MONTHLY).length;
+    const compliancePct =
+      expectedPairs.length > 0
+        ? Math.min(100, Math.round((completedExpected.length / expectedPairs.length) * 100))
+        : 0;
+
+    // --- daily engagement streak (logs + completed workouts + check-ins)
+    const checkinDates = new Set(checkinsWindow.map((c) => toDateOnly(todayIn(client.timezone, c.submittedAt))));
+    const completedWorkoutDates = new Set(
+      sessions30.filter((s) => s.status === 'COMPLETED').map((s) => toDateOnly(s.scheduledDate)),
     );
     const logDates = new Set(logs30.map((l) => toDateOnly(l.logDate)));
-    const engagedDates = new Set([...dailyDates, ...logDates]);
+    const engagedDates = new Set([...checkinDates, ...completedWorkoutDates, ...logDates]);
     let streak = 0;
     for (let d = today; engagedDates.has(toDateOnly(d)); d = addDays(d, -1)) streak++;
 
     const startingWeight = client.profile?.startingWeightKg?.toNumber() ?? null;
     const currentWeight = lastWeightLog?.weightKg?.toNumber() ?? latestMeasurement?.weightKg?.toNumber() ?? null;
+    const goalWeight = client.profile?.goalWeightKg?.toNumber() ?? null;
+    const weightProgress = computeWeightProgress({
+      startingKg: startingWeight,
+      currentKg: currentWeight,
+      goalKg: goalWeight,
+    });
 
     return {
       client,
@@ -274,8 +507,18 @@ export class DashboardService {
           }
         : null,
       last30Days: {
-        workouts: { scheduled, completed, skipped: sessions30.filter((s) => s.status === 'SKIPPED').length, adherencePct: scheduled ? Math.round((completed / scheduled) * 100) : null },
-        checkins: { dailySubmitted: dailyDates.size, compliancePct: Math.round((dailyDates.size / 30) * 100) },
+        workouts: {
+          scheduled,
+          completed,
+          skipped: sessions30.filter((s) => s.status === 'SKIPPED').length,
+          adherencePct: scheduled ? Math.round((completed / scheduled) * 100) : null,
+        },
+        checkins: {
+          submitted: completedExpected.length,
+          expected: expectedPairs.length,
+          monthlySubmitted,
+          compliancePct,
+        },
         dailyLogs: logs30.length,
         avgSteps: average(logs30.map((l) => l.steps)),
         avgSleepHours: average(logs30.map((l) => l.sleepHours?.toNumber() ?? null)),
@@ -284,10 +527,14 @@ export class DashboardService {
       weight: {
         startingKg: startingWeight,
         currentKg: currentWeight,
-        goalKg: client.profile?.goalWeightKg?.toNumber() ?? null,
-        changeKg: startingWeight !== null && currentWeight !== null ? Math.round((currentWeight - startingWeight) * 100) / 100 : null,
+        goalKg: goalWeight,
+        targetDate: client.profile?.targetDate ? toDateOnly(client.profile.targetDate) : null,
+        changeKg: weightProgress.totalChangeKg,
+        remainingKg: weightProgress.remainingKg,
+        goalProgressPct: weightProgress.goalProgressPct,
       },
       unreviewedCheckins: unreviewed,
+      activePainReports,
       photoCount,
       latestMeasurement,
       recentSessions,

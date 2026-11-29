@@ -92,36 +92,72 @@ export class WorkoutsService {
   async today(clientId: string, timezone: string, dateStr?: string) {
     const date = dateStr ? parseDateOnly(dateStr) : todayIn(timezone);
     const assignment = await this.programs.activeAssignmentFor(clientId);
-    if (!assignment) return { date: toDateOnly(date), assignment: null, programDay: null, session: null, previous: {} };
 
-    const days = assignment.program.days;
-    const idx = programDayIndexFor(
-      {
-        startDate: assignment.startDate,
-        endDate: assignment.endDate,
-        trainingWeekdays: assignment.trainingWeekdays,
-        dayIds: days.map((d) => d.id),
-      },
-      date,
-    );
+    const days = assignment?.program.days ?? [];
+    const idx = assignment
+      ? programDayIndexFor(
+          {
+            startDate: assignment.startDate,
+            endDate: assignment.endDate,
+            trainingWeekdays: assignment.trainingWeekdays,
+            dayIds: days.map((d) => d.id),
+          },
+          date,
+        )
+      : null;
     const programDay = idx === null ? null : days[idx];
 
-    const session = programDay
+    const programSession = programDay
       ? await this.prisma.workoutSession.findFirst({
           where: { clientId, scheduledDate: date, programDayId: programDay.id },
           include: sessionInclude,
         })
       : null;
 
-    const previous = programDay ? await this.lastPerformance(clientId, programDay.exercises.map((e) => e.exerciseId)) : {};
+    // Never replace a scheduled programmed session with a custom session.
+    // On rest days / off-days / no-program, surface an in-progress custom session
+    // first, else the latest completed custom session on that date. On training
+    // days without a started programmed session, only surface an active
+    // IN_PROGRESS custom session so completed custom work never hides today's plan.
+    let session = programSession;
+    if (!session) {
+      const allowCompletedCustom = !programDay || programDay.isRestDay;
+      session = await this.findCustomSessionForDate(clientId, date, allowCompletedCustom);
+    }
+
+    const exerciseIds = [
+      ...(programDay ? programDay.exercises.map((e) => e.exerciseId) : []),
+      ...(session ? session.sets.map((s) => s.exerciseId) : []),
+    ];
+    const previous = exerciseIds.length > 0 ? await this.lastPerformance(clientId, [...new Set(exerciseIds)]) : {};
 
     return {
       date: toDateOnly(date),
-      assignment: { id: assignment.id, programId: assignment.programId, programName: assignment.program.name },
+      assignment: assignment
+        ? { id: assignment.id, programId: assignment.programId, programName: assignment.program.name }
+        : null,
       programDay,
       session,
       previous,
     };
+  }
+
+  private async findCustomSessionForDate(
+    clientId: string,
+    scheduledDate: Date,
+    includeCompleted: boolean,
+  ): Promise<SessionDetail | null> {
+    const inProgress = await this.prisma.workoutSession.findFirst({
+      where: { clientId, scheduledDate, programDayId: null, status: 'IN_PROGRESS' },
+      include: sessionInclude,
+      orderBy: { startedAt: 'desc' },
+    });
+    if (inProgress || !includeCompleted) return inProgress;
+    return this.prisma.workoutSession.findFirst({
+      where: { clientId, scheduledDate, programDayId: null, status: 'COMPLETED' },
+      include: sessionInclude,
+      orderBy: [{ completedAt: 'desc' }, { startedAt: 'desc' }],
+    });
   }
 
   // ----------------------------------------------------------- sessions ---
@@ -146,14 +182,14 @@ export class WorkoutsService {
     const assignment = await this.programs.activeAssignmentFor(clientId);
 
     let programDayId: string | null = null;
-    let title = dto.title ?? 'Custom workout';
+    let title = dto.title?.trim() || 'Custom workout';
 
     if (dto.programDayId) {
       const day = assignment?.program.days.find((d) => d.id === dto.programDayId);
       if (!day) throw new BadRequestException('That day is not part of your current program');
       programDayId = day.id;
       title = day.name;
-    } else if (!dto.title && assignment) {
+    } else if (!dto.title?.trim() && assignment) {
       const days = assignment.program.days;
       const idx = programDayIndexFor(
         {
@@ -177,6 +213,21 @@ export class WorkoutsService {
         include: sessionInclude,
       });
       if (existing) return existing;
+    } else {
+      // Resume an existing IN_PROGRESS custom session with the same title on this date
+      // rather than creating duplicates, while never reopening COMPLETED sessions.
+      const existingCustom = await this.prisma.workoutSession.findFirst({
+        where: {
+          clientId,
+          scheduledDate,
+          programDayId: null,
+          status: 'IN_PROGRESS',
+          title: { equals: title, mode: 'insensitive' },
+        },
+        include: sessionInclude,
+        orderBy: { startedAt: 'desc' },
+      });
+      if (existingCustom) return existingCustom;
     }
 
     return this.prisma.workoutSession.create({
@@ -241,20 +292,28 @@ export class WorkoutsService {
   async completeSession(sessionId: string, clientId: string, dto: CompleteSessionDto): Promise<SessionDetail> {
     const session = await this.getSession(sessionId, clientId);
     if (session.status === 'SKIPPED') throw new BadRequestException('Session was skipped');
+
+    const isAlreadyCompleted = session.status === 'COMPLETED';
     const completedAt = new Date();
+    const computedDurationSec = Math.round((completedAt.getTime() - session.startedAt.getTime()) / 1000);
+
     const done = await this.prisma.workoutSession.update({
       where: { id: sessionId },
       data: {
         status: 'COMPLETED',
-        completedAt,
-        durationSec: dto.durationSec ?? Math.round((completedAt.getTime() - session.startedAt.getTime()) / 1000),
-        rating: dto.rating,
-        notes: dto.notes,
+        ...(isAlreadyCompleted ? {} : { completedAt }),
+        ...(dto.durationSec !== undefined
+          ? { durationSec: dto.durationSec }
+          : isAlreadyCompleted
+            ? {}
+            : { durationSec: computedDurationSec }),
+        ...(dto.rating !== undefined ? { rating: dto.rating } : {}),
+        ...(dto.notes !== undefined ? { notes: dto.notes } : {}),
       },
       include: sessionInclude,
     });
     // Only the first completion notifies (finishing again just updates notes/rating).
-    if (session.status !== 'COMPLETED') {
+    if (!isAlreadyCompleted) {
       const mins = done.durationSec ? Math.round(done.durationSec / 60) : null;
       await this.notifications.notifyCoachesAbout(clientId, (name) => ({
         type: 'workout_completed',
@@ -329,7 +388,7 @@ export class WorkoutsService {
       const w = s.weightKg?.toNumber() ?? 0;
       const r = s.reps ?? 0;
       if (w <= 0 || r <= 0) continue;
-      const e1rm = Math.round(w * (1 + r / 30) * 10) / 10; // Epley
+      const e1rm = r === 1 ? Math.round(w * 10) / 10 : Math.round(w * (1 + r / 30) * 10) / 10; // Epley
       if (!best || e1rm > best.estimated1Rm) {
         best = { weightKg: w, reps: r, date: toDateOnly(s.session.scheduledDate), estimated1Rm: e1rm };
       }

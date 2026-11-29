@@ -132,13 +132,13 @@ export class AdminTrackingController {
 
   @Get('daily-logs')
   async dailyLogs(@Param('clientId', ParseUUIDPipe) clientId: string, @Query() q: DateRangeQueryDto) {
-    const c = await this.clients.getById(clientId);
+    const c = await this.clients.getById(clientId, { includeDeleted: true });
     return this.tracking.listDailyLogs(clientId, c.timezone, q.from, q.to);
   }
 
   @Get('measurements')
   async measurements(@Param('clientId', ParseUUIDPipe) clientId: string, @Query() q: DateRangeQueryDto) {
-    const c = await this.clients.getById(clientId);
+    const c = await this.clients.getById(clientId, { includeDeleted: true });
     return this.tracking.listMeasurements(clientId, c.timezone, q.from, q.to);
   }
 
@@ -152,19 +152,19 @@ export class AdminTrackingController {
 
   @Get('photos')
   async photos(@Param('clientId', ParseUUIDPipe) clientId: string, @Query() q: DateRangeQueryDto) {
-    const c = await this.clients.getById(clientId);
+    const c = await this.clients.getById(clientId, { includeDeleted: true });
     return this.tracking.listPhotos(clientId, c.timezone, q.from, q.to);
   }
 
   @Get('progress/weight')
   async weight(@Param('clientId', ParseUUIDPipe) clientId: string, @Query() q: DateRangeQueryDto) {
-    const c = await this.clients.getById(clientId);
+    const c = await this.clients.getById(clientId, { includeDeleted: true });
     return this.tracking.weightTrend(clientId, c.timezone, q.from, q.to);
   }
 
   @Get('progress/metrics')
   async metrics(@Param('clientId', ParseUUIDPipe) clientId: string, @Query() q: DateRangeQueryDto) {
-    const c = await this.clients.getById(clientId);
+    const c = await this.clients.getById(clientId, { includeDeleted: true });
     const range = resolveRange(q.from, q.to, c.timezone, 90);
     return this.checkins.metrics(clientId, range.from, range.to);
   }

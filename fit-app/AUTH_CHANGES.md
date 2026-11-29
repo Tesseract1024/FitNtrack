@@ -16,7 +16,7 @@ invite parts of `auth_remote.dart`, `router.dart` and `app.dart`).
 ## New or changed
 | Call | Body | Returns |
 |---|---|---|
-| `POST /admin/clients` | `{ email, fullName, username, phone?, timezone?, profile? }` | client + `login: { username, password }` (password is `<username>)(713)(`) + `restored` |
+| `POST /admin/clients` | `{ email, fullName, username, phone?, timezone?, profile? }` | client + `login: { username, password }` (password is `<username>#713`) + `restored` |
 | `POST /admin/clients/:id/reset-password` | `{}` or `{ username }` for a client with no login yet | `{ username, password }` |
 | `POST /auth/login` | `{ identifier, password }`: identifier may be a username, an email or a mobile number | `{ tokens, user }` |
 | `GET /auth/password/suggestion` | none | `{ password }` |

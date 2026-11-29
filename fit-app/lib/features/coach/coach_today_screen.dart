@@ -136,8 +136,11 @@ class _Body extends ConsumerWidget {
             color: o.trainedToday > 0 ? p.good : null,
           ),
           FigureTile(
-            label: o.checkinsPending > 0 ? 'Checked in today, ${o.checkinsPending} pending' : 'Checked in today',
-            value: '${o.checkinsToday}',
+            label: o.checkinsWithForms > 0
+                ? (o.checkinsPending > 0 ? 'Monthly check-ins, ${o.checkinsPending} pending' : 'Monthly check-ins, all done')
+                : 'Checked in today',
+            value: o.checkinsWithForms > 0 ? '${o.checkinsSubmittedPeriod}/${o.checkinsWithForms}' : '${o.checkinsToday}',
+            color: o.checkinsWithForms > 0 && o.checkinsPending == 0 ? p.good : null,
           ),
           FigureTile(
             label: 'Waiting for your review',
@@ -178,7 +181,7 @@ class _Body extends ConsumerWidget {
       const SizedBox(height: 10),
       Wrap(spacing: 14, runSpacing: 6, children: [
         const _Legend(status: PlateStatus.onTrack, text: 'Active today'),
-        const _Legend(status: PlateStatus.due, text: 'Nothing logged yet'),
+        const _Legend(status: PlateStatus.due, text: 'Check-in due or not logged'),
         const _Legend(status: PlateStatus.attention, text: 'Quiet 3+ days'),
       ]),
       const SizedBox(height: 20),
@@ -251,7 +254,7 @@ class _RosterTile extends ConsumerWidget {
 
   PlateStatus get _status {
     if (r.daysSinceActivity == null || r.daysSinceActivity! >= 3) return PlateStatus.attention;
-    if (!r.checkedInToday && !r.loggedToday) return PlateStatus.due;
+    if ((!r.loggedToday && !r.checkedInToday) || r.pendingCheckins > 0) return PlateStatus.due;
     return PlateStatus.onTrack;
   }
 

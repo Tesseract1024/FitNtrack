@@ -2,8 +2,8 @@ import { defaultPasswordFor, isValidCustomUsername, looksLikePhone, PASSWORD_RUL
 import { PasswordService } from '@/modules/auth/password.service';
 
 describe('login rules', () => {
-  it('default password is username)(713)(', () => {
-    expect(defaultPasswordFor('anil')).toBe('anil)(713)(');
+  it('default password is username#713', () => {
+    expect(defaultPasswordFor('anil')).toBe('anil#713');
   });
 
   it('custom usernames need 3-30 allowed characters and a letter', () => {

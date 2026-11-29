@@ -67,8 +67,8 @@ export class StorageService {
   private get bucketApi() {
     if (!this.client) {
       throw new ServiceUnavailableException(
-        'Photo storage is not configured on this server. Set SUPABASE_URL and ' +
-          'SUPABASE_SERVICE_ROLE_KEY to enable photo uploads.',
+        'File storage (photos and exercise files) is not configured on this server. Set SUPABASE_URL and ' +
+          'SUPABASE_SERVICE_ROLE_KEY to enable uploads.',
       );
     }
     return this.client.storage.from(this.bucket);
@@ -93,8 +93,13 @@ export class StorageService {
     return { path: data.path, uploadUrl: data.signedUrl, token: data.token, expiresInSeconds: 7200 };
   }
 
-  async getSignedReadUrl(path: string, expiresInSeconds = 3600): Promise<string> {
-    const { data, error } = await this.bucketApi.createSignedUrl(path, expiresInSeconds);
+  /** [downloadAs] makes the link save the file under that name instead of opening it inline. */
+  async getSignedReadUrl(path: string, expiresInSeconds = 3600, downloadAs?: string): Promise<string> {
+    const { data, error } = await this.bucketApi.createSignedUrl(
+      path,
+      expiresInSeconds,
+      downloadAs ? { download: downloadAs } : undefined,
+    );
     if (error || !data) {
       this.logger.error(`createSignedUrl failed for ${path}: ${error?.message}`);
       throw new InternalServerErrorException('Could not create download link');

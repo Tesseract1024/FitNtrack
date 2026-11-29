@@ -27,7 +27,7 @@ class SessionUser {
   /// What the user signs in with: CUSTOM, EMAIL or PHONE.
   final String usernameType;
 
-  /// True while the password is still the coach-issued `<username>)(713)(`.
+  /// True while the password is still the coach-issued `<username>#713`.
   final bool usingDefaultPassword;
   final ImpersonatorRef? impersonatedBy;
 

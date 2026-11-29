@@ -33,7 +33,7 @@ export interface SessionUser {
   username: string | null;
   /** What the username is: a custom name, the email address or the mobile number */
   usernameType: UsernameType;
-  /** True while the password is still the admin-issued username)(713)( */
+  /** True while the password is still the admin-issued username#713 */
   usingDefaultPassword: boolean;
   fullName: string;
   role: Role;

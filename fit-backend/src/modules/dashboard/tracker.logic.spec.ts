@@ -1,4 +1,4 @@
-import { DaySession, dayState, e1rm, periodMetrics, streaks, TrackerDay, trackerFlags, weekStartOf } from './tracker.logic';
+import { DaySession, dayState, detectStrengthStagnation, detectWeightPlateau, e1rm, periodMetrics, streaks, TrackerDay, trackerFlags, weekStartOf } from './tracker.logic';
 
 const session = (status: DaySession['status'], extra: Partial<DaySession> = {}): DaySession => ({
   id: 's',
@@ -139,5 +139,145 @@ describe('trackerFlags', () => {
   it('praises consistency and progress toward goal weight', () => {
     const texts = trackerFlags({ ...input, metrics: { ...base, adherencePct: 90, completed: 9 }, weightTowardGoalKg: 1.2 }).map((f) => f.text);
     expect(texts).toEqual(['90% of planned workouts done', '1.2 kg closer to goal weight']);
+  });
+  it('flags weight plateau/regression, strength stagnation and recurring pain', () => {
+    const flags = trackerFlags({
+      ...input,
+      weightPlateau: { status: 'regression', deltaTowardGoalKg: -1.1, spanDays: 25 },
+      stalledLifts: [{ exerciseId: 'ex-1', name: 'Squat', latestE1rm: 100, previousBestE1rm: 110, exposures: 3 }],
+      recurringPainCount: 2,
+    });
+    expect(flags.map((f) => f.text)).toEqual([
+      'Weight moving away from goal (-1.1 kg over 25d)',
+      '2 pain reports in the last 30 days',
+      'Strength stalled on Squat',
+    ]);
+  });
+});
+
+describe('detectWeightPlateau & detectStrengthStagnation', () => {
+  it('detects weight plateau (< 0.2 kg over 21+ days) and regression', () => {
+    expect(
+      detectWeightPlateau(
+        [
+          { date: '2026-11-01', value: 78 },
+          { date: '2026-11-12', value: 78.1 },
+          { date: '2026-11-25', value: 78.0 },
+        ],
+        80,
+        72,
+      ),
+    ).toEqual({ status: 'plateau', deltaTowardGoalKg: 0, spanDays: 24 });
+
+    expect(
+      detectWeightPlateau(
+        [
+          { date: '2026-11-01', value: 78 },
+          { date: '2026-11-12', value: 78.6 },
+          { date: '2026-11-25', value: 79.1 },
+        ],
+        80,
+        72,
+      ),
+    ).toEqual({ status: 'regression', deltaTowardGoalKg: -1.1, spanDays: 24 });
+
+    expect(
+      detectWeightPlateau(
+        [
+          { date: '2026-11-01', value: 78 },
+          { date: '2026-11-12', value: 77.5 },
+          { date: '2026-11-25', value: 77.1 },
+        ],
+        80,
+        72,
+      ),
+    ).toBeNull();
+
+    // Weight-loss goal achieved & exceeded (maintaining at/below 72 kg)
+    expect(
+      detectWeightPlateau(
+        [
+          { date: '2026-11-01', value: 72 },
+          { date: '2026-11-12', value: 72.1 },
+          { date: '2026-11-25', value: 72 },
+        ],
+        80,
+        72,
+      ),
+    ).toBeNull();
+    expect(
+      detectWeightPlateau(
+        [
+          { date: '2026-11-01', value: 71.2 },
+          { date: '2026-11-12', value: 71.1 },
+          { date: '2026-11-25', value: 71.2 },
+        ],
+        80,
+        72,
+      ),
+    ).toBeNull();
+
+    // Weight-gain goal achieved & exceeded (maintaining at/above 68 kg)
+    expect(
+      detectWeightPlateau(
+        [
+          { date: '2026-11-01', value: 68 },
+          { date: '2026-11-12', value: 67.9 },
+          { date: '2026-11-25', value: 68 },
+        ],
+        60,
+        68,
+      ),
+    ).toBeNull();
+    expect(
+      detectWeightPlateau(
+        [
+          { date: '2026-11-01', value: 69 },
+          { date: '2026-11-12', value: 69.1 },
+          { date: '2026-11-25', value: 69 },
+        ],
+        60,
+        68,
+      ),
+    ).toBeNull();
+
+    // Weight-gain goal not achieved with insufficient progress
+    expect(
+      detectWeightPlateau(
+        [
+          { date: '2026-11-01', value: 62 },
+          { date: '2026-11-12', value: 62.1 },
+          { date: '2026-11-25', value: 62.1 },
+        ],
+        60,
+        68,
+      ),
+    ).toEqual({ status: 'plateau', deltaTowardGoalKg: 0.1, spanDays: 24 });
+
+    // Maintenance goal (starting === goal)
+    expect(
+      detectWeightPlateau(
+        [
+          { date: '2026-11-01', value: 70 },
+          { date: '2026-11-12', value: 70.1 },
+          { date: '2026-11-25', value: 70 },
+        ],
+        70,
+        70,
+      ),
+    ).toBeNull();
+  });
+
+  it('detects strength stagnation across 3+ exposures', () => {
+    const stalled = detectStrengthStagnation([
+      { date: '2026-11-01', sets: [{ exerciseId: 'e1', name: 'Bench', weightKg: 80, reps: 5 }] },
+      { date: '2026-11-10', sets: [{ exerciseId: 'e1', name: 'Bench', weightKg: 80, reps: 5 }] },
+      { date: '2026-11-20', sets: [{ exerciseId: 'e1', name: 'Bench', weightKg: 75, reps: 5 }] },
+      { date: '2026-11-01', sets: [{ exerciseId: 'e2', name: 'Row', weightKg: 60, reps: 8 }] },
+      { date: '2026-11-10', sets: [{ exerciseId: 'e2', name: 'Row', weightKg: 65, reps: 8 }] },
+      { date: '2026-11-20', sets: [{ exerciseId: 'e2', name: 'Row', weightKg: 70, reps: 8 }] },
+    ]);
+    expect(stalled).toHaveLength(1);
+    expect(stalled[0].name).toBe('Bench');
   });
 });

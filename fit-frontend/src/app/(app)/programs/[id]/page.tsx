@@ -106,7 +106,7 @@ export default function ProgramPage() {
   const done = () => { for (const k of ['programs', 'program']) qc.invalidateQueries({ queryKey: [k] }); };
 
   const duplicate = useMutation({ mutationFn: () => post<ProgramDetail>(`admin/programs/${id}/save-as-template`, {}), onSuccess: (n) => { toast.ok('Saved to your library as a template'); done(); router.push(`/programs/${n.id}`); }, onError: toast.error });
-  const archiveIt = useMutation({ mutationFn: () => del(`admin/programs/${id}`), onSuccess: () => { toast.ok('Program archived'); done(); router.replace('/programs'); }, onError: toast.error });
+  const archiveIt = useMutation({ mutationFn: () => del(`admin/programs/${id}`), onSuccess: () => { toast.ok('Program deleted'); done(); router.replace('/programs'); }, onError: toast.error });
   const restore = useMutation({ mutationFn: () => post(`admin/programs/${id}/restore`), onSuccess: () => { toast.ok('Program restored'); done(); }, onError: toast.error });
 
   if (q.isError) return <><Link href="/programs" className="btn btn-text -ml-2 mb-3">All programs</Link><ErrorNote error={q.error} retry={() => q.refetch()} /></>;
@@ -127,7 +127,7 @@ export default function ProgramPage() {
           actions={<>
             {isTemplate && !p.archivedAt ? <button className="btn btn-primary" onClick={() => setAssign(true)}>Assign to a client</button> : null}
             {!isTemplate ? <button className="btn btn-quiet" disabled={duplicate.isPending} onClick={() => duplicate.mutate()}>Save as template</button> : <button className="btn btn-quiet" disabled={duplicate.isPending} onClick={() => duplicate.mutate()}>Duplicate</button>}
-            {p.archivedAt ? <button className="btn btn-quiet" onClick={() => restore.mutate()}>Restore</button> : isTemplate ? <button className="btn btn-danger" onClick={() => setArchive(true)}>Archive</button> : null}
+            {p.archivedAt ? <button className="btn btn-quiet" onClick={() => restore.mutate()}>Restore</button> : isTemplate ? <button className="btn btn-danger" onClick={() => setArchive(true)}>Delete</button> : null}
           </>}
         />
       )}
@@ -135,8 +135,8 @@ export default function ProgramPage() {
       {!p ? <LoadingRows /> : tab === 'plan' || !isTemplate ? <ProgramEditor program={p} clientName={p.client?.fullName} /> : <Usage program={p} />}
 
       {p ? <AssignSheet open={assign} onClose={() => setAssign(false)} programId={p.id} programName={p.name} /> : null}
-      <ConfirmSheet open={archive} onClose={() => setArchive(false)} title="Archive this template?" confirmLabel="Archive" danger busy={archiveIt.isPending} onConfirm={() => archiveIt.mutate()}
-        body="It leaves your library. Clients already training on it keep their own copies and are not affected. You can restore it later." />
+      <ConfirmSheet open={archive} onClose={() => setArchive(false)} title="Delete this template?" confirmLabel="Delete program" danger busy={archiveIt.isPending} onConfirm={() => archiveIt.mutate()}
+        body="It leaves your active library. Clients already training on it keep their own copies and are not affected. You can restore it later from Show archived." />
     </>
   );
 }

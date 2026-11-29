@@ -130,19 +130,19 @@ export class AdminWorkoutsController {
   @Get('clients/:clientId/program')
   @ApiOperation({ summary: "Client's active program" })
   async program(@Param('clientId', ParseUUIDPipe) clientId: string) {
-    await this.clients.assertClient(clientId);
+    await this.clients.assertClient(clientId, { includeDeleted: true });
     return this.workouts.currentProgram(clientId);
   }
 
   @Get('clients/:clientId/schedule')
   async schedule(@Param('clientId', ParseUUIDPipe) clientId: string, @Query() q: DateRangeQueryDto) {
-    const client = await this.clients.getById(clientId);
+    const client = await this.clients.getById(clientId, { includeDeleted: true });
     return this.workouts.schedule(clientId, client.timezone, q.from, q.to);
   }
 
   @Get('clients/:clientId/sessions')
   async sessions(@Param('clientId', ParseUUIDPipe) clientId: string, @Query() q: DateRangeQueryDto) {
-    const client = await this.clients.getById(clientId);
+    const client = await this.clients.getById(clientId, { includeDeleted: true });
     return this.workouts.listSessions(clientId, client.timezone, q.from, q.to);
   }
 
@@ -156,7 +156,7 @@ export class AdminWorkoutsController {
     @Param('clientId', ParseUUIDPipe) clientId: string,
     @Param('exerciseId', ParseUUIDPipe) exerciseId: string,
   ) {
-    await this.clients.assertClient(clientId);
+    await this.clients.assertClient(clientId, { includeDeleted: true });
     return this.workouts.exerciseHistory(clientId, exerciseId);
   }
 }

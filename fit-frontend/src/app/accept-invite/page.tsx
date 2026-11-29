@@ -1,6 +1,6 @@
 /**
  * Invitation links are no longer used: the coach creates each client's login
- * (username + username)(713)(). Old links still land here, so explain what to do.
+ * (username + username#713). Old links still land here, so explain what to do.
  */
 export default function AcceptInvitePage() {
   return (

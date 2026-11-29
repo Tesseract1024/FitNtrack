@@ -197,7 +197,7 @@ export function ProgramEditor({ program, clientName }: { program: ProgramDetail 
         <button className="btn btn-quiet" onClick={() => edit((s) => ({ ...s, days: [...s.days, { key: key(), name: `Day ${s.days.length + 1}`, isRestDay: false, notes: '', rows: [] }] }))}>Add a day</button>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-paper/95 px-5 py-3 backdrop-blur lg:left-60">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-paper/95 px-5 py-3 backdrop-blur lg:left-[15.75rem]">
         <div className="mx-auto flex max-w-[72rem] flex-wrap items-center justify-between gap-3 lg:px-7">
           <p className="text-sm">
             {problems.length ? <span className="text-red">{problems[0]}{problems.length > 1 ? ` and ${problems.length - 1} more` : ''}</span>

@@ -39,14 +39,14 @@ export class StartSessionDto {
 export class SetLogDto {
   @ApiProperty({ format: 'uuid' }) @IsUUID() exerciseId!: string;
   @ApiProperty({ example: 1 }) @IsInt() @Min(1) @Max(50) setNumber!: number;
-  @ApiPropertyOptional({ example: 10 }) @IsOptional() @IsInt() @Min(0) @Max(1000) reps?: number;
-  @ApiPropertyOptional({ example: 60 }) @IsOptional() @IsNumber() @Min(0) @Max(1000) weightKg?: number;
-  @ApiPropertyOptional({ example: 45 }) @IsOptional() @IsInt() @Min(0) @Max(86400) durationSec?: number;
-  @ApiPropertyOptional({ example: 1000 }) @IsOptional() @IsNumber() @Min(0) @Max(1_000_000) distanceM?: number;
-  @ApiPropertyOptional({ example: 8 }) @IsOptional() @IsNumber() @Min(1) @Max(10) rpe?: number;
+  @ApiPropertyOptional({ example: 10, nullable: true }) @IsOptional() @IsInt() @Min(0) @Max(1000) reps?: number | null;
+  @ApiPropertyOptional({ example: 60, nullable: true }) @IsOptional() @IsNumber() @Min(0) @Max(1000) weightKg?: number | null;
+  @ApiPropertyOptional({ example: 45, nullable: true }) @IsOptional() @IsInt() @Min(0) @Max(86400) durationSec?: number | null;
+  @ApiPropertyOptional({ example: 1000, nullable: true }) @IsOptional() @IsNumber() @Min(0) @Max(1_000_000) distanceM?: number | null;
+  @ApiPropertyOptional({ example: 8, nullable: true }) @IsOptional() @IsNumber() @Min(1) @Max(10) rpe?: number | null;
   @ApiPropertyOptional({ default: false }) @IsOptional() @IsBoolean() isWarmup?: boolean;
   @ApiPropertyOptional({ default: true }) @IsOptional() @IsBoolean() completed?: boolean;
-  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(300) notes?: string;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(300) notes?: string | null;
 }
 
 export class SaveSetsDto {

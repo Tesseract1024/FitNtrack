@@ -1,14 +1,20 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
+import { BrandMark } from '@/components/brand-mark';
 import { Field } from '@/components/ui';
+import { clearAppCaches } from '@/lib/pwa';
 
 function LoginForm() {
   const router = useRouter();
+  const qc = useQueryClient();
   const params = useSearchParams();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -23,8 +29,20 @@ function LoginForm() {
         setError(json?.message ?? 'Could not sign in. Try again.');
         return;
       }
+      const role = json?.data?.role as 'ADMIN' | 'CLIENT' | undefined;
       const next = params.get('next');
-      router.replace(next && next.startsWith('/') && !next.startsWith('//') ? next : '/');
+      const fallback = role === 'CLIENT' ? '/me' : '/today';
+      const safeNext =
+        next &&
+        next.startsWith('/') &&
+        !next.startsWith('//') &&
+        (role === 'CLIENT' ? next.startsWith('/me') : !next.startsWith('/me'))
+          ? next
+          : fallback;
+      // Always clear any previous account's in-memory queries and SW runtime cache before navigating.
+      qc.clear();
+      await clearAppCaches();
+      router.replace(safeNext);
       router.refresh();
     } catch {
       setError('Cannot reach the server. Check your connection.');
@@ -36,11 +54,29 @@ function LoginForm() {
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       {params.get('expired') ? <p className="rounded-[var(--radius-control)] bg-yellow-tint px-3 py-2 text-sm">Your session ended. Sign in to continue.</p> : null}
-      <Field label="Username or email">
+      <Field label="Username, email or mobile number">
         <input className="input" autoComplete="username" autoFocus value={identifier} onChange={(e) => setIdentifier(e.target.value)} required />
       </Field>
       <Field label="Password">
-        <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        <span className="relative block">
+          <input
+            className="input pr-[4.5rem]"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+          <button
+            type="button"
+            className="btn btn-text absolute right-1 top-1/2 -translate-y-1/2 text-[0.85rem]"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-pressed={showPassword}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+          >
+            {showPassword ? 'Hide' : 'Show'}
+          </button>
+        </span>
       </Field>
       {error ? <p role="alert" className="text-sm text-red">{error}</p> : null}
       <button className="btn btn-primary w-full" disabled={busy || !identifier || !password}>{busy ? 'Signing in…' : 'Sign in'}</button>
@@ -50,28 +86,67 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
-      <section className="relative hidden overflow-hidden bg-ink p-14 text-white lg:flex lg:flex-col lg:justify-between">
-        <div>
-          <p className="text-[1.5rem] font-bold" style={{ fontStretch: '75%' }}>Fit N Track</p>
+    <div className="grid min-h-[100dvh] bg-paper pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:grid-cols-[1.05fr_0.95fr]">
+      <section className="relative hidden overflow-hidden bg-ink p-12 text-white lg:flex lg:flex-col lg:justify-between xl:p-16">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-[#d64014]/25 blur-3xl"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-[#0f766e]/25 blur-3xl"
+        />
+
+        <div className="relative flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2.5">
+            <BrandMark />
+            <span className="text-xl font-extrabold tracking-tight text-white">Fit N Track</span>
+          </Link>
+          <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-neutral-300">
+            Web + Mobile Sync
+          </span>
         </div>
-        <div className="max-w-md">
-          <p className="text-[2.6rem] font-bold leading-[1.02]" style={{ fontStretch: '72%' }}>Every client, every session, one clear picture.</p>
-          <p className="mt-4 text-[#b8c1d3]">Check who trained, who checked in, and who has gone quiet, then get on with coaching.</p>
+
+        <div className="relative max-w-lg">
+          <h2 className="font-display text-[2.85rem] leading-[1.04] text-white">
+            One login for coaching operations and daily training.
+          </h2>
+          <p className="mt-4 text-base leading-relaxed text-neutral-300">
+            Coaches manage rosters, snapshot programs, and monthly check-ins. Clients log sets, track daily habits, and message their coach from anywhere.
+          </p>
+
+          <div className="mt-8 rounded-2xl border border-white/12 bg-white/[0.04] p-5 backdrop-blur-sm">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3 text-xs">
+              <span className="font-bold uppercase tracking-wider text-[#ff9d7e]">Role-Aware Access</span>
+              <span className="text-neutral-400">Private &amp; Encrypted</span>
+            </div>
+            <div className="mt-3.5 grid grid-cols-2 gap-3 text-xs">
+              <div className="rounded-xl border border-white/10 bg-black/30 p-3">
+                <p className="font-bold text-white">Coach Console</p>
+                <p className="mt-1 text-neutral-300">Roster pulse, plan diffs &amp; monthly reviews</p>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-black/30 p-3">
+                <p className="font-bold text-emerald-300">Client Hub</p>
+                <p className="mt-1 text-neutral-300">Workout player, daily log &amp; coach chat</p>
+              </div>
+            </div>
+          </div>
         </div>
-        {/* A loaded bar, drawn to scale: 25, 20, 15, 10, 5 */}
-        <svg viewBox="0 0 360 120" className="w-full max-w-md" aria-hidden>
-          <rect x="0" y="56" width="360" height="8" rx="2" fill="#8a94a8" />
-          {[
-            { x: 40, h: 110, c: '#c0352b' }, { x: 62, h: 100, c: '#2b50c4' }, { x: 82, h: 84, c: '#d9a514' },
-            { x: 100, h: 64, c: '#2c7a4d' }, { x: 114, h: 44, c: '#f3f4f1' },
-          ].map((p) => <rect key={p.x} x={p.x} y={60 - p.h / 2} width={p.x === 114 ? 10 : 16} height={p.h} rx="3" fill={p.c} />)}
-        </svg>
+
+        <p className="relative text-xs font-semibold tracking-wide text-neutral-400">
+          Sign in with your custom username, email, or 10-digit mobile number.
+        </p>
       </section>
-      <section className="flex items-center justify-center px-6 py-12">
+
+      <section className="flex items-center justify-center bg-surface px-6 py-12 sm:px-10">
         <div className="w-full max-w-sm">
-          <h1 className="page-title mb-1">Sign in</h1>
-          <p className="muted mb-7">Coach access only. Clients sign in from the Fit N Track app.</p>
+          <Link href="/" className="btn btn-text mb-6 -ml-1 text-sm text-ink-2">← Back to home</Link>
+          <div className="mb-6 flex items-center gap-2.5 lg:hidden">
+            <BrandMark />
+            <span className="text-xl font-extrabold tracking-tight text-ink">Fit N Track</span>
+          </div>
+          <h1 className="page-title mb-1.5">Sign in</h1>
+          <p className="muted mb-7 text-sm">Enter your coach or client account ID and password.</p>
           <Suspense><LoginForm /></Suspense>
         </div>
       </section>

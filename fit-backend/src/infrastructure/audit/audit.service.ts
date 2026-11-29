@@ -23,6 +23,7 @@ export type AuditAction =
   | 'client.reactivated'
   | 'client.deleted'
   | 'client.self_deleted'
+  | 'client.restored'
   | 'client.password_reset_by_admin'
   | 'exercise.created'
   | 'exercise.updated'

@@ -1,8 +1,8 @@
 import 'server-only';
 import { cookies } from 'next/headers';
+import { ACCESS_COOKIE, decodeJwtClaims, REFRESH_COOKIE } from './jwt-claims';
 
-export const ACCESS_COOKIE = 'fnt_access';
-export const REFRESH_COOKIE = 'fnt_refresh';
+export { ACCESS_COOKIE, PRIVATE_NO_STORE_HEADERS, REFRESH_COOKIE } from './jwt-claims';
 
 export const API_URL = (process.env.API_URL ?? 'http://localhost:4000/api/v1').replace(/\/$/, '');
 
@@ -20,6 +20,10 @@ export async function readTokens() {
     access: jar.get(ACCESS_COOKIE)?.value ?? null,
     refresh: jar.get(REFRESH_COOKIE)?.value ?? null,
   };
+}
+
+export function readJwtRole(token?: string | null): 'ADMIN' | 'CLIENT' | null {
+  return decodeJwtClaims(token)?.role ?? null;
 }
 
 export async function writeTokens(pair: TokenPair) {

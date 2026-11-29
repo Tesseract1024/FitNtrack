@@ -223,7 +223,7 @@ Future<void> showAddClientSheet(BuildContext context) => showModalBottomSheet<vo
     );
 
 /// Password the backend gives new clients: username + this.
-const kDefaultPasswordSuffix = ')(713)(';
+const kDefaultPasswordSuffix = '#713';
 
 String _suggestUsername(String fullName) {
   final first = fullName.trim().split(RegExp(r'\s+')).first.toLowerCase();

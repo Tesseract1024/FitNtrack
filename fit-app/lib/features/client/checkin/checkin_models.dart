@@ -74,13 +74,16 @@ class DueCheckin {
   const DueCheckin({
     required this.templateId,
     required this.name,
+    required this.frequency,
     required this.forDate,
     required this.questions,
     this.description,
+    this.dueDayOfMonth,
     this.submission,
   });
-  final String templateId, name;
+  final String templateId, name, frequency;
   final String? description;
+  final int? dueDayOfMonth;
   final DateTime forDate;
   final List<CheckinQuestion> questions;
   final CheckinSubmission? submission;
@@ -93,7 +96,9 @@ class DueCheckin {
     return DueCheckin(
       templateId: js(t['id']) ?? '',
       name: js(t['name']) ?? 'Check-in',
+      frequency: js(t['frequency']) ?? 'MONTHLY',
       description: js(t['description']),
+      dueDayOfMonth: ji(t['dueDayOfMonth']),
       forDate: parseDateOnly(js(j['forDate']) ?? DateTime.now().toIso8601String()),
       questions: jlist(t['questions'])
           .where((q) => q['isActive'] != false)

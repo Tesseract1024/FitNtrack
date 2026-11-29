@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useToast } from './toast';
 import { Chip, ConfirmSheet, Field } from './ui';
 import { apiPage, del, get, patch, post } from '@/lib/api';
-import { WEEKDAYS } from '@/lib/format';
+import { ordinal } from '@/lib/format';
 import { QUESTION_TYPES, type CheckinTemplate, type Client, type QuestionType } from '@/lib/types';
 
 interface Q { key: string; id?: string; label: string; type: QuestionType; optionsText: string; unit: string; helpText: string; isRequired: boolean; isMetric: boolean }
@@ -20,14 +20,14 @@ export function FormEditor({ template }: { template: CheckinTemplate | null }) {
   const router = useRouter();
   const qc = useQueryClient();
   const toast = useToast();
-  const [f, setF] = useState({ name: '', description: '', frequency: 'DAILY' as 'DAILY' | 'WEEKLY', dueWeekday: 7, isDefault: false });
+  const [f, setF] = useState({ name: '', description: '', dueDayOfMonth: 1, isDefault: false });
   const [qs, setQs] = useState<Q[]>([newQ()]);
   const [off, setOff] = useState(false);
 
   const init = useMemo(() => template, [template]);
   useEffect(() => {
     if (!init) return;
-    setF({ name: init.name, description: init.description ?? '', frequency: init.frequency, dueWeekday: init.dueWeekday ?? 7, isDefault: init.isDefault });
+    setF({ name: init.name, description: init.description ?? '', dueDayOfMonth: init.dueDayOfMonth ?? 1, isDefault: init.isDefault });
     setQs(init.questions.map((q) => ({ key: key(), id: q.id, label: q.label, type: q.type, optionsText: q.options.join('\n'), unit: q.unit ?? '', helpText: q.helpText ?? '', isRequired: q.isRequired, isMetric: q.isMetric })));
   }, [init]);
 
@@ -44,7 +44,9 @@ export function FormEditor({ template }: { template: CheckinTemplate | null }) {
   const save = useMutation({
     mutationFn: () => {
       const body = {
-        name: f.name.trim(), description: f.description.trim() || undefined, frequency: f.frequency, ...(f.frequency === 'WEEKLY' ? { dueWeekday: f.dueWeekday } : {}), isDefault: f.isDefault,
+        name: f.name.trim(), description: f.description.trim() || undefined, frequency: 'MONTHLY' as const,
+        dueDayOfMonth: f.dueDayOfMonth,
+        isDefault: f.isDefault,
         questions: qs.map((q) => ({
           ...(q.id ? { id: q.id } : {}), label: q.label.trim(), type: q.type,
           ...(q.type === 'SINGLE_CHOICE' ? { options: q.optionsText.split('\n').map((o) => o.trim()).filter(Boolean) } : {}),
@@ -62,12 +64,11 @@ export function FormEditor({ template }: { template: CheckinTemplate | null }) {
   return (
     <div className="max-w-3xl pb-8">
       <div className="mb-8 grid gap-4 sm:grid-cols-2">
-        <Field label="Form name"><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Weekly review" maxLength={120} /></Field>
-        <Field label="How often">
-          <div className="flex gap-2">
-            <select className="input" value={f.frequency} onChange={(e) => setF({ ...f, frequency: e.target.value as 'DAILY' | 'WEEKLY' })}><option value="DAILY">Every day</option><option value="WEEKLY">Once a week</option></select>
-            {f.frequency === 'WEEKLY' ? <select className="input" aria-label="Due on" value={f.dueWeekday} onChange={(e) => setF({ ...f, dueWeekday: Number(e.target.value) })}>{WEEKDAYS.map((w, i) => <option key={w} value={i + 1}>Due {w}</option>)}</select> : null}
-          </div>
+        <Field label="Form name"><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Monthly review" maxLength={120} /></Field>
+        <Field label="Monthly due day">
+          <select className="input" aria-label="Due day of month" value={f.dueDayOfMonth} onChange={(e) => setF({ ...f, dueDayOfMonth: Number(e.target.value) })}>
+            {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>Due {ordinal(d)} of month</option>)}
+          </select>
         </Field>
         <Field label="Description" hint="Shown to the client above the questions" className="sm:col-span-2"><input className="input" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
         <label className="flex items-start gap-2.5 sm:col-span-2"><input type="checkbox" className="mt-1" checked={f.isDefault} onChange={(e) => setF({ ...f, isDefault: e.target.checked })} />
@@ -140,4 +141,8 @@ export function AssignedClients({ template }: { template: CheckinTemplate }) {
   );
 }
 
-export const FrequencyChip = ({ t }: { t: CheckinTemplate }) => <Chip tone="blue">{t.frequency === 'DAILY' ? 'Daily' : `Weekly, due ${WEEKDAYS[(t.dueWeekday ?? 7) - 1]}`}</Chip>;
+export const FrequencyChip = ({ t }: { t: CheckinTemplate }) => (
+  <Chip tone="blue">
+    {t.dueDayOfMonth ? `Monthly, due ${ordinal(t.dueDayOfMonth)}` : 'Monthly'}
+  </Chip>
+);

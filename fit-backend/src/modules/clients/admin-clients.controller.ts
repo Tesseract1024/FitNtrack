@@ -17,7 +17,15 @@ import { AuthenticatedUser } from '@/common/auth/jwt-payload.interface';
 import { CurrentUser, RequestMetadata, ResponseMessage, Roles } from '@/common/decorators';
 import type { RequestMeta } from '@/common/decorators/request-meta.decorator';
 import { ClientsService } from './clients.service';
-import { CoachNoteDto, CreateClientDto, ListClientsQueryDto, ResetClientPasswordDto, UpdateClientDto } from './dto/client.dto';
+import {
+  CoachNoteDto,
+  CreateClientDto,
+  ListClientsQueryDto,
+  ListDeletedClientsQueryDto,
+  ResetClientPasswordDto,
+  RestoreClientDto,
+  UpdateClientDto,
+} from './dto/client.dto';
 
 @ApiTags('Admin - Clients')
 @ApiBearerAuth()
@@ -32,11 +40,17 @@ export class AdminClientsController {
     return this.clients.list(query);
   }
 
+  @Get('deleted')
+  @ApiOperation({ summary: 'List soft-deleted clients (newest deletions first)' })
+  listDeleted(@Query() query: ListDeletedClientsQueryDto) {
+    return this.clients.listDeleted(query);
+  }
+
   @Post()
   @ApiOperation({
     summary: 'Add a client',
     description:
-      'Creates an active client who signs in with `username` and the default password `<username>)(713)(`. ' +
+      'Creates an active client who signs in with `username` and the default password `<username>#713`. ' +
       'The response includes `login` ({ username, password }) for the admin to pass on. ' +
       'The client can change both from their profile.',
   })
@@ -46,9 +60,9 @@ export class AdminClientsController {
   }
 
   @Get(':clientId')
-  @ApiOperation({ summary: 'Client details with profile' })
+  @ApiOperation({ summary: 'Client details with profile (supports read-only inspection of deleted clients)' })
   get(@Param('clientId', ParseUUIDPipe) clientId: string) {
-    return this.clients.getById(clientId);
+    return this.clients.getById(clientId, { includeDeleted: true });
   }
 
   @Patch(':clientId')
@@ -100,12 +114,25 @@ export class AdminClientsController {
     return this.clients.setStatus(clientId, 'ACTIVE', admin, meta);
   }
 
+  @Post(':clientId/restore')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Restore a soft-deleted client account and preserve all history' })
+  @ResponseMessage('Client account restored')
+  restore(
+    @Param('clientId', ParseUUIDPipe) clientId: string,
+    @Body() dto: RestoreClientDto,
+    @CurrentUser() admin: AuthenticatedUser,
+    @RequestMetadata() meta: RequestMeta,
+  ) {
+    return this.clients.restore(clientId, dto ?? {}, admin, meta);
+  }
+
   @Post(':clientId/reset-password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Reset a client password to the default',
     description:
-      'Sets the password back to `<username>)(713)(`, signs the client out everywhere and returns ' +
+      'Sets the password back to `<username>#713`, signs the client out everywhere and returns ' +
       '`{ username, password }`. For a client with no login yet, send `username` to set one up.',
   })
   @ResponseMessage('Password reset')

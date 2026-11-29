@@ -10,10 +10,16 @@ class ExerciseRef {
     this.youtubeVideoId,
     this.thumbnailUrl,
     this.videoUrl,
+    this.attachmentName,
+    this.attachmentMime,
   });
 
   final String id, name;
   final String? muscleGroup, equipment, youtubeVideoId, thumbnailUrl, videoUrl;
+
+  /// A workout guide file (PDF or spreadsheet) the coach attached, if any.
+  final String? attachmentName, attachmentMime;
+  bool get hasFile => attachmentName != null;
 
   String? get demoUrl =>
       videoUrl ?? (youtubeVideoId != null ? 'https://www.youtube.com/watch?v=$youtubeVideoId' : null);
@@ -26,6 +32,8 @@ class ExerciseRef {
         youtubeVideoId: js(j['youtubeVideoId']),
         thumbnailUrl: js(j['thumbnailUrl']),
         videoUrl: js(j['videoUrl']),
+        attachmentName: js(j['attachmentName']) ?? js(jmap(j['attachment'])?['name']),
+        attachmentMime: js(j['attachmentMime']) ?? js(jmap(j['attachment'])?['mimeType']),
       );
 }
 
