@@ -91,11 +91,22 @@ export class ExercisesService {
     if (!(await this.storage.exists(a.path))) {
       throw new BadRequestException('The file has not finished uploading. Upload it, then save again.');
     }
+    const info = typeof this.storage.getObjectInfo === 'function'
+      ? await this.storage.getObjectInfo(a.path)
+      : null;
+    if (info?.size !== undefined && info.size > MAX_EXERCISE_FILE_BYTES) {
+      await this.storage.remove([a.path]);
+      throw new BadRequestException('File exceeds the maximum allowed size');
+    }
+    if (info?.mimetype && !EXERCISE_FILE_TYPES[info.mimetype]) {
+      await this.storage.remove([a.path]);
+      throw new BadRequestException('Unsupported uploaded file type');
+    }
     return {
       attachmentPath: a.path,
       attachmentName: cleanFileName(a.name, EXERCISE_FILE_TYPES[a.mimeType]),
       attachmentMime: a.mimeType,
-      attachmentSize: a.sizeBytes,
+      attachmentSize: info?.size ?? a.sizeBytes,
     };
   }
 

@@ -15,6 +15,7 @@ describe('WorkoutsService (custom sessions, ownership & resumption)', () => {
         findUnique: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'new-sess', sets: [], ...data })),
         update: jest.fn().mockImplementation(({ where, data }) => Promise.resolve({ id: where.id, sets: [], ...data })),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         delete: jest.fn().mockResolvedValue(undefined),
       },
       setLog: {
@@ -26,7 +27,9 @@ describe('WorkoutsService (custom sessions, ownership & resumption)', () => {
         count: jest.fn().mockResolvedValue(1),
         findUnique: jest.fn().mockResolvedValue({ id: 'ex-1', name: 'Bench Press', muscleGroup: 'CHEST', youtubeVideoId: null }),
       },
-      $transaction: jest.fn().mockImplementation((ops: Promise<unknown>[]) => Promise.all(ops)),
+      $transaction: jest.fn().mockImplementation((arg: unknown) =>
+        typeof arg === 'function' ? (arg as (tx: unknown) => unknown)(prisma) : Promise.all(arg as Promise<unknown>[]),
+      ),
       ...overrides,
     };
     const programs = {
@@ -443,6 +446,22 @@ describe('WorkoutsService (custom sessions, ownership & resumption)', () => {
 
     await expect(service.completeSession('other-sess', clientId, { rating: 5 })).rejects.toThrow(NotFoundException);
     expect(prisma.workoutSession.update).not.toHaveBeenCalled();
+  });
+
+  it('suppresses duplicate coach notification when concurrent completeSession loses the status transition', async () => {
+    const { service, prisma, notifications } = makeService();
+    (prisma.workoutSession.findUnique as jest.Mock).mockResolvedValueOnce({
+      id: 'sess-race',
+      clientId,
+      title: 'Upper A',
+      status: 'IN_PROGRESS',
+      startedAt: new Date('2026-11-29T08:00:00Z'),
+      sets: [],
+    });
+    (prisma.workoutSession.updateMany as jest.Mock).mockResolvedValueOnce({ count: 0 });
+
+    await service.completeSession('sess-race', clientId, { rating: 4 });
+    expect(notifications.notifyCoachesAbout).not.toHaveBeenCalled();
   });
 
   describe('exerciseHistory Epley 1RM calculation', () => {

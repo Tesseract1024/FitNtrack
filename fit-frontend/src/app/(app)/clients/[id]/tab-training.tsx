@@ -1,15 +1,15 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { AssignSheet } from '@/components/assign-sheet';
 import { ExerciseHistorySheet } from '@/components/exercise-history-sheet';
 import { useToast } from '@/components/toast';
-import { Chip, Empty, ErrorNote, LoadingRows } from '@/components/ui';
+import { Chip, Empty, ErrorNote, Field, LoadingRows, Sheet } from '@/components/ui';
 import { VideoDialog, VideoThumb } from '@/components/video';
-import { get } from '@/lib/api';
+import { get, patch } from '@/lib/api';
 import { openExerciseFile } from '@/lib/exercise-files';
 import { addDaysISO, dur, fmtDay, fmtDayYear, titleCase, todayISO, WEEKDAYS } from '@/lib/format';
 import type { ClientOverview, DayExercise, ProgramDay, SessionRow } from '@/lib/types';
@@ -199,112 +199,530 @@ interface ProgramRes {
   program: { id: string; name: string; goal: string | null; kind: string; sourceVersion: number | null; locallyEditedAt: string | null; sourceTemplate: { id: string; name: string; version: number } | null; days: ProgramDay[] };
 }
 
-function SessionItem({ s, onHistory }: { s: SessionRow; onHistory: (exerciseId: string) => void }) {
-  const [open, setOpen] = useState(false);
+interface CoachSessionBreakdown {
+  id: string;
+  title: string;
+  status: 'IN_PROGRESS' | 'COMPLETED' | 'SKIPPED';
+  scheduledDate: string;
+  durationSec: number | null;
+  rating: number | null;
+  notes: string | null;
+  programDay?: { id: string; dayNumber: number; name: string } | null;
+  assignment?: { id: string; program: { id: string; name: string } } | null;
+  summary: {
+    totalVolumeKg: number;
+    loggedSets: number;
+    prescribedSets: number;
+  };
+  exercises: {
+    letter: string;
+    exerciseId: string;
+    name: string;
+    muscleGroup: string;
+    equipment: string | null;
+    targetSets: number | null;
+    targetReps: string | null;
+    targetWeightKg: number | null;
+    targetRpe: number | null;
+    notes: string | null;
+    volumeKg: number;
+    previousVolumeKg: number | null;
+    volumeDeltaKg: number | null;
+    isPb: boolean;
+    sets: {
+      id: string;
+      setNumber: number;
+      reps: number | null;
+      weightKg: number | null;
+      rpe: number | null;
+      durationSec: number | null;
+      distanceM: number | null;
+      isWarmup: boolean;
+      completed: boolean;
+      notes: string | null;
+    }[];
+  }[];
+}
+
+function minTargetReps(targetReps: string | null): number | null {
+  if (!targetReps) return null;
+  const m = targetReps.match(/\d+/);
+  return m ? Number(m[0]) : null;
+}
+
+function CoachSessionDetailView({
+  sessionId,
+  readOnly,
+  onBack,
+  onHistory,
+  onReply,
+}: {
+  sessionId: string;
+  readOnly: boolean;
+  onBack: () => void;
+  onHistory: (exerciseId: string) => void;
+  onReply?: () => void;
+}) {
+  const q = useQuery({
+    queryKey: ['admin-session-detail', sessionId],
+    queryFn: () => get<CoachSessionBreakdown>(`admin/sessions/${sessionId}`),
+  });
+
+  if (q.isLoading) return <div className="panel"><LoadingRows rows={6} /></div>;
+  if (q.isError || !q.data) return <ErrorNote error={q.error ?? new Error('Session not found')} retry={() => q.refetch()} />;
+
+  const s = q.data;
   const programName = s.assignment?.program?.name ?? null;
-  const byEx = new Map<string, { exerciseId: string; name: string; sets: SessionRow['sets'] }>();
-  s.sets.forEach((x) => { const e = byEx.get(x.exerciseId) ?? { exerciseId: x.exerciseId, name: x.exercise.name, sets: [] }; e.sets.push(x); byEx.set(x.exerciseId, e); });
+
   return (
-    <li className="border-b border-rule last:border-0">
-      <button className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[#f8f9f6]" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span className="min-w-0">
-          <span className="block font-semibold">
-            {s.title}
-            {s.programDay ? ` — Day ${s.programDay.dayNumber}` : ''}
-          </span>
-          {programName ? (
-            <span className="muted block truncate text-[0.8rem]">Program: {programName}</span>
-          ) : null}
-          <span className="faint block text-[0.82rem]">{fmtDay(s.scheduledDate)}{s.durationSec ? `, ${dur(s.durationSec)}` : ''}, {s.sets.length} sets{s.rating ? `, felt ${s.rating} out of 5` : ''}</span>
-        </span>
-        <Chip tone={s.status === 'COMPLETED' ? 'green' : s.status === 'SKIPPED' ? 'grey' : 'yellow'}>{s.status === 'COMPLETED' ? 'Done' : s.status === 'SKIPPED' ? 'Skipped' : 'In progress'}</Chip>
-      </button>
-      {open ? (
-        <div className="space-y-3 bg-[#fafaf8] px-4 py-3 text-sm">
-          {s.notes ? <p className="muted">Client note: {s.notes}</p> : null}
-          {byEx.size === 0 ? <p className="muted">No sets were logged.</p> : [...byEx.values()].map((e) => (
-            <div key={e.exerciseId}>
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-semibold">{e.name}</p>
-                <button type="button" onClick={() => onHistory(e.exerciseId)} className="btn btn-text btn-sm text-xs">
-                  1RM &amp; chart →
-                </button>
-              </div>
-              <ul className="mt-1 space-y-0.5 text-[0.84rem] text-ink-2">
-                {e.sets.map((x) => (
-                  <li key={x.id}>
-                    Set {x.setNumber}:{' '}
-                    {[
-                      x.weightKg != null || x.reps != null ? `${x.weightKg ?? 0} kg × ${x.reps ?? 0}` : null,
-                      x.durationSec != null ? `${x.durationSec}s` : null,
-                      x.distanceM != null ? `${x.distanceM} m` : null,
-                      x.rpe != null ? `RPE ${x.rpe}` : null,
-                      x.isWarmup ? '(warm-up)' : null,
-                    ].filter(Boolean).join(' · ') || 'Logged'}
-                    {x.notes ? <span className="faint"> — {x.notes}</span> : null}
-                  </li>
-                ))}
-              </ul>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={onBack} className="btn btn-quiet btn-sm">
+            ← Back
+          </button>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="section-title">{s.title}</h2>
+              <Chip tone={s.status === 'COMPLETED' ? 'green' : s.status === 'SKIPPED' ? 'yellow' : 'blue'}>
+                {s.status === 'COMPLETED' ? 'Completed' : s.status === 'SKIPPED' ? 'Skipped' : 'In Progress'}
+              </Chip>
             </div>
-          ))}
+            <p className="muted text-xs">
+              {fmtDayYear(s.scheduledDate)}
+              {programName ? ` · ${programName}` : ''}
+            </p>
+          </div>
+        </div>
+        {!readOnly && onReply ? (
+          <button type="button" onClick={onReply} className="btn btn-quiet btn-sm">
+            Reply to log
+          </button>
+        ) : null}
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div className="panel px-4 py-3.5">
+          <p className="faint text-xs font-medium">Duration</p>
+          <p className="mt-1 text-xl font-extrabold text-ink">{s.durationSec ? dur(s.durationSec) : '—'}</p>
+        </div>
+        <div className="panel px-4 py-3.5">
+          <p className="faint text-xs font-medium">Volume</p>
+          <p className="mt-1 text-xl font-extrabold text-ink">{s.summary.totalVolumeKg} kg</p>
+        </div>
+        <div className="panel px-4 py-3.5">
+          <p className="faint text-xs font-medium">Sets logged</p>
+          <p className="mt-1 text-xl font-extrabold text-ink">
+            {s.summary.loggedSets} <span className="text-sm font-semibold text-ink-3">of {s.summary.prescribedSets}</span>
+          </p>
+        </div>
+        <div className="panel px-4 py-3.5">
+          <p className="faint text-xs font-medium">Difficulty</p>
+          <p className="mt-1 text-xl font-extrabold text-ink">
+            {s.rating ? (
+              <>
+                {s.rating} <span className="text-sm font-semibold text-ink-3">of 5</span>
+              </>
+            ) : '—'}
+          </p>
+        </div>
+      </div>
+
+      {s.notes ? (
+        <div className="panel border-l-4 border-l-blue px-4 py-3 text-sm">
+          <p className="label text-xs">Client session note</p>
+          <p className="mt-1 text-ink">{s.notes}</p>
         </div>
       ) : null}
-    </li>
+
+      {s.exercises.length === 0 ? (
+        <div className="panel">
+          <Empty title="No exercises logged" />
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {s.exercises.map((ex) => {
+            const minTarget = minTargetReps(ex.targetReps);
+            return (
+              <div key={ex.exerciseId} className="panel overflow-hidden p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <span className="inline-flex h-7 w-7 flex-none items-center justify-center rounded-[8px] bg-surface-2 text-xs font-bold text-ink-2">
+                      {ex.letter}
+                    </span>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-bold text-ink">{ex.name}</h3>
+                        {ex.isPb ? <Chip tone="green">PB</Chip> : null}
+                        <button type="button" onClick={() => onHistory(ex.exerciseId)} className="btn btn-text btn-sm px-1 text-xs">
+                          1RM &amp; chart →
+                        </button>
+                      </div>
+                      <p className="muted mt-0.5 text-xs">
+                        {ex.targetSets && ex.targetReps
+                          ? `Prescribed ${ex.targetSets} × ${ex.targetReps} reps${ex.targetWeightKg ? ` · ${ex.targetWeightKg} kg` : ''}`
+                          : titleCase(ex.muscleGroup)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {ex.volumeKg > 0 || ex.volumeDeltaKg !== null ? (
+                    <div className="flex items-center gap-4 text-right">
+                      <div>
+                        <p className="text-sm font-bold text-ink">{ex.volumeKg} kg</p>
+                        <p className="faint text-[0.72rem]">Volume</p>
+                      </div>
+                      {ex.volumeDeltaKg !== null ? (
+                        <div>
+                          <p className={clsx('text-sm font-bold', ex.volumeDeltaKg > 0 ? 'text-green' : ex.volumeDeltaKg < 0 ? 'text-red' : 'text-ink-2')}>
+                            {ex.volumeDeltaKg > 0 ? `+${ex.volumeDeltaKg}` : ex.volumeDeltaKg} kg
+                          </p>
+                          <p className="faint text-[0.72rem]">vs last</p>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+
+                {ex.sets.length > 0 ? (
+                  <div className="mt-4 overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-rule text-xs font-semibold text-ink-3">
+                          <th className="py-2 pr-4">Set</th>
+                          <th className="py-2 pr-4">Target</th>
+                          <th className="py-2 pr-4">Logged</th>
+                          <th className="py-2 pr-4">Load</th>
+                          <th className="py-2">RPE</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-rule">
+                        {ex.sets.map((st) => {
+                          const underTarget = !st.isWarmup && minTarget !== null && st.reps !== null && st.reps < minTarget;
+                          return (
+                            <tr key={st.id}>
+                              <td className="py-2.5 pr-4 font-semibold text-ink">
+                                {st.setNumber}
+                                {st.isWarmup ? <span className="faint ml-1.5 text-xs font-normal">(warm-up)</span> : null}
+                              </td>
+                              <td className="py-2.5 pr-4 text-ink-2">
+                                {ex.targetReps ? `${ex.targetReps} reps` : '—'}
+                              </td>
+                              <td className={clsx('py-2.5 pr-4 font-semibold', underTarget ? 'text-red' : 'text-ink')}>
+                                {st.reps !== null
+                                  ? `${st.reps} reps`
+                                  : st.durationSec !== null
+                                    ? `${st.durationSec}s`
+                                    : st.distanceM !== null
+                                      ? `${st.distanceM} m`
+                                      : '—'}
+                              </td>
+                              <td className="py-2.5 pr-4 text-ink">
+                                {st.weightKg !== null ? `${st.weightKg} kg` : '—'}
+                              </td>
+                              <td className="py-2.5 text-ink-2">
+                                {st.rpe !== null ? st.rpe : '—'}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="faint mt-3 text-xs">No sets logged for this exercise.</p>
+                )}
+
+                {ex.notes ? <p className="muted mt-3 text-xs">{ex.notes}</p> : null}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 
-export function TrainingTab({ clientId, o, tracker, readOnly = false }: { clientId: string; o: ClientOverview; tracker?: Tracker; readOnly?: boolean }) {
+export function TrainingTab({
+  clientId,
+  o,
+  tracker,
+  readOnly = false,
+  onReply,
+}: {
+  clientId: string;
+  o: ClientOverview;
+  tracker?: Tracker;
+  readOnly?: boolean;
+  onReply?: () => void;
+}) {
+  const qc = useQueryClient();
+  const toast = useToast();
   const [assigning, setAssigning] = useState(false);
+  const [editingSchedule, setEditingSchedule] = useState(false);
+  const [editStart, setEditStart] = useState('');
+  const [editWeekdays, setEditWeekdays] = useState<number[]>([]);
   const [historyExerciseId, setHistoryExerciseId] = useState<string | null>(null);
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
+  const [logFilter, setLogFilter] = useState<'ALL' | 'COMPLETED' | 'IN_PROGRESS' | 'SKIPPED'>('ALL');
   const prog = useQuery({ queryKey: ['client-program', clientId], queryFn: () => get<ProgramRes | null>(`admin/clients/${clientId}/program`) });
   const sessions = useQuery({ queryKey: ['client-sessions', clientId], queryFn: () => get<SessionRow[]>(`admin/clients/${clientId}/sessions`, { from: addDaysISO(todayISO(), -60), to: todayISO() }) });
   const p = prog.data;
 
+  const sessionStats = useMemo(() => {
+    const list = sessions.data ?? [];
+    const today = todayISO();
+    const sevenDaysAgo = addDaysISO(today, -6);
+    const completed = list.filter((s) => s.status === 'COMPLETED');
+    const last7 = completed.filter((s) => s.scheduledDate.slice(0, 10) >= sevenDaysAgo).length;
+    const withDur = completed.filter((s) => (s.durationSec ?? 0) > 0);
+    const avgMin = withDur.length ? Math.round(withDur.reduce((acc, s) => acc + (s.durationSec ?? 0), 0) / withDur.length / 60) : null;
+    const last = list[0] ?? null;
+    return { last7, avgMin, last };
+  }, [sessions.data]);
+
+  const filteredSessions = useMemo(() => {
+    const list = sessions.data ?? [];
+    if (logFilter === 'ALL') return list;
+    return list.filter((s) => s.status === logFilter);
+  }, [sessions.data, logFilter]);
+
+  const updateAssignment = useMutation({
+    mutationFn: () =>
+      patch(`admin/assignments/${p!.id}`, {
+        startDate: editStart,
+        trainingWeekdays: [...editWeekdays].sort((a, b) => a - b),
+      }),
+    onSuccess: () => {
+      toast.ok('Schedule updated');
+      setEditingSchedule(false);
+      qc.invalidateQueries({ queryKey: ['client-program', clientId] });
+      qc.invalidateQueries({ queryKey: ['client-schedule', clientId] });
+      qc.invalidateQueries({ queryKey: ['client-overview', clientId] });
+      qc.invalidateQueries({ queryKey: ['tracker', clientId] });
+    },
+    onError: toast.error,
+  });
+
+  if (selectedSessionId) {
+    return (
+      <>
+        <CoachSessionDetailView
+          sessionId={selectedSessionId}
+          readOnly={readOnly}
+          onBack={() => setSelectedSessionId(null)}
+          onHistory={setHistoryExerciseId}
+          onReply={onReply}
+        />
+        <ExerciseHistorySheet exerciseId={historyExerciseId} clientId={clientId} onClose={() => setHistoryExerciseId(null)} />
+      </>
+    );
+  }
+
   return (
-    <div className="grid gap-10 2xl:grid-cols-[minmax(0,1fr)_24rem]">
-      <section>
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="section-title">{p ? p.program.name : 'Program'}</h2>
-          {!readOnly ? (
-            <button className="btn btn-quiet btn-sm" onClick={() => setAssigning(true)}>{p ? 'Change program' : 'Assign a program'}</button>
-          ) : null}
+    <div className="space-y-8">
+      {/* Kahunas-style Workouts KPI summary strip */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="panel px-4 py-3.5">
+          <p className="faint text-xs font-medium">Sessions · 7 days</p>
+          <p className="mt-1 text-2xl font-extrabold text-ink">{sessionStats.last7}</p>
+          <p className="muted mt-0.5 text-xs">{(sessions.data ?? []).filter((s) => s.status === 'COMPLETED').length} in the last 60 days</p>
         </div>
-        {prog.isLoading ? <LoadingRows /> : prog.isError ? <ErrorNote error={prog.error} retry={() => prog.refetch()} /> : !p ? (
-          <div className="panel">
-            <Empty
-              title="No program assigned"
-              action={!readOnly ? <button className="btn btn-primary" onClick={() => setAssigning(true)}>Assign a program</button> : undefined}
-            >
-              {readOnly ? 'No active program was assigned to this client.' : 'Pick a template. The client gets their own copy to train on.'}
-            </Empty>
-          </div>
-        ) : (
-          <>
-            <p className="muted mb-4 text-sm">
-              Starts {fmtDayYear(p.startDate)}, trains {p.trainingWeekdays.map((d) => WEEKDAYS[d - 1]).join(', ')}.{' '}
-              {p.program.sourceTemplate ? <>Copied from <Link className="text-blue hover:underline" href={`/programs/${p.program.sourceTemplate.id}`}>{p.program.sourceTemplate.name}</Link>{p.program.locallyEditedAt ? ', then edited for this client' : ''}.</> : 'Built for this client.'}{' '}
-              {!readOnly ? <Link className="text-blue hover:underline" href={`/programs/${p.program.id}`}>Edit this plan</Link> : null}
-            </p>
-            <WeekPlan clientId={clientId} days={p.program.days} onHistory={setHistoryExerciseId} />
-          </>
-        )}
-      </section>
-
-      <section>
-        <h2 className="section-title mb-3">Logged sessions</h2>
-        <div className="panel overflow-hidden">
-          {sessions.isLoading ? <LoadingRows rows={4} /> : sessions.isError ? <div className="p-3"><ErrorNote error={sessions.error} /></div> : sessions.data && sessions.data.length === 0 ? (
-            <Empty title="No sessions in the last 60 days">{o.program ? 'Sessions appear once the client logs a workout in the app.' : 'No sessions recorded in this period.'}</Empty>
-          ) : <ul>{sessions.data?.map((s) => <SessionItem key={s.id} s={s} onHistory={setHistoryExerciseId} />)}</ul>}
+        <div className="panel px-4 py-3.5">
+          <p className="faint text-xs font-medium">Planned vs done</p>
+          <p className="mt-1 text-2xl font-extrabold text-ink">
+            {o.last30Days.workouts.completed}
+            <span className="text-sm font-semibold text-ink-3">/{o.last30Days.workouts.scheduled}</span>
+          </p>
+          <p className="muted mt-0.5 text-xs">
+            {o.last30Days.workouts.adherencePct !== null ? `${o.last30Days.workouts.adherencePct}% adherence · 30d` : 'No scheduled plan'}
+          </p>
         </div>
-      </section>
+        <div className="panel px-4 py-3.5">
+          <p className="faint text-xs font-medium">Average session</p>
+          <p className="mt-1 text-2xl font-extrabold text-ink">{sessionStats.avgMin !== null ? `${sessionStats.avgMin} min` : '—'}</p>
+          <p className="muted mt-0.5 text-xs">Completed workouts</p>
+        </div>
+        <div className="panel px-4 py-3.5">
+          <p className="faint text-xs font-medium">Last session</p>
+          <p className="mt-1 truncate text-xl font-extrabold text-ink">
+            {sessionStats.last ? (sessionStats.last.scheduledDate.slice(0, 10) === todayISO() ? 'Today' : fmtDay(sessionStats.last.scheduledDate)) : '—'}
+          </p>
+          <p className="muted mt-0.5 truncate text-xs">{sessionStats.last?.title ?? 'No sessions yet'}</p>
+        </div>
+      </div>
 
-      {!readOnly ? <AssignSheet open={assigning} onClose={() => setAssigning(false)} clientId={clientId} /> : null}
       {tracker ? (
-        <div className="2xl:col-span-2 grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-6 lg:grid-cols-2">
           <Lifts t={tracker} onSelectExercise={setHistoryExerciseId} />
           <MuscleBalance t={tracker} />
         </div>
+      ) : null}
+
+      <div className="grid gap-10 2xl:grid-cols-[minmax(0,1fr)_28rem]">
+        <section>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="section-title">{p ? p.program.name : 'Program'}</h2>
+            {!readOnly ? (
+              <button className="btn btn-quiet btn-sm" onClick={() => setAssigning(true)}>{p ? 'Change program' : 'Assign a program'}</button>
+            ) : null}
+          </div>
+          {prog.isLoading ? <LoadingRows /> : prog.isError ? <ErrorNote error={prog.error} retry={() => prog.refetch()} /> : !p ? (
+            <div className="panel">
+              <Empty
+                title="No program assigned"
+                action={!readOnly ? <button className="btn btn-primary" onClick={() => setAssigning(true)}>Assign a program</button> : undefined}
+              >
+                {readOnly ? 'No active program was assigned to this client.' : 'Pick a template. The client gets their own copy to train on.'}
+              </Empty>
+            </div>
+          ) : (
+            <>
+              <p className="muted mb-4 text-sm">
+                Starts {fmtDayYear(p.startDate)}, trains {p.trainingWeekdays.map((d) => WEEKDAYS[d - 1]).join(', ')}.{' '}
+                {p.program.sourceTemplate ? <>Copied from <Link className="text-blue hover:underline" href={`/programs/${p.program.sourceTemplate.id}`}>{p.program.sourceTemplate.name}</Link>{p.program.locallyEditedAt ? ', then edited for this client' : ''}.</> : 'Built for this client.'}{' '}
+                {!readOnly ? (
+                  <>
+                    {' '}
+                    <Link className="text-blue hover:underline" href={`/programs/${p.program.id}`}>Edit this plan</Link>
+                    {' · '}
+                    <button
+                      type="button"
+                      className="text-blue hover:underline"
+                      onClick={() => {
+                        setEditStart(p.startDate.slice(0, 10));
+                        setEditWeekdays(p.trainingWeekdays);
+                        setEditingSchedule(true);
+                      }}
+                    >
+                      Edit schedule
+                    </button>
+                  </>
+                ) : null}
+              </p>
+              <WeekPlan clientId={clientId} days={p.program.days} onHistory={setHistoryExerciseId} />
+            </>
+          )}
+        </section>
+
+        <section>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="section-title">Session log</h2>
+            <div className="flex flex-wrap gap-1">
+              {(['ALL', 'COMPLETED', 'IN_PROGRESS', 'SKIPPED'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setLogFilter(f)}
+                  className={clsx('btn btn-sm', logFilter === f ? 'btn-primary' : 'btn-quiet')}
+                >
+                  {f === 'ALL' ? 'All' : f === 'COMPLETED' ? 'Done' : f === 'IN_PROGRESS' ? 'Active' : 'Skipped'}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="panel overflow-hidden">
+            {sessions.isLoading ? (
+              <LoadingRows rows={4} />
+            ) : sessions.isError ? (
+              <div className="p-3"><ErrorNote error={sessions.error} /></div>
+            ) : filteredSessions.length === 0 ? (
+              <Empty title="No sessions in the last 60 days">{o.program ? 'Sessions appear once the client logs a workout in the app.' : 'No sessions recorded in this period.'}</Empty>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-rule text-xs font-semibold text-ink-3">
+                      <th className="px-4 py-2.5">When</th>
+                      <th className="px-4 py-2.5">Workout</th>
+                      <th className="px-4 py-2.5">Duration</th>
+                      <th className="px-4 py-2.5">Effort</th>
+                      <th className="px-4 py-2.5 text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-rule">
+                    {filteredSessions.map((s) => (
+                      <tr
+                        key={s.id}
+                        onClick={() => setSelectedSessionId(s.id)}
+                        className="cursor-pointer transition-colors hover:bg-surface-2/60"
+                      >
+                        <td className="whitespace-nowrap px-4 py-3 text-xs font-medium text-ink-2">
+                          {s.scheduledDate.slice(0, 10) === todayISO() ? 'Today' : fmtDay(s.scheduledDate)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="font-semibold text-ink">{s.title}</p>
+                          {s.assignment?.program?.name ? (
+                            <p className="faint truncate text-xs">{s.assignment.program.name}</p>
+                          ) : null}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-xs text-ink-2">
+                          {s.durationSec ? dur(s.durationSec) : '—'}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-xs text-ink-2">
+                          {s.rating ? `${s.rating} of 5` : '—'}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right">
+                          <Chip tone={s.status === 'COMPLETED' ? 'green' : s.status === 'SKIPPED' ? 'yellow' : 'blue'}>
+                            {s.status === 'COMPLETED' ? 'Done' : s.status === 'SKIPPED' ? 'Skipped' : 'Active'}
+                          </Chip>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
+
+      {!readOnly ? <AssignSheet open={assigning} onClose={() => setAssigning(false)} clientId={clientId} /> : null}
+      {!readOnly && p ? (
+        <Sheet
+          open={editingSchedule}
+          onClose={() => setEditingSchedule(false)}
+          title="Edit assignment schedule"
+          footer={
+            <>
+              <button type="button" className="btn btn-quiet" onClick={() => setEditingSchedule(false)}>Cancel</button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!editStart || editWeekdays.length === 0 || updateAssignment.isPending}
+                onClick={() => updateAssignment.mutate()}
+              >
+                {updateAssignment.isPending ? 'Saving…' : 'Save schedule'}
+              </button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <Field label="Start date">
+              <input className="input max-w-[12rem]" type="date" value={editStart} onChange={(e) => setEditStart(e.target.value)} />
+            </Field>
+            <div>
+              <span className="label mb-1 block">Training days</span>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Training days">
+                {WEEKDAYS.map((w, i) => {
+                  const dayNum = i + 1;
+                  const on = editWeekdays.includes(dayNum);
+                  return (
+                    <button
+                      key={w}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setEditWeekdays((d) => (d.includes(dayNum) ? d.filter((x) => x !== dayNum) : [...d, dayNum]))}
+                      className={`btn btn-sm min-w-[3rem] ${on ? 'btn-primary' : 'btn-quiet'}`}
+                    >
+                      {w}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </Sheet>
       ) : null}
       <ExerciseHistorySheet exerciseId={historyExerciseId} clientId={clientId} onClose={() => setHistoryExerciseId(null)} />
     </div>

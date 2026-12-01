@@ -106,7 +106,9 @@ export class ClientTrackerService {
           select: { id: true, forDate: true, submittedAt: true, reviewedAt: true, coachReply: true, template: { select: { name: true } } },
           orderBy: { forDate: 'asc' },
         }),
-        this.prisma.bodyMeasurement.findMany({ where: { clientId }, orderBy: { measuredAt: 'asc' } }),
+        this.prisma.bodyMeasurement
+          .findMany({ where: { clientId }, orderBy: { measuredAt: 'desc' }, take: 365 })
+          .then((rows) => [...rows].sort((a, b) => a.measuredAt.getTime() - b.measuredAt.getTime())),
         this.prisma.checkinSubmission.count({ where: { clientId, reviewedAt: null } }),
         this.prisma.message.count({ where: { clientId, senderId: clientId, readByCoachAt: null } }),
         this.prisma.message.findFirst({ where: { clientId }, orderBy: { createdAt: 'desc' }, select: { body: true, createdAt: true, senderId: true } }),
@@ -268,6 +270,8 @@ export class ClientTrackerService {
             session: { clientId, status: 'COMPLETED', scheduledDate: { lt: from } },
           },
           select: { exerciseId: true, weightKg: true, reps: true },
+          orderBy: [{ session: { scheduledDate: 'desc' } }],
+          take: 2000,
         })
       : [];
     const previousBest = new Map<string, number>();

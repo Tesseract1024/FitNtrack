@@ -1,6 +1,6 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { Role } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import { JwtPayload } from '@/common/auth/jwt-payload.interface';
 import { ttlToSeconds } from '@/common/utils/date.util';
 import { hashToken, newId } from '@/common/utils/token.util';
@@ -34,7 +34,11 @@ export class TokenService {
     private readonly config: AppConfigService,
   ) {}
 
-  async issuePair(opts: IssueOptions, familyId: string = newId()): Promise<TokenPairResponse> {
+  async issuePair(
+    opts: IssueOptions,
+    familyId: string = newId(),
+    db: Prisma.TransactionClient | PrismaService = this.prisma,
+  ): Promise<TokenPairResponse> {
     const { accessSecret, accessTtl, refreshSecret, refreshTtl, impersonationTtl } = this.config.jwt;
     const isImpersonation = Boolean(opts.actorId);
 
@@ -67,7 +71,7 @@ export class TokenService {
       expiresIn: refreshExpiresIn,
     });
 
-    await this.prisma.refreshToken.create({
+    await db.refreshToken.create({
       data: {
         id: jti,
         userId: opts.userId,
@@ -109,7 +113,8 @@ export class TokenService {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    if (stored.revokedAt || stored.expiresAt < new Date()) {
+    const now = new Date();
+    if (stored.revokedAt || stored.expiresAt < now) {
       // Reuse of a rotated token => compromise. Kill the family.
       await this.revokeFamily(stored.familyId);
       return { reuseDetected: true, userId: stored.userId };
@@ -123,16 +128,47 @@ export class TokenService {
       await this.revokeFamily(stored.familyId);
       throw new UnauthorizedException('Account is not active');
     }
+    if (stored.actorId) {
+      const actor = await this.prisma.user.findFirst({
+        where: { id: stored.actorId, deletedAt: null, status: 'ACTIVE', role: 'ADMIN' },
+        select: { id: true },
+      });
+      if (!actor) {
+        await this.revokeFamily(stored.familyId);
+        throw new UnauthorizedException('Impersonating coach account is not active');
+      }
+    }
 
-    const pair = await this.issuePair(
-      { userId: user.id, role: user.role, actorId: stored.actorId ?? undefined, meta },
-      stored.familyId,
-    );
-    const newJti = this.decodeJti(pair.refreshToken);
-    await this.prisma.refreshToken.update({
-      where: { id: stored.id },
-      data: { revokedAt: new Date(), replacedById: newJti },
+    const pair = await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.refreshToken.updateMany({
+        where: { id: stored.id, revokedAt: null, expiresAt: { gte: now } },
+        data: { revokedAt: now },
+      });
+      if (claimed.count === 0) {
+        // Another concurrent request already rotated this token => treat as reuse and kill the family.
+        await tx.refreshToken.updateMany({
+          where: { familyId: stored.familyId, revokedAt: null },
+          data: { revokedAt: now },
+        });
+        return null;
+      }
+
+      const nextPair = await this.issuePair(
+        { userId: user.id, role: user.role, actorId: stored.actorId ?? undefined, meta },
+        stored.familyId,
+        tx,
+      );
+      const newJti = this.decodeJti(nextPair.refreshToken);
+      await tx.refreshToken.update({
+        where: { id: stored.id },
+        data: { replacedById: newJti },
+      });
+      return nextPair;
     });
+
+    if (!pair) {
+      return { reuseDetected: true, userId: stored.userId };
+    }
 
     return { pair, userId: user.id, actorId: stored.actorId ?? undefined };
   }

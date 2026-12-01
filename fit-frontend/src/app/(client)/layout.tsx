@@ -47,7 +47,8 @@ const CLIENT_NAV = [
   { href: '/me/profile', label: 'Profile', icon: 'profile' },
 ];
 
-const BOTTOM_NAV = CLIENT_NAV.slice(0, 5); // Home, Workouts, Check-ins, Progress, Messages
+const BOTTOM_NAV_HREFS = ['/me', '/me/workouts', '/me/calendar', '/me/checkins', '/me/messages'];
+const ADMIN_BOTTOM_NAV_HREFS = ['/me', '/me/workouts', '/me/calendar', '/me/checkins', '/me/progress'];
 
 export default function ClientLayout({ children }: { children: ReactNode }) {
   const path = usePathname();
@@ -57,11 +58,20 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
   const today = todayISO();
   const [open, setOpen] = useState(false);
   const [dismissPwd, setDismissPwd] = useState(false);
+  const [exitingImpersonation, setExitingImpersonation] = useState(false);
+  const canUseClientMessages = Boolean(me.data && (me.data.role === 'CLIENT' || me.data.impersonatedBy));
+  const hideClientMessages = me.data?.role === 'ADMIN' && !me.data.impersonatedBy;
+  const visibleNav = hideClientMessages ? CLIENT_NAV.filter((n) => n.href !== '/me/messages') : CLIENT_NAV;
+  const bottomHrefs = hideClientMessages ? ADMIN_BOTTOM_NAV_HREFS : BOTTOM_NAV_HREFS;
+  const bottomNav = bottomHrefs
+    .map((href) => visibleNav.find((n) => n.href === href))
+    .filter((n): n is (typeof CLIENT_NAV)[number] => Boolean(n));
 
   const unreadMsgs = useQuery({
     queryKey: ['me-messages-unread'],
     queryFn: () => get<{ count: number }>('me/messages/unread-count'),
     refetchInterval: 30_000,
+    enabled: canUseClientMessages,
   });
   const unreadNotifs = useQuery({
     queryKey: ['me-notifications-unread'],
@@ -94,6 +104,30 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
     router.replace('/login');
   }
 
+  async function exitImpersonation() {
+    if (exitingImpersonation) return;
+    setExitingImpersonation(true);
+    try {
+      const res = await fetch('/api/auth/exit-impersonation', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ clientId: me.data?.id }),
+      });
+      const json = await res.json().catch(() => null);
+      await clearAppCaches();
+      qc.clear();
+      if (!res.ok) {
+        router.replace('/login?expired=1');
+        return;
+      }
+      const returnTo = typeof json?.data?.returnTo === 'string' ? json.data.returnTo : '/today';
+      router.replace(returnTo);
+      router.refresh();
+    } finally {
+      setExitingImpersonation(false);
+    }
+  }
+
   const active = (href: string, exact?: boolean) => (exact ? path === href : path === href || path.startsWith(href + '/'));
 
   const rail = (
@@ -107,7 +141,7 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
 
       <p className="mb-2 px-3 text-[0.68rem] font-bold uppercase tracking-widest text-neutral-400">Training</p>
       <ul className="space-y-1">
-        {CLIENT_NAV.map((n) => {
+        {visibleNav.map((n) => {
           const isCurrent = active(n.href, n.exact);
           const badge =
             n.href === '/me/messages' ? msgCount : n.href === '/me/notifications' ? notifCount : n.href === '/me/checkins' ? dueCount : 0;
@@ -142,7 +176,16 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
       </ul>
 
       <div className="mt-auto space-y-2 border-t border-white/10 pt-4">
-        {me.data?.role === 'ADMIN' ? (
+        {me.data?.impersonatedBy ? (
+          <button
+            type="button"
+            disabled={exitingImpersonation}
+            onClick={exitImpersonation}
+            className="block w-full rounded-[var(--radius-control)] border border-white/20 bg-white/10 px-3 py-2 text-center text-xs font-semibold text-white hover:bg-white/15 disabled:opacity-60"
+          >
+            {exitingImpersonation ? 'Returning…' : '← Back to Coach Console'}
+          </button>
+        ) : me.data?.role === 'ADMIN' ? (
           <Link href="/today" className="block w-full rounded-[var(--radius-control)] border border-white/20 bg-white/10 px-3 py-2 text-center text-xs font-semibold text-white hover:bg-white/15">
             ← Back to Coach Console
           </Link>
@@ -165,6 +208,12 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-[100dvh] bg-paper lg:pl-[15.75rem]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-[var(--radius-control)] focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       <aside className="hidden bg-ink px-4 py-6 lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:block lg:w-[15.75rem] lg:overflow-y-auto">{rail}</aside>
 
       <div className="sticky top-0 z-30 flex items-center justify-between border-b border-white/10 bg-ink px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white lg:hidden">
@@ -188,11 +237,19 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
       </div>
       {open ? <div className="border-b border-white/10 bg-ink px-4 py-4 lg:hidden">{rail}</div> : null}
 
-      <main className="min-w-0 px-4 pt-5 pb-[calc(5.75rem+env(safe-area-inset-bottom))] sm:px-8 lg:px-10 lg:py-9">
+      <main id="main-content" tabIndex={-1} className="min-w-0 px-4 pt-5 pb-[calc(5.75rem+env(safe-area-inset-bottom))] outline-none sm:px-8 lg:px-10 lg:py-9">
         <div className="mx-auto max-w-[76rem]">
           {me.data?.impersonatedBy ? (
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-amber-300 bg-yellow-tint px-4 py-2.5 text-sm font-semibold text-amber-900">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-amber-300 bg-yellow-tint px-4 py-2.5 text-sm font-semibold text-amber-900">
               <span>Viewing as {me.data.fullName} (impersonated by {me.data.impersonatedBy.fullName})</span>
+              <button
+                type="button"
+                disabled={exitingImpersonation}
+                onClick={exitImpersonation}
+                className="btn btn-primary btn-sm"
+              >
+                {exitingImpersonation ? 'Returning…' : '← Return to Coach'}
+              </button>
             </div>
           ) : null}
 
@@ -228,7 +285,7 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
         className="fixed inset-x-0 bottom-0 z-40 border-t border-rule-strong bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
       >
         <ul className="grid grid-cols-5">
-          {BOTTOM_NAV.map((n) => {
+          {bottomNav.map((n) => {
             const isCurrent = active(n.href, n.exact);
             const badge = n.href === '/me/messages' ? msgCount : n.href === '/me/checkins' ? dueCount : 0;
             return (

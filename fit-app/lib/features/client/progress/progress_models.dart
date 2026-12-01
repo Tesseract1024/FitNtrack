@@ -80,3 +80,25 @@ class DailyLog {
         soreness: ji(j['sorenessLevel']),
       );
 }
+
+class ProgressPhoto {
+  const ProgressPhoto({
+    required this.id,
+    required this.url,
+    required this.pose,
+    required this.takenAt,
+    this.notes,
+  });
+
+  final String id, url, pose;
+  final DateTime takenAt;
+  final String? notes;
+
+  factory ProgressPhoto.fromJson(Map<String, dynamic> j) => ProgressPhoto(
+        id: js(j['id']) ?? '',
+        url: js(j['url']) ?? '',
+        pose: js(j['pose']) ?? 'FRONT',
+        takenAt: DateTime.tryParse(js(j['takenAt']) ?? '') ?? DateTime.now(),
+        notes: js(j['notes']),
+      );
+}

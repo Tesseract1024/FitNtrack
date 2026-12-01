@@ -118,6 +118,8 @@ class NotificationsScreen extends ConsumerWidget {
         'checkin_submitted' => (Icons.fact_check_rounded, p.action),
         'workout_completed' => (Icons.fitness_center_rounded, p.good),
         'workout_skipped' => (Icons.remove_circle_outline_rounded, p.dueText),
+        'pain_reported' => (Icons.healing_rounded, p.bad),
+        'pain_response' => (Icons.healing_rounded, p.good),
         'client_deleted_account' => (Icons.person_off_outlined, p.bad),
         _ => (Icons.notifications_rounded, p.muted),
       };
@@ -145,6 +147,8 @@ class NotificationsScreen extends ConsumerWidget {
       context.go('/client/workouts');
     } else if (link == 'checkins' && !isCoach) {
       context.go('/client/today');
+    } else if (link == 'progress' && !isCoach) {
+      context.go('/client/progress');
     } else if (link.startsWith('client:') && isCoach) {
       context.push('/coach/clients/${link.substring(7)}');
     } else if (link.startsWith('review:') && isCoach) {

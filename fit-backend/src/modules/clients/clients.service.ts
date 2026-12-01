@@ -621,17 +621,17 @@ export class ClientsService {
   private mapProfile(p?: ClientProfileDto): Prisma.ClientProfileCreateWithoutUserInput {
     if (!p) return {};
     return {
-      dateOfBirth: p.dateOfBirth ? parseDateOnly(p.dateOfBirth) : undefined,
+      dateOfBirth: p.dateOfBirth === null ? null : p.dateOfBirth ? parseDateOnly(p.dateOfBirth) : undefined,
       gender: p.gender,
       heightCm: p.heightCm,
       startingWeightKg: p.startingWeightKg,
       goalWeightKg: p.goalWeightKg,
-      targetDate: p.targetDate ? parseDateOnly(p.targetDate) : undefined,
+      targetDate: p.targetDate === null ? null : p.targetDate ? parseDateOnly(p.targetDate) : undefined,
       goal: p.goal,
       experienceLevel: p.experienceLevel,
       injuriesNotes: p.injuriesNotes,
       emergencyContact: p.emergencyContact,
-      startedAt: p.startedAt ? parseDateOnly(p.startedAt) : undefined,
+      startedAt: p.startedAt === null ? null : p.startedAt ? parseDateOnly(p.startedAt) : undefined,
     };
   }
 }

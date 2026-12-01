@@ -176,6 +176,7 @@ class _DayView extends ConsumerWidget {
 
     final done = e.sessionStatus == SessionStatus.completed;
     final skipped = e.sessionStatus == SessionStatus.skipped;
+    final inProgress = e.sessionStatus == SessionStatus.inProgress;
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
@@ -196,7 +197,7 @@ class _DayView extends ConsumerWidget {
           child: FilledButton.icon(
             onPressed: () => context.push('/client/workout'),
             icon: const Icon(Icons.play_arrow_rounded),
-            label: const Text('Start workout'),
+            label: Text(inProgress ? 'Continue workout' : 'Log This Workout'),
           ),
         ),
       ],

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/api/api_exception.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../auth/session_controller.dart';
 import 'log_sheets.dart';
+import 'pain_reports.dart';
 import 'progress_models.dart';
 import 'progress_providers.dart';
 import 'weight_chart.dart';
@@ -23,6 +25,7 @@ class ProgressScreen extends ConsumerWidget {
     final weight = ref.watch(weightTrendProvider);
     final meas = ref.watch(measurementsProvider);
     final logs = ref.watch(dailyLogsProvider);
+    final photos = ref.watch(progressPhotosProvider);
     final canWrite = !ref.watch(sessionProvider).isImpersonating;
 
     return SafeArea(
@@ -32,6 +35,8 @@ class ProgressScreen extends ConsumerWidget {
           ref.invalidate(weightTrendProvider);
           ref.invalidate(measurementsProvider);
           ref.invalidate(dailyLogsProvider);
+          ref.invalidate(myPainReportsProvider);
+          ref.invalidate(progressPhotosProvider);
           await ref.read(weightTrendProvider.future).catchError((_) => const WeightTrend());
         },
         child: ListView(
@@ -148,8 +153,83 @@ class ProgressScreen extends ConsumerWidget {
                         ),
                     ]),
             ),
-            const SizedBox(height: 12),
-            Text('Progress photos will appear here once photo storage is switched on.', style: AppText.caption.copyWith(color: p.muted)),
+            const SizedBox(height: 20),
+            ClientPainReportsSection(canWrite: canWrite),
+            const SizedBox(height: 20),
+            Text('Progress photos', style: AppText.subtitle),
+            const SizedBox(height: 8),
+            photos.when(
+              loading: () => const SkeletonBox(height: 120),
+              error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(progressPhotosProvider)),
+              data: (list) => list.isEmpty
+                  ? Text('No progress photos yet. Upload photos from the web app.', style: AppText.body.copyWith(color: p.muted))
+                  : SizedBox(
+                      height: 196,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: list.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 10),
+                        itemBuilder: (ctx, i) {
+                          final ph = list[i];
+                          return SizedBox(
+                            width: 140,
+                            child: AppCard(
+                              padding: const EdgeInsets.all(6),
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                Expanded(
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Image.network(
+                                      ph.url,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => Center(child: Icon(Icons.broken_image_outlined, color: p.muted)),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Row(children: [
+                                  Expanded(
+                                    child: Text('${ph.pose.toLowerCase()} · ${_fmt(ph.takenAt)}',
+                                        maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: p.muted)),
+                                  ),
+                                  if (canWrite)
+                                    IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                                      tooltip: 'Delete photo',
+                                      icon: Icon(Icons.delete_outline_rounded, size: 18, color: p.bad),
+                                      onPressed: () async {
+                                        final ok = await showDialog<bool>(
+                                          context: ctx,
+                                          builder: (d) => AlertDialog(
+                                            title: const Text('Delete photo?'),
+                                            content: const Text('This removes the progress photo permanently.'),
+                                            actions: [
+                                              TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Cancel')),
+                                              FilledButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('Delete')),
+                                            ],
+                                          ),
+                                        );
+                                        if (ok != true) return;
+                                        try {
+                                          await ref.read(apiProvider).delete('/me/photos/${ph.id}');
+                                          ref.invalidate(progressPhotosProvider);
+                                        } catch (e) {
+                                          if (ctx.mounted) {
+                                            ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(ApiException.wrap(e).message)));
+                                          }
+                                        }
+                                      },
+                                    ),
+                                ]),
+                              ]),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+            ),
           ],
         ),
       ),

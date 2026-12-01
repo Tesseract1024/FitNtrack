@@ -29,6 +29,8 @@ function NavIcon({ name }: { name: string }) {
       return <svg {...props}><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4" /><path d="M8 2v4" /><path d="M3 10h18" /></svg>;
     case 'exercises':
       return <svg {...props}><path d="M6.5 6.5h11" /><path d="M6.5 17.5h11" /><path d="M6 20V4" /><path d="M18 20V4" /><path d="M3 15V9" /><path d="M21 15V9" /></svg>;
+    case 'notifications':
+      return <svg {...props}><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></svg>;
     default:
       return <svg {...props}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>;
   }
@@ -39,6 +41,7 @@ const NAV = [
   { href: '/tracker', label: 'Tracker', icon: 'tracker' },
   { href: '/clients', label: 'Clients', icon: 'clients' },
   { href: '/messages', label: 'Messages', icon: 'messages' },
+  { href: '/notifications', label: 'Notifications', icon: 'notifications' },
   { href: '/checkins', label: 'Check-ins', icon: 'checkins' },
   { href: '/programs', label: 'Programs', icon: 'programs' },
   { href: '/exercises', label: 'Exercises', icon: 'exercises' },
@@ -56,7 +59,14 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     enabled: me.data?.role === 'ADMIN',
     refetchInterval: 30_000,
   });
+  const unreadNotifs = useQuery({
+    queryKey: ['coach-notifications-unread'],
+    queryFn: () => get<{ count: number }>('me/notifications/unread-count'),
+    enabled: me.data?.role === 'ADMIN',
+    refetchInterval: 30_000,
+  });
   const unreadCount = unread.data?.count ?? 0;
+  const unreadNotifCount = unreadNotifs.data?.count ?? 0;
 
   useEffect(() => setOpen(false), [path]);
   useEffect(() => {
@@ -112,6 +122,17 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                     {unreadCount}
                   </span>
                 ) : null}
+                {n.href === '/notifications' && unreadNotifCount > 0 ? (
+                  <span
+                    className={clsx(
+                      'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[0.72rem] font-extrabold',
+                      isCurrent ? 'bg-white text-blue-deep' : 'bg-blue text-white',
+                    )}
+                    aria-label={`${unreadNotifCount} unread notifications`}
+                  >
+                    {unreadNotifCount}
+                  </span>
+                ) : null}
               </Link>
             </li>
           );
@@ -130,6 +151,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </Link>
         <Link
           href="/settings"
+          aria-current={active('/settings') ? 'page' : undefined}
           className={clsx(
             'flex items-center gap-3 rounded-[var(--radius-control)] px-3 py-2 text-[0.9rem] font-semibold',
             active('/settings') ? 'bg-blue text-white' : 'text-neutral-300 hover:bg-white/10 hover:text-white',
@@ -156,6 +178,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-paper lg:pl-[15.75rem]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-[var(--radius-control)] focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
       <aside className="hidden bg-ink px-4 py-6 lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:block lg:w-[15.75rem] lg:overflow-y-auto">{rail}</aside>
 
       <div className="sticky top-0 z-30 flex items-center justify-between border-b border-white/10 bg-ink px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white lg:hidden">
@@ -163,13 +191,13 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <BrandMark />
           <span className="text-lg font-extrabold tracking-tight text-white">Fit N Track</span>
         </Link>
-        <button className="min-h-[40px] rounded-[var(--radius-control)] border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <button type="button" className="min-h-[40px] rounded-[var(--radius-control)] border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           {open ? 'Close' : 'Menu'}
         </button>
       </div>
       {open ? <div className="border-b border-white/10 bg-ink px-4 py-4 lg:hidden">{rail}</div> : null}
 
-      <main className="min-w-0 px-5 pt-7 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-8 lg:px-10 lg:py-9">
+      <main id="main-content" tabIndex={-1} className="min-w-0 px-5 pt-7 pb-[max(2rem,env(safe-area-inset-bottom))] outline-none sm:px-8 lg:px-10 lg:py-9">
         <div className="mx-auto max-w-[76rem]">
           <PwaUpdateBanner isWorkoutActive={false} />
           {children}

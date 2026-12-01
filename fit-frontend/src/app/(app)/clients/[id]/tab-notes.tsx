@@ -12,11 +12,18 @@ export function NotesTab({ clientId, readOnly = false }: { clientId: string; rea
   const qc = useQueryClient();
   const toast = useToast();
   const [body, setBody] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editBody, setEditBody] = useState('');
   const key = ['notes', clientId];
   const notes = useQuery({ queryKey: key, queryFn: () => get<CoachNote[]>(`admin/clients/${clientId}/notes`) });
   const done = () => { qc.invalidateQueries({ queryKey: key }); qc.invalidateQueries({ queryKey: ['client-overview', clientId] }); };
 
   const add = useMutation({ mutationFn: () => post(`admin/clients/${clientId}/notes`, { body: body.trim() }), onSuccess: () => { setBody(''); done(); toast.ok('Note saved'); }, onError: toast.error });
+  const edit = useMutation({
+    mutationFn: (n: CoachNote) => patch(`admin/clients/${clientId}/notes/${n.id}`, { body: editBody.trim(), isPinned: n.isPinned }),
+    onSuccess: () => { setEditingId(null); setEditBody(''); done(); toast.ok('Note updated'); },
+    onError: toast.error,
+  });
   const pin = useMutation({ mutationFn: (n: CoachNote) => patch(`admin/clients/${clientId}/notes/${n.id}`, { isPinned: !n.isPinned }), onSuccess: done, onError: toast.error });
   const remove = useMutation({ mutationFn: (n: CoachNote) => del(`admin/clients/${clientId}/notes/${n.id}`), onSuccess: () => { done(); toast.ok('Note deleted'); }, onError: toast.error });
 
@@ -32,13 +39,31 @@ export function NotesTab({ clientId, readOnly = false }: { clientId: string; rea
         <ul className="space-y-3">
           {notes.data?.map((n) => (
             <li key={n.id} className="panel p-4">
-              <p className="whitespace-pre-wrap">{n.body}</p>
-              <div className="mt-3 flex items-center justify-between text-sm">
-                <span className="faint">{n.isPinned ? 'Pinned, ' : ''}{relativeTime(n.updatedAt)}</span>
-                {!readOnly ? (
-                  <span className="flex gap-1"><button className="btn btn-text" onClick={() => pin.mutate(n)}>{n.isPinned ? 'Unpin' : 'Pin'}</button><button className="btn btn-text !text-red" onClick={() => { if (confirm('Delete this note?')) remove.mutate(n); }}>Delete</button></span>
-                ) : null}
-              </div>
+              {editingId === n.id ? (
+                <div className="space-y-2.5">
+                  <textarea className="input" value={editBody} onChange={(e) => setEditBody(e.target.value)} maxLength={5000} rows={3} />
+                  <div className="flex justify-end gap-2">
+                    <button type="button" className="btn btn-quiet btn-sm" onClick={() => setEditingId(null)}>Cancel</button>
+                    <button type="button" className="btn btn-primary btn-sm" disabled={!editBody.trim() || edit.isPending} onClick={() => edit.mutate(n)}>
+                      {edit.isPending ? 'Saving…' : 'Save'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <p className="whitespace-pre-wrap">{n.body}</p>
+                  <div className="mt-3 flex items-center justify-between text-sm">
+                    <span className="faint">{n.isPinned ? 'Pinned, ' : ''}{relativeTime(n.updatedAt)}</span>
+                    {!readOnly ? (
+                      <span className="flex gap-1">
+                        <button className="btn btn-text" onClick={() => { setEditingId(n.id); setEditBody(n.body); }}>Edit</button>
+                        <button className="btn btn-text" onClick={() => pin.mutate(n)}>{n.isPinned ? 'Unpin' : 'Pin'}</button>
+                        <button className="btn btn-text !text-red" onClick={() => { if (confirm('Delete this note?')) remove.mutate(n); }}>Delete</button>
+                      </span>
+                    ) : null}
+                  </div>
+                </>
+              )}
             </li>
           ))}
         </ul>
@@ -62,8 +87,8 @@ export function ProfileTab({ client, onSaved, readOnly = false }: { client: Clie
 
   const save = useMutation({
     mutationFn: () => {
-      const num = (s: string) => (s.trim() === '' ? undefined : Number(s));
-      const str = (s: string) => (s.trim() === '' ? undefined : s.trim());
+      const num = (s: string) => (s.trim() === '' ? null : Number(s));
+      const str = (s: string) => (s.trim() === '' ? null : s.trim());
       const profile = {
         dateOfBirth: str(f.dateOfBirth),
         gender: str(f.gender),
@@ -77,7 +102,7 @@ export function ProfileTab({ client, onSaved, readOnly = false }: { client: Clie
         injuriesNotes: str(f.injuriesNotes),
         emergencyContact: str(f.emergencyContact),
       };
-      return patch(`admin/clients/${client.id}`, { fullName: f.fullName.trim(), ...(str(f.phone) ? { phone: str(f.phone) } : {}), timezone: f.timezone, profile: JSON.parse(JSON.stringify(profile)) });
+      return patch(`admin/clients/${client.id}`, { fullName: f.fullName.trim(), phone: str(f.phone), timezone: f.timezone, profile });
     },
     onSuccess: () => { toast.ok('Profile saved'); onSaved(); },
     onError: toast.error,

@@ -199,6 +199,18 @@ class _NeedsYou extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final items = <(PlateStatus, String, VoidCallback)>[
+      for (final a in o.painAlerts)
+        (
+          PlateStatus.attention,
+          '${a.clientName}: ${a.bodyArea} (${a.severity}/10)${a.exerciseName != null ? ' · ${a.exerciseName}' : ''}',
+          () => context.push('/coach/clients/${a.clientId}'),
+        ),
+      for (final pAlert in o.plateauAlerts)
+        (
+          PlateStatus.due,
+          '${pAlert.fullName}: ${pAlert.reason}',
+          () => context.push('/coach/clients/${pAlert.clientId}'),
+        ),
       if (o.reviewQueue > 0)
         (PlateStatus.due, '${plural(o.reviewQueue, 'check-in')} waiting for review', () => context.go('/coach/checkins')),
       for (final q in o.needsAttention)

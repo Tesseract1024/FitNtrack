@@ -21,3 +21,9 @@ final dailyLogsProvider = FutureProvider.autoDispose<List<DailyLog>>((ref) async
   final r = await ref.watch(apiProvider).get('/me/daily-logs');
   return jlist(r.data).map(DailyLog.fromJson).toList();
 });
+
+final progressPhotosProvider = FutureProvider.autoDispose<List<ProgressPhoto>>((ref) async {
+  ref.watch(sessionProvider.select((s) => s.user?.id));
+  final r = await ref.watch(apiProvider).get('/me/photos');
+  return jlist(r.data).map(ProgressPhoto.fromJson).toList();
+});

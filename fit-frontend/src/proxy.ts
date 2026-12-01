@@ -7,7 +7,7 @@ import {
   REFRESH_COOKIE,
 } from '@/lib/jwt-claims';
 
-const OPEN = ['/', '/login', '/accept-invite', '/offline', '/api/'];
+const OPEN = ['/', '/login', '/reset-password', '/accept-invite', '/offline', '/api/'];
 const COACH_ONLY = ['/today', '/tracker', '/clients', '/messages', '/checkins', '/programs', '/exercises', '/settings'];
 
 function matchesPrefix(pathname: string, list: string[]): boolean {

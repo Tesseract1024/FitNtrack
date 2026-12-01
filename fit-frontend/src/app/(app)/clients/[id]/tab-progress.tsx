@@ -79,6 +79,7 @@ function MeasurementSheet({
       qc.invalidateQueries({ queryKey: ['measurements', clientId] });
       qc.invalidateQueries({ queryKey: ['weight', clientId] });
       qc.invalidateQueries({ queryKey: ['client-overview', clientId] });
+      qc.invalidateQueries({ queryKey: ['tracker', clientId] });
       onClose();
     },
     onError: toast.error,

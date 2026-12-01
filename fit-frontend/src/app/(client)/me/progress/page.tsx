@@ -1,12 +1,12 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LineChart } from '@/components/chart';
 import { PainReportBadge, PainReportSheet } from '@/components/pain-reports';
 import { ProgressSeriesPanel } from '@/components/progress-series-panel';
 import { useToast } from '@/components/toast';
-import { Chip, Empty, ErrorNote, Field, LoadingRows, PageHeader, Sheet } from '@/components/ui';
+import { Chip, ConfirmSheet, Empty, ErrorNote, Field, LoadingRows, PageHeader, Sheet } from '@/components/ui';
 import { apiPage, del, errorText, get, post } from '@/lib/api';
 import { PHOTO_ACCEPT, uploadClientPhoto } from '@/lib/exercise-files';
 import { addDaysISO, fmtDay, fmtDayYear, titleCase, todayISO } from '@/lib/format';
@@ -30,12 +30,33 @@ const MEASURE_FIELDS: [keyof Measurement, string, string][] = [
 
 const POSES = ['FRONT', 'SIDE', 'BACK', 'OTHER'] as const;
 
-function MeasurementModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+function MeasurementModal({ open, onClose, rows }: { open: boolean; onClose: () => void; rows: Measurement[] }) {
   const qc = useQueryClient();
   const toast = useToast();
   const [date, setDate] = useState(todayISO());
   const [vals, setVals] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState('');
+
+  useEffect(() => {
+    if (open) setDate(todayISO());
+  }, [open]);
+
+  const existing = rows.find((r) => r.measuredAt.slice(0, 10) === date);
+  useEffect(() => {
+    if (!open) return;
+    if (existing) {
+      const next: Record<string, string> = {};
+      for (const [k] of MEASURE_FIELDS) {
+        const v = existing[k];
+        if (v !== null && v !== undefined) next[k] = String(v);
+      }
+      setVals(next);
+      setNotes(existing.notes ?? '');
+    } else {
+      setVals({});
+      setNotes('');
+    }
+  }, [open, date, existing]);
 
   const save = useMutation({
     mutationFn: () => {
@@ -100,6 +121,16 @@ function UploadPhotoModal({ open, onClose }: { open: boolean; onClose: () => voi
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setDate(todayISO());
+      setPose('FRONT');
+      setNotes('');
+      setFile(null);
+      setErr(null);
+    }
+  }, [open]);
 
   async function save() {
     if (!file) return;
@@ -181,6 +212,7 @@ export default function ClientProgressPage() {
   const [addMeas, setAddMeas] = useState(false);
   const [addPhoto, setAddPhoto] = useState(false);
   const [addPain, setAddPain] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<{ kind: 'meas' | 'photo'; id: string } | null>(null);
 
   const range = { from: addDaysISO(today, -days), to: today };
 
@@ -239,6 +271,7 @@ export default function ClientProgressPage() {
     onSuccess: () => {
       toast.ok('Measurement deleted');
       qc.invalidateQueries({ queryKey: ['me-measurements'] });
+      qc.invalidateQueries({ queryKey: ['me-weight-trend'] });
     },
     onError: toast.error,
   });
@@ -407,7 +440,7 @@ export default function ClientProgressPage() {
                           ))}
                           {showNotes ? <td className="max-w-[14rem] truncate text-xs text-ink-2">{m.notes ?? '—'}</td> : null}
                           <td className="num">
-                            <button type="button" onClick={() => delMeas.mutate(m.id)} className="btn btn-text text-xs text-red">Delete</button>
+                            <button type="button" onClick={() => setConfirmDelete({ kind: 'meas', id: m.id })} className="btn btn-text text-xs text-red">Delete</button>
                           </td>
                         </tr>
                       ))}
@@ -494,7 +527,7 @@ export default function ClientProgressPage() {
                       <Chip tone="blue">{titleCase(p.pose)}</Chip>
                       <p className="mt-1 text-xs font-semibold text-ink-2">{fmtDayYear(p.takenAt)}</p>
                     </div>
-                    <button type="button" onClick={() => delPhoto.mutate(p.id)} className="btn btn-text text-xs text-red">
+                    <button type="button" onClick={() => setConfirmDelete({ kind: 'photo', id: p.id })} className="btn btn-text text-xs text-red">
                       Delete
                     </button>
                   </div>
@@ -505,9 +538,26 @@ export default function ClientProgressPage() {
         </section>
       </div>
 
-      <MeasurementModal open={addMeas} onClose={() => setAddMeas(false)} />
+      <MeasurementModal open={addMeas} onClose={() => setAddMeas(false)} rows={meas.data ?? []} />
       <UploadPhotoModal open={addPhoto} onClose={() => setAddPhoto(false)} />
       <PainReportSheet open={addPain} onClose={() => setAddPain(false)} />
+      <ConfirmSheet
+        open={!!confirmDelete}
+        onClose={() => setConfirmDelete(null)}
+        title={confirmDelete?.kind === 'photo' ? 'Delete progress photo?' : 'Delete measurement entry?'}
+        confirmLabel="Delete"
+        danger
+        busy={delMeas.isPending || delPhoto.isPending}
+        onConfirm={() => {
+          if (!confirmDelete) return;
+          if (confirmDelete.kind === 'meas') {
+            delMeas.mutate(confirmDelete.id, { onSettled: () => setConfirmDelete(null) });
+          } else {
+            delPhoto.mutate(confirmDelete.id, { onSettled: () => setConfirmDelete(null) });
+          }
+        }}
+        body="This action permanently removes this record."
+      />
     </>
   );
 }

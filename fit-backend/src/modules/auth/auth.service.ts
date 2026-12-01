@@ -180,7 +180,7 @@ export class AuthService {
       where: { tokenHash: hashToken(dto.token) },
       include: { user: true },
     });
-    if (!reset || reset.usedAt || reset.expiresAt < new Date() || reset.user.deletedAt) {
+    if (!reset || reset.usedAt || reset.expiresAt < new Date() || reset.user.deletedAt || reset.user.status !== UserStatus.ACTIVE) {
       throw new BadRequestException('This reset link is invalid or has expired');
     }
 

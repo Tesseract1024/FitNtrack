@@ -6,17 +6,93 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
 import { BrandMark } from '@/components/brand-mark';
 import { Field } from '@/components/ui';
+import { errorText, post } from '@/lib/api';
 import { clearAppCaches } from '@/lib/pwa';
+
+function ForgotPasswordForm({ onBack }: { onBack: () => void }) {
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await post('auth/password/forgot', { email: email.trim().toLowerCase() });
+      setSent(true);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (sent) {
+    return (
+      <div className="space-y-4">
+        <p className="rounded-[var(--radius-control)] bg-mint-tint px-3.5 py-2.5 text-sm text-ink">
+          If an account exists for <span className="font-medium">{email.trim().toLowerCase()}</span>, a password reset link has been sent.
+        </p>
+        <div className="flex flex-col gap-2">
+          <Link href="/reset-password" className="btn btn-primary w-full text-center">
+            I have a reset token
+          </Link>
+          <button type="button" className="btn btn-text w-full" onClick={onBack}>
+            Back to sign in
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-4" noValidate>
+      <p className="text-sm text-muted">
+        Enter your account email and we will send you a password reset link.
+      </p>
+      <Field label="Email">
+        <input
+          className="input"
+          type="email"
+          autoComplete="email"
+          autoFocus
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+        />
+      </Field>
+      {error ? <p role="alert" className="text-sm text-red">{error}</p> : null}
+      <button className="btn btn-primary w-full" disabled={busy || !email.trim()}>
+        {busy ? 'Sending…' : 'Send reset link'}
+      </button>
+      <div className="flex items-center justify-between pt-1 text-sm">
+        <button type="button" className="btn btn-text px-0" onClick={onBack}>
+          Back to sign in
+        </button>
+        <Link href="/reset-password" className="btn btn-text px-0">
+          Have a token?
+        </Link>
+      </div>
+    </form>
+  );
+}
 
 function LoginForm() {
   const router = useRouter();
   const qc = useQueryClient();
   const params = useSearchParams();
+  const [mode, setMode] = useState<'login' | 'forgot'>('login');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  if (mode === 'forgot') {
+    return <ForgotPasswordForm onBack={() => setMode('login')} />;
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -80,6 +156,11 @@ function LoginForm() {
       </Field>
       {error ? <p role="alert" className="text-sm text-red">{error}</p> : null}
       <button className="btn btn-primary w-full" disabled={busy || !identifier || !password}>{busy ? 'Signing in…' : 'Sign in'}</button>
+      <div className="flex justify-end">
+        <button type="button" className="btn btn-text px-0 text-sm" onClick={() => { setError(null); setMode('forgot'); }}>
+          Forgot password?
+        </button>
+      </div>
     </form>
   );
 }

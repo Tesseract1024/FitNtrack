@@ -86,7 +86,7 @@ class _RestBarState extends ConsumerState<RestBar> {
             TextButton(onPressed: () => ref.read(restTimerProvider.notifier).add(30), child: const Text('+30s')),
           TextButton(
             onPressed: () => ref.read(restTimerProvider.notifier).stop(),
-            style: TextButton.styleFrom(foregroundColor: over ? AppColors.white : p.muted),
+            style: TextButton.styleFrom(foregroundColor: over ? p.good : p.muted),
             child: Text(over ? 'Dismiss' : 'Skip'),
           ),
         ],

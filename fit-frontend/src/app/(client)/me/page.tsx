@@ -107,19 +107,21 @@ export default function ClientHomePage() {
     mutationFn: () =>
       put<DailyLog>('me/daily-logs', {
         logDate: today,
-        ...(weightKg.trim() !== '' ? { weightKg: Number(weightKg) } : {}),
-        ...(steps.trim() !== '' ? { steps: Number(steps) } : {}),
-        ...(sleepHours.trim() !== '' ? { sleepHours: Number(sleepHours) } : {}),
-        ...(activeMinutes.trim() !== '' ? { activeMinutes: Math.round(Number(activeMinutes)) } : {}),
-        ...(energy !== null ? { energyLevel: energy } : {}),
-        ...(mood !== null ? { moodLevel: mood } : {}),
-        ...(soreness !== null ? { sorenessLevel: soreness } : {}),
-        ...(notes.trim() !== '' ? { notes: notes.trim() } : {}),
+        weightKg: weightKg.trim() !== '' ? Number(weightKg) : null,
+        steps: steps.trim() !== '' ? Number(steps) : null,
+        sleepHours: sleepHours.trim() !== '' ? Number(sleepHours) : null,
+        activeMinutes: activeMinutes.trim() !== '' ? Math.round(Number(activeMinutes)) : null,
+        energyLevel: energy,
+        moodLevel: mood,
+        sorenessLevel: soreness,
+        notes: notes.trim() !== '' ? notes.trim() : null,
       }),
     onSuccess: () => {
       toast.ok('Daily log saved');
       qc.invalidateQueries({ queryKey: ['me-daily-logs'] });
       qc.invalidateQueries({ queryKey: ['me-weight-trend'] });
+      qc.invalidateQueries({ queryKey: ['me-metrics'] });
+      qc.invalidateQueries({ queryKey: ['me-sessions-progress'] });
     },
     onError: toast.error,
   });

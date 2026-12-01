@@ -155,8 +155,8 @@ function CheckinFormSheet({
                       placeholder={q.unit ? `Value in ${q.unit}` : 'Enter number'}
                     />
                   ) : q.type === 'SCALE' ? (
-                    <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-10">
-                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {[1, 2, 3, 4, 5].map((n) => (
                         <button
                           key={n}
                           type="button"
@@ -296,7 +296,7 @@ function SubmissionDetailSheet({ id, onClose }: { id: string | null; onClose: ()
                     ) : a.valueBool != null ? (
                       a.valueBool ? 'Yes' : 'No'
                     ) : a.valueNumber != null ? (
-                      `${a.valueNumber}${a.question.unit ? ` ${a.question.unit}` : ''}`
+                      `${a.valueNumber}${a.question.unit ? ` ${a.question.unit}` : ''}${a.question.type === 'SCALE' ? ' / 5' : ''}`
                     ) : (
                       a.valueText || '—'
                     )}

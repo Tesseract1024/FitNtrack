@@ -11,6 +11,8 @@ import '../../../core/widgets/exercise_file.dart';
 import '../../auth/session_controller.dart';
 import '../data/client_logic.dart';
 import '../models/client_models.dart';
+import '../progress/progress_models.dart';
+import '../progress/weight_chart.dart';
 
 final exerciseDetailProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, id) async {
   final r = await ref.watch(apiProvider).get('/me/exercises/$id');
@@ -105,6 +107,20 @@ class ExerciseDetailScreen extends ConsumerWidget {
               if (best == null && sessions.isEmpty) {
                 return Text('No sets logged yet. Your numbers will show up here.', style: AppText.body.copyWith(color: p.muted));
               }
+              final e1rmPoints = <WeightPoint>[];
+              for (final s in sessions.reversed) {
+                final dt = DateTime.tryParse(js(s['date']) ?? '');
+                if (dt == null) continue;
+                var top = 0.0;
+                for (final x in jlist(s['sets'])) {
+                  final w = jd(x['weightKg']) ?? 0;
+                  final r = ji(x['reps']) ?? 0;
+                  if (w <= 0 || r <= 0) continue;
+                  final est = r == 1 ? w : w * (1 + r / 30.0);
+                  if (est > top) top = est;
+                }
+                if (top > 0) e1rmPoints.add(WeightPoint(dt, top));
+              }
               return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 if (best != null)
                   AppCard(
@@ -119,6 +135,16 @@ class ExerciseDetailScreen extends ConsumerWidget {
                       ),
                     ]),
                   ),
+                if (e1rmPoints.length >= 2) ...[
+                  const SizedBox(height: 12),
+                  AppCard(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Estimated 1RM progression (kg)', style: AppText.caption.copyWith(color: p.muted)),
+                      const SizedBox(height: 8),
+                      WeightChart(points: e1rmPoints, height: 140),
+                    ]),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 for (final s in sessions.take(6))
                   Padding(

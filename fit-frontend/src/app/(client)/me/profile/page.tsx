@@ -58,14 +58,14 @@ export default function ClientProfilePage() {
     mutationFn: () =>
       patch<Client>('me/profile', {
         fullName: fullName.trim(),
-        ...(phone.trim() ? { phone: phone.trim() } : {}),
-        ...(goal.trim() ? { goal: goal.trim() } : {}),
-        ...(goalWeightKg.trim() !== '' ? { goalWeightKg: Number(goalWeightKg) } : {}),
-        ...(heightCm.trim() !== '' ? { heightCm: Number(heightCm) } : {}),
-        ...(dateOfBirth ? { dateOfBirth } : {}),
-        ...(gender ? { gender } : {}),
-        ...(injuriesNotes.trim() ? { injuriesNotes: injuriesNotes.trim() } : {}),
-        ...(emergencyContact.trim() ? { emergencyContact: emergencyContact.trim() } : {}),
+        phone: phone.trim() ? phone.trim() : null,
+        goal: goal.trim() ? goal.trim() : null,
+        goalWeightKg: goalWeightKg.trim() !== '' ? Number(goalWeightKg) : null,
+        heightCm: heightCm.trim() !== '' ? Number(heightCm) : null,
+        dateOfBirth: dateOfBirth || null,
+        gender: gender || null,
+        injuriesNotes: injuriesNotes.trim() ? injuriesNotes.trim() : null,
+        emergencyContact: emergencyContact.trim() ? emergencyContact.trim() : null,
       }),
     onSuccess: () => {
       toast.ok('Profile saved');

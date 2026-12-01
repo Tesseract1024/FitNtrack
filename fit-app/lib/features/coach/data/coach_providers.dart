@@ -19,12 +19,13 @@ final activityProvider = FutureProvider.autoDispose<List<ActivityEvent>>((ref) a
   return jlist(r.data).map(ActivityEvent.fromJson).toList();
 });
 
-/// (status, search). Status '' means everyone.
+/// (status, search). Status '' means everyone; 'DELETED' fetches deleted accounts.
 final clientsProvider = FutureProvider.autoDispose.family<List<ClientSummary>, (String, String)>((ref, q) async {
   _scope(ref);
-  final r = await ref.watch(apiProvider).get('/admin/clients', query: {
+  final path = q.$1 == 'DELETED' ? '/admin/clients/deleted' : '/admin/clients';
+  final r = await ref.watch(apiProvider).get(path, query: {
     'pageSize': 100,
-    if (q.$1.isNotEmpty) 'status': q.$1,
+    if (q.$1.isNotEmpty && q.$1 != 'DELETED') 'status': q.$1,
     if (q.$2.trim().isNotEmpty) 'search': q.$2.trim(),
   });
   return jlist(r.data).map(ClientSummary.fromJson).toList();
@@ -46,6 +47,37 @@ final clientDailyLogsProvider = FutureProvider.autoDispose.family<List<ClientDai
   _scope(ref);
   final r = await ref.watch(apiProvider).get('/admin/clients/$id/daily-logs');
   return jlist(r.data).map(ClientDailyLog.fromJson).toList()..sort((a, b) => b.date.compareTo(a.date));
+});
+
+final clientPainReportsProvider = FutureProvider.autoDispose.family<List<CoachPainReport>, String>((ref, id) async {
+  _scope(ref);
+  final r = await ref.watch(apiProvider).get('/admin/clients/$id/pain-reports', query: {'pageSize': 30});
+  return jlist(r.data).map(CoachPainReport.fromJson).toList();
+});
+
+final clientPhotosProvider = FutureProvider.autoDispose.family<List<ClientPhoto>, String>((ref, id) async {
+  _scope(ref);
+  final r = await ref.watch(apiProvider).get('/admin/clients/$id/photos');
+  return jlist(r.data).map(ClientPhoto.fromJson).toList();
+});
+
+final clientSessionsProvider = FutureProvider.autoDispose.family<List<CoachSessionDetail>, String>((ref, id) async {
+  _scope(ref);
+  final r = await ref.watch(apiProvider).get('/admin/clients/$id/sessions');
+  return jlist(r.data).map(CoachSessionDetail.fromJson).toList();
+});
+
+final coachSessionDetailProvider = FutureProvider.autoDispose.family<CoachSessionBreakdown, String>((ref, sessionId) async {
+  _scope(ref);
+  final r = await ref.watch(apiProvider).get('/admin/sessions/$sessionId');
+  return CoachSessionBreakdown.fromJson(r.map);
+});
+
+final coachExerciseHistoryProvider =
+    FutureProvider.autoDispose.family<Map<String, dynamic>, (String, String)>((ref, q) async {
+  _scope(ref);
+  final r = await ref.watch(apiProvider).get('/admin/clients/${q.$1}/exercises/${q.$2}/history');
+  return r.map;
 });
 
 final clientSubmissionsProvider = FutureProvider.autoDispose.family<List<Submission>, String>((ref, id) async {

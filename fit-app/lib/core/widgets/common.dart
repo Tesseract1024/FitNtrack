@@ -70,7 +70,7 @@ class ErrorView extends StatelessWidget {
     final p = context.palette;
     final e = ApiException.wrap(error);
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,

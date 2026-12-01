@@ -18,6 +18,7 @@ class SetRowTile extends StatefulWidget {
     required this.onReps,
     required this.onRpe,
     required this.onToggle,
+    this.onToggleWarmup,
   });
 
   final SetRow row;
@@ -27,6 +28,7 @@ class SetRowTile extends StatefulWidget {
   final ValueChanged<int?> onReps;
   final ValueChanged<double?> onRpe;
   final VoidCallback onToggle;
+  final VoidCallback? onToggleWarmup;
 
   @override
   State<SetRowTile> createState() => _SetRowTileState();
@@ -182,6 +184,16 @@ class _SetRowTileState extends State<SetRowTile> {
                   )
                 else
                   const Spacer(),
+                if (widget.onToggleWarmup != null)
+                  TextButton(
+                    onPressed: widget.onToggleWarmup,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(44, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      foregroundColor: row.isWarmup ? p.dueText : p.muted,
+                    ),
+                    child: Text(row.isWarmup ? 'Warmup' : 'W'),
+                  ),
                 TextButton(
                   onPressed: _pickRpe,
                   style: TextButton.styleFrom(minimumSize: const Size(48, 36), padding: const EdgeInsets.symmetric(horizontal: 8)),

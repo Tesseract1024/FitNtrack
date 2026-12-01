@@ -121,16 +121,27 @@ export class StorageService {
     return result;
   }
 
-  /** Returns true when the object exists (used to confirm an upload finished). */
-  async exists(path: string): Promise<boolean> {
+  /** Returns stored object metadata if it exists, or null when missing. */
+  async getObjectInfo(path: string): Promise<{ size?: number; mimetype?: string } | null> {
     const dir = path.substring(0, path.lastIndexOf('/'));
     const file = path.substring(path.lastIndexOf('/') + 1);
     const { data, error } = await this.bucketApi.list(dir, { search: file });
     if (error) {
       this.logger.error(`list failed for ${path}: ${error.message}`);
-      return false;
+      return null;
     }
-    return (data ?? []).some((o: { name: string }) => o.name === file);
+    const found = (data ?? []).find((o: { name: string }) => o.name === file) as
+      | { name: string; metadata?: Record<string, unknown> }
+      | undefined;
+    if (!found) return null;
+    const size = typeof found.metadata?.size === 'number' ? found.metadata.size : undefined;
+    const mimetype = typeof found.metadata?.mimetype === 'string' ? found.metadata.mimetype : undefined;
+    return { size, mimetype };
+  }
+
+  /** Returns true when the object exists (used to confirm an upload finished). */
+  async exists(path: string): Promise<boolean> {
+    return (await this.getObjectInfo(path)) !== null;
   }
 
   async remove(paths: string[]): Promise<void> {

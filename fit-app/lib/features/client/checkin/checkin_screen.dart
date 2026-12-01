@@ -204,7 +204,7 @@ class _QuestionField extends StatelessWidget {
         input = TextField(controller: state._text[q.id], maxLines: 3, textCapitalization: TextCapitalization.sentences);
       case QuestionType.scale:
         input = Wrap(spacing: 6, runSpacing: 6, children: [
-          for (var i = 1; i <= 10; i++)
+          for (var i = 1; i <= 5; i++)
             ChoiceChip(
               label: Text('$i'),
               selected: state._values[q.id] == i.toDouble(),

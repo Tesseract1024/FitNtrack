@@ -49,6 +49,284 @@ class QuietClient {
   final int? daysSinceActivity;
 }
 
+class PlateauAlertItem {
+  const PlateauAlertItem({
+    required this.clientId,
+    required this.fullName,
+    required this.kind,
+    required this.reason,
+  });
+
+  final String clientId, fullName, kind, reason;
+
+  factory PlateauAlertItem.fromJson(Map<String, dynamic> j) => PlateauAlertItem(
+        clientId: js(j['clientId']) ?? '',
+        fullName: js(j['fullName']) ?? '',
+        kind: js(j['kind']) ?? 'weight',
+        reason: js(j['reason']) ?? '',
+      );
+}
+
+class CoachSetLog {
+  const CoachSetLog({
+    required this.exerciseId,
+    required this.exerciseName,
+    required this.setNumber,
+    this.weightKg,
+    this.reps,
+    this.durationSec,
+    this.distanceM,
+    this.rpe,
+    this.isWarmup = false,
+    this.notes,
+  });
+
+  final String exerciseId, exerciseName;
+  final int setNumber;
+  final double? weightKg, distanceM, rpe;
+  final int? reps, durationSec;
+  final bool isWarmup;
+  final String? notes;
+
+  factory CoachSetLog.fromJson(Map<String, dynamic> j) => CoachSetLog(
+        exerciseId: js(j['exerciseId']) ?? '',
+        exerciseName: js(jmap(j['exercise'])?['name']) ?? 'Exercise',
+        setNumber: ji(j['setNumber']) ?? 1,
+        weightKg: jd(j['weightKg']),
+        reps: ji(j['reps']),
+        durationSec: ji(j['durationSec']),
+        distanceM: jd(j['distanceM']),
+        rpe: jd(j['rpe']),
+        isWarmup: jb(j['isWarmup']),
+        notes: js(j['notes']),
+      );
+}
+
+class CoachSessionDetail {
+  const CoachSessionDetail({
+    required this.id,
+    required this.title,
+    required this.status,
+    required this.scheduledDate,
+    this.durationSec,
+    this.rating,
+    this.notes,
+    this.programName,
+    this.sets = const [],
+  });
+
+  final String id, title, status;
+  final DateTime? scheduledDate;
+  final int? durationSec, rating;
+  final String? notes, programName;
+  final List<CoachSetLog> sets;
+
+  factory CoachSessionDetail.fromJson(Map<String, dynamic> j) => CoachSessionDetail(
+        id: js(j['id']) ?? '',
+        title: js(j['title']) ?? 'Workout',
+        status: js(j['status']) ?? 'COMPLETED',
+        scheduledDate: _day(j['scheduledDate']),
+        durationSec: ji(j['durationSec']),
+        rating: ji(j['rating']),
+        notes: js(j['notes']),
+        programName: js(jmap(jmap(j['assignment'])?['program'])?['name']),
+        sets: jlist(j['sets']).map(CoachSetLog.fromJson).toList(),
+      );
+}
+
+class CoachSessionSet {
+  const CoachSessionSet({
+    required this.id,
+    required this.setNumber,
+    this.reps,
+    this.weightKg,
+    this.rpe,
+    this.durationSec,
+    this.distanceM,
+    this.isWarmup = false,
+    this.completed = true,
+    this.notes,
+  });
+
+  final String id;
+  final int setNumber;
+  final int? reps, durationSec, distanceM;
+  final double? weightKg, rpe;
+  final bool isWarmup, completed;
+  final String? notes;
+
+  factory CoachSessionSet.fromJson(Map<String, dynamic> j) => CoachSessionSet(
+        id: js(j['id']) ?? '',
+        setNumber: ji(j['setNumber']) ?? 1,
+        reps: ji(j['reps']),
+        weightKg: jd(j['weightKg']),
+        rpe: jd(j['rpe']),
+        durationSec: ji(j['durationSec']),
+        distanceM: ji(j['distanceM']),
+        isWarmup: jb(j['isWarmup']),
+        completed: jb(j['completed'], or: true),
+        notes: js(j['notes']),
+      );
+}
+
+class CoachSessionExercise {
+  const CoachSessionExercise({
+    required this.letter,
+    required this.exerciseId,
+    required this.name,
+    required this.muscleGroup,
+    this.targetSets,
+    this.targetReps,
+    this.targetWeightKg,
+    this.notes,
+    this.volumeKg = 0,
+    this.volumeDeltaKg,
+    this.isPb = false,
+    this.sets = const [],
+  });
+
+  final String letter, exerciseId, name, muscleGroup;
+  final int? targetSets;
+  final String? targetReps, notes;
+  final double? targetWeightKg, volumeDeltaKg;
+  final double volumeKg;
+  final bool isPb;
+  final List<CoachSessionSet> sets;
+
+  factory CoachSessionExercise.fromJson(Map<String, dynamic> j) => CoachSessionExercise(
+        letter: js(j['letter']) ?? 'A',
+        exerciseId: js(j['exerciseId']) ?? '',
+        name: js(j['name']) ?? '',
+        muscleGroup: js(j['muscleGroup']) ?? '',
+        targetSets: ji(j['targetSets']),
+        targetReps: js(j['targetReps']),
+        targetWeightKg: jd(j['targetWeightKg']),
+        notes: js(j['notes']),
+        volumeKg: jd(j['volumeKg']) ?? 0,
+        volumeDeltaKg: jd(j['volumeDeltaKg']),
+        isPb: jb(j['isPb']),
+        sets: jlist(j['sets']).map(CoachSessionSet.fromJson).toList(),
+      );
+}
+
+class CoachSessionBreakdown {
+  const CoachSessionBreakdown({
+    required this.id,
+    required this.title,
+    required this.status,
+    this.scheduledDate,
+    this.durationSec,
+    this.rating,
+    this.notes,
+    this.programName,
+    this.totalVolumeKg = 0,
+    this.loggedSets = 0,
+    this.prescribedSets = 0,
+    this.exercises = const [],
+  });
+
+  final String id, title, status;
+  final DateTime? scheduledDate;
+  final int? durationSec, rating;
+  final String? notes, programName;
+  final double totalVolumeKg;
+  final int loggedSets, prescribedSets;
+  final List<CoachSessionExercise> exercises;
+
+  factory CoachSessionBreakdown.fromJson(Map<String, dynamic> j) {
+    final summary = jmap(j['summary']) ?? const {};
+    return CoachSessionBreakdown(
+      id: js(j['id']) ?? '',
+      title: js(j['title']) ?? 'Workout',
+      status: js(j['status']) ?? 'COMPLETED',
+      scheduledDate: _day(j['scheduledDate']),
+      durationSec: ji(j['durationSec']),
+      rating: ji(j['rating']),
+      notes: js(j['notes']),
+      programName: js(jmap(jmap(j['assignment'])?['program'])?['name']),
+      totalVolumeKg: jd(summary['totalVolumeKg']) ?? 0,
+      loggedSets: ji(summary['loggedSets']) ?? 0,
+      prescribedSets: ji(summary['prescribedSets']) ?? 0,
+      exercises: jlist(j['exercises']).map(CoachSessionExercise.fromJson).toList(),
+    );
+  }
+}
+
+class PainAlertItem {
+  const PainAlertItem({
+    required this.id,
+    required this.clientId,
+    required this.clientName,
+    required this.bodyArea,
+    required this.severity,
+    this.exerciseName,
+    this.reportedDate,
+  });
+
+  final String id, clientId, clientName, bodyArea;
+  final int severity;
+  final String? exerciseName;
+  final DateTime? reportedDate;
+
+  factory PainAlertItem.fromJson(Map<String, dynamic> j) => PainAlertItem(
+        id: js(j['id']) ?? '',
+        clientId: js(j['clientId']) ?? '',
+        clientName: js(j['clientName']) ?? '',
+        bodyArea: js(j['bodyArea']) ?? '',
+        severity: ji(j['severity']) ?? 1,
+        exerciseName: js(j['exerciseName']),
+        reportedDate: _day(j['reportedDate']),
+      );
+}
+
+class CoachPainReport {
+  const CoachPainReport({
+    required this.id,
+    required this.bodyArea,
+    required this.severity,
+    required this.timing,
+    required this.status,
+    this.notes,
+    this.coachResponse,
+    this.reportedDate,
+    this.exerciseName,
+  });
+
+  final String id, bodyArea, timing, status;
+  final int severity;
+  final String? notes, coachResponse, exerciseName;
+  final DateTime? reportedDate;
+
+  bool get isActive => status == 'ACTIVE';
+
+  factory CoachPainReport.fromJson(Map<String, dynamic> j) => CoachPainReport(
+        id: js(j['id']) ?? '',
+        bodyArea: js(j['bodyArea']) ?? '',
+        severity: ji(j['severity']) ?? 1,
+        timing: js(j['timing']) ?? 'DURING_WORKOUT',
+        status: js(j['status']) ?? 'ACTIVE',
+        notes: js(j['notes']),
+        coachResponse: js(j['coachResponse']),
+        reportedDate: _day(j['reportedDate']),
+        exerciseName: js(jmap(j['exercise'])?['name']),
+      );
+}
+
+class ClientPhoto {
+  const ClientPhoto({required this.id, required this.url, required this.pose, this.takenAt, this.notes});
+  final String id, url, pose;
+  final DateTime? takenAt;
+  final String? notes;
+
+  factory ClientPhoto.fromJson(Map<String, dynamic> j) => ClientPhoto(
+        id: js(j['id']) ?? '',
+        url: js(j['url']) ?? '',
+        pose: js(j['pose']) ?? 'FRONT',
+        takenAt: _day(j['takenAt']),
+        notes: js(j['notes']),
+      );
+}
+
 class Overview {
   const Overview({
     required this.activeClients,
@@ -62,12 +340,16 @@ class Overview {
     required this.workoutsWeek,
     required this.reviewQueue,
     required this.needsAttention,
+    required this.painAlerts,
+    required this.plateauAlerts,
     required this.roster,
   });
 
   final int activeClients, invitedClients, withoutProgram;
   final int trainedToday, checkinsToday, checkinsSubmittedPeriod, checkinsWithForms, checkinsPending, workoutsWeek, reviewQueue;
   final List<QuietClient> needsAttention;
+  final List<PainAlertItem> painAlerts;
+  final List<PlateauAlertItem> plateauAlerts;
   final List<RosterRow> roster;
 
   factory Overview.fromJson(Map<String, dynamic> j) {
@@ -89,6 +371,8 @@ class Overview {
       needsAttention: jlist(j['needsAttention'])
           .map((x) => QuietClient(js(x['id']) ?? '', js(x['fullName']) ?? '', ji(x['daysSinceActivity'])))
           .toList(),
+      painAlerts: jlist(j['painAlerts']).map(PainAlertItem.fromJson).toList(),
+      plateauAlerts: jlist(j['plateauAlerts']).map(PlateauAlertItem.fromJson).toList(),
       roster: jlist(j['roster']).map(RosterRow.fromJson).toList(),
     );
   }
@@ -125,17 +409,19 @@ class ClientSummary {
     this.phone,
     this.lastLoginAt,
     this.createdAt,
+    this.deletedAt,
     this.goal,
   });
 
   final String id, fullName, email, status, usernameType;
   final String? username, phone, goal;
   final bool usingDefaultPassword;
-  final DateTime? lastLoginAt, createdAt;
+  final DateTime? lastLoginAt, createdAt, deletedAt;
 
-  bool get isActive => status == 'ACTIVE';
-  bool get hasNoLogin => status == 'INVITED';
-  bool get isSuspended => status == 'SUSPENDED';
+  bool get isDeleted => deletedAt != null;
+  bool get isActive => !isDeleted && status == 'ACTIVE';
+  bool get hasNoLogin => !isDeleted && status == 'INVITED';
+  bool get isSuspended => !isDeleted && status == 'SUSPENDED';
 
   factory ClientSummary.fromJson(Map<String, dynamic> j) => ClientSummary(
         id: js(j['id']) ?? '',
@@ -148,6 +434,7 @@ class ClientSummary {
         phone: js(j['phone']),
         lastLoginAt: _instant(j['lastLoginAt']),
         createdAt: _instant(j['createdAt']),
+        deletedAt: _instant(j['deletedAt']),
         goal: js(jmap(j['profile'])?['goal']),
       );
 }

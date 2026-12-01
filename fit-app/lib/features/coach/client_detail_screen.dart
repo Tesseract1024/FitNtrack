@@ -6,9 +6,12 @@ import 'package:go_router/go_router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/json.dart';
 import '../../core/widgets/common.dart';
 import '../auth/session_controller.dart';
 import '../client/profile/profile_providers.dart';
+import '../client/progress/progress_models.dart';
+import '../client/progress/weight_chart.dart';
 import 'clients_screen.dart' show kDefaultPasswordSuffix;
 import 'data/coach_models.dart';
 import 'data/coach_providers.dart';
@@ -47,7 +50,7 @@ class ClientDetailScreen extends ConsumerWidget {
         ),
         error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(clientOverviewProvider(clientId))),
         data: (o) => DefaultTabController(
-          length: 4,
+          length: 5,
           child: NestedScrollView(
             headerSliverBuilder: (_, __) => [
               SliverToBoxAdapter(child: _Header(o: o)),
@@ -59,6 +62,7 @@ class ClientDetailScreen extends ConsumerWidget {
                     tabAlignment: TabAlignment.start,
                     tabs: [
                       const Tab(text: 'Overview'),
+                      const Tab(text: 'Training'),
                       Tab(text: o.unreviewedCheckins > 0 ? 'Check-ins (${o.unreviewedCheckins})' : 'Check-ins'),
                       const Tab(text: 'Progress'),
                       const Tab(text: 'Notes'),
@@ -70,6 +74,7 @@ class ClientDetailScreen extends ConsumerWidget {
             ],
             body: TabBarView(children: [
               _OverviewTab(o: o),
+              _TrainingTab(o: o),
               _CheckinsTab(clientId: clientId),
               _ProgressTab(o: o),
               _NotesTab(clientId: clientId),
@@ -114,8 +119,12 @@ class _Header extends ConsumerWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Wrap(spacing: 6, runSpacing: 4, children: [
-                  StatusChip(labelForStatus(c.status), tone: toneForStatus(c.status)),
-                  if (c.usingDefaultPassword) const StatusChip('Starting password', tone: ChipTone.due),
+                  if (c.isDeleted)
+                    const StatusChip('Deleted', tone: ChipTone.bad)
+                  else ...[
+                    StatusChip(labelForStatus(c.status), tone: toneForStatus(c.status)),
+                    if (c.usingDefaultPassword) const StatusChip('Starting password', tone: ChipTone.due),
+                  ],
                 ]),
                 const SizedBox(height: 6),
                 if (c.username != null)
@@ -131,7 +140,13 @@ class _Header extends ConsumerWidget {
           ]),
         ),
         const SizedBox(height: 12),
-        if (c.isActive)
+        if (c.isDeleted)
+          FilledButton.icon(
+            onPressed: () => _restoreClient(context, ref, c),
+            icon: const Icon(Icons.restore_rounded),
+            label: const Text('Restore client'),
+          )
+        else if (c.isActive)
           FilledButton.icon(
             onPressed: () => viewAsClient(context, ref, id: c.id, name: c.fullName),
             icon: const Icon(Icons.visibility_rounded),
@@ -163,6 +178,7 @@ class _Menu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = o.client;
+    if (c.isDeleted) return const SizedBox.shrink();
     return PopupMenuButton<String>(
       tooltip: 'More actions',
       onSelected: (v) {
@@ -192,6 +208,24 @@ class _Menu extends ConsumerWidget {
         const PopupMenuItem(value: 'remove', child: Text('Remove client')),
       ],
     );
+  }
+}
+
+Future<void> _restoreClient(BuildContext context, WidgetRef ref, ClientSummary c) async {
+  final ok = await confirm(
+    context,
+    title: 'Restore ${c.fullName}?',
+    body: 'Their profile and history are reactivated. You can set up a fresh login if needed.',
+    action: 'Restore client',
+  );
+  if (!ok || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await ref.read(apiProvider).post('/admin/clients/${c.id}/restore', body: <String, Object>{});
+    invalidateClient(ref, c.id);
+    messenger.showSnackBar(SnackBar(content: Text('${c.fullName} restored')));
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(ApiException.wrap(e).message)));
   }
 }
 
@@ -411,19 +445,21 @@ class _OverviewTab extends StatelessWidget {
                   ].join('  ·  '),
                   style: AppText.body.copyWith(color: p.muted, fontSize: 15),
                 ),
-                const SizedBox(height: 10),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  if (o.programId != null)
-                    FilledButton.tonalIcon(
-                      onPressed: () => context.push('/coach/library/programs/${o.programId}/edit'),
-                      icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Edit plan'),
+                if (!o.client.isDeleted) ...[
+                  const SizedBox(height: 10),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    if (o.programId != null)
+                      FilledButton.tonalIcon(
+                        onPressed: () => context.push('/coach/library/programs/${o.programId}/edit'),
+                        icon: const Icon(Icons.edit_outlined),
+                        label: const Text('Edit plan'),
+                      ),
+                    OutlinedButton(
+                      onPressed: () => showAssignSheet(context, clientId: o.client.id, clientName: o.client.fullName),
+                      child: const Text('Change program'),
                     ),
-                  OutlinedButton(
-                    onPressed: () => showAssignSheet(context, clientId: o.client.id, clientName: o.client.fullName),
-                    child: const Text('Change program'),
-                  ),
-                ]),
+                  ]),
+                ],
               ]),
       ),
       const SizedBox(height: 16),
@@ -463,6 +499,440 @@ class _OverviewTab extends StatelessWidget {
           ]),
         ),
     ]);
+  }
+}
+
+class _TrainingTab extends ConsumerWidget {
+  const _TrainingTab({required this.o});
+  final ClientOverview o;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final sessions = ref.watch(clientSessionsProvider(o.client.id));
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
+      const SectionHeader('Assigned program'),
+      AppCard(
+        child: o.programName == null
+            ? Text('No active program assigned.', style: AppText.body.copyWith(color: p.muted))
+            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(o.programName!, style: AppText.subtitle),
+                if (o.programStart != null) ...[
+                  const SizedBox(height: 4),
+                  Text('Started ${shortDate(o.programStart!)}', style: AppText.caption.copyWith(color: p.muted)),
+                ],
+                if (!o.client.isDeleted) ...[
+                  const SizedBox(height: 10),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    if (o.programId != null)
+                      FilledButton.tonalIcon(
+                        onPressed: () => context.push('/coach/library/programs/${o.programId}/edit'),
+                        icon: const Icon(Icons.edit_outlined),
+                        label: const Text('Edit plan'),
+                      ),
+                    OutlinedButton(
+                      onPressed: () => showAssignSheet(context, clientId: o.client.id, clientName: o.client.fullName),
+                      child: const Text('Change program'),
+                    ),
+                  ]),
+                ],
+              ]),
+      ),
+      const SizedBox(height: 16),
+      sessions.when(
+        loading: () => const SkeletonBox(height: 92),
+        error: (_, __) => const SizedBox.shrink(),
+        data: (list) {
+          final now = DateTime.now();
+          final weekAgo = DateTime(now.year, now.month, now.day).subtract(const Duration(days: 6));
+          final completed = list.where((s) => s.status == 'COMPLETED').toList();
+          final last7 = completed.where((s) => s.scheduledDate != null && !s.scheduledDate!.isBefore(weekAgo)).length;
+          final withDur = completed.where((s) => (s.durationSec ?? 0) > 0).toList();
+          final avgMin = withDur.isEmpty
+              ? null
+              : (withDur.fold<int>(0, (acc, s) => acc + s.durationSec!) / withDur.length / 60).round();
+          final last = list.isEmpty ? null : list.first;
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(child: _MiniKpi(label: 'Sessions · 7d', value: '$last7', sub: '${completed.length} in 30d')),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _MiniKpi(
+                  label: 'Planned vs done',
+                  value: '${o.workoutsCompleted}/${o.workoutsScheduled}',
+                  sub: o.adherencePct != null ? '${o.adherencePct}% · 30d' : 'No plan',
+                ),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(child: _MiniKpi(label: 'Avg session', value: avgMin != null ? '$avgMin min' : '—', sub: 'Completed')),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _MiniKpi(
+                  label: 'Last session',
+                  value: last?.scheduledDate != null ? shortDate(last!.scheduledDate!) : '—',
+                  sub: last?.title ?? 'None yet',
+                ),
+              ),
+            ]),
+            const SizedBox(height: 16),
+          ]);
+        },
+      ),
+      const SectionHeader('Session log (last 30 days)'),
+      sessions.when(
+        loading: () => const SkeletonBox(height: 140),
+        error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(clientSessionsProvider(o.client.id))),
+        data: (list) => list.isEmpty
+            ? Text('No sessions logged in the last 30 days.', style: AppText.body.copyWith(color: p.muted))
+            : Column(children: [
+                for (final s in list)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _CoachSessionCard(clientId: o.client.id, session: s),
+                  ),
+              ]),
+      ),
+    ]);
+  }
+}
+
+class _MiniKpi extends StatelessWidget {
+  const _MiniKpi({required this.label, required this.value, required this.sub});
+  final String label, value, sub;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: AppText.caption.copyWith(color: p.muted, fontSize: 12)),
+        const SizedBox(height: 4),
+        Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.subtitle.copyWith(fontSize: 18)),
+        const SizedBox(height: 2),
+        Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: p.muted, fontSize: 11.5)),
+      ]),
+    );
+  }
+}
+
+class _CoachSessionCard extends StatelessWidget {
+  const _CoachSessionCard({required this.clientId, required this.session});
+  final String clientId;
+  final CoachSessionDetail session;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final s = session;
+    final tone = s.status == 'COMPLETED' ? ChipTone.good : (s.status == 'SKIPPED' ? ChipTone.neutral : ChipTone.due);
+    final label = s.status == 'COMPLETED' ? 'Done' : (s.status == 'SKIPPED' ? 'Skipped' : 'In progress');
+
+    return AppCard(
+      padding: EdgeInsets.zero,
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => _CoachSessionDetailScreen(clientId: clientId, sessionId: s.id, title: s.title),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(s.title, style: AppText.bodyStrong),
+              if (s.programName != null)
+                Text('Program: ${s.programName!}', style: AppText.caption.copyWith(color: p.muted, fontSize: 12)),
+              Text(
+                [
+                  if (s.scheduledDate != null) shortDate(s.scheduledDate!),
+                  if (s.durationSec != null) '${(s.durationSec! / 60).round()} min',
+                  '${s.sets.length} sets',
+                  if (s.rating != null) '${s.rating}/5',
+                ].join(' · '),
+                style: AppText.caption.copyWith(color: p.muted, fontSize: 12),
+              ),
+            ]),
+          ),
+          StatusChip(label, tone: tone),
+          const SizedBox(width: 4),
+          Icon(Icons.chevron_right_rounded, color: p.muted),
+        ]),
+      ),
+    );
+  }
+}
+
+int? _minTargetReps(String? targetReps) {
+  if (targetReps == null) return null;
+  final m = RegExp(r'\d+').firstMatch(targetReps);
+  return m != null ? int.tryParse(m.group(0)!) : null;
+}
+
+class _CoachSessionDetailScreen extends ConsumerWidget {
+  const _CoachSessionDetailScreen({required this.clientId, required this.sessionId, required this.title});
+  final String clientId, sessionId, title;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final q = ref.watch(coachSessionDetailProvider(sessionId));
+
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: q.when(
+        loading: () => ListView(padding: const EdgeInsets.all(16), children: const [
+          SkeletonBox(height: 92),
+          SizedBox(height: 12),
+          SkeletonBox(height: 180),
+        ]),
+        error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(coachSessionDetailProvider(sessionId))),
+        data: (s) {
+          final tone = s.status == 'COMPLETED' ? ChipTone.good : (s.status == 'SKIPPED' ? ChipTone.neutral : ChipTone.due);
+          final label = s.status == 'COMPLETED' ? 'Completed' : (s.status == 'SKIPPED' ? 'Skipped' : 'In progress');
+          return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
+            Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(
+                    [
+                      if (s.scheduledDate != null) shortDate(s.scheduledDate!),
+                      if (s.programName != null) s.programName!,
+                    ].join(' · '),
+                    style: AppText.caption.copyWith(color: p.muted),
+                  ),
+                ]),
+              ),
+              StatusChip(label, tone: tone),
+            ]),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                child: _MiniKpi(
+                  label: 'Duration',
+                  value: s.durationSec != null ? '${(s.durationSec! / 60).round()} min' : '—',
+                  sub: 'Session time',
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _MiniKpi(
+                  label: 'Volume',
+                  value: '${s.totalVolumeKg.toStringAsFixed(s.totalVolumeKg % 1 == 0 ? 0 : 1)} kg',
+                  sub: 'Working sets',
+                ),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(
+                child: _MiniKpi(
+                  label: 'Sets logged',
+                  value: '${s.loggedSets} of ${s.prescribedSets}',
+                  sub: 'Completed',
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _MiniKpi(
+                  label: 'Difficulty',
+                  value: s.rating != null ? '${s.rating} of 5' : '—',
+                  sub: 'Client effort',
+                ),
+              ),
+            ]),
+            if ((s.notes ?? '').isNotEmpty) ...[
+              const SizedBox(height: 12),
+              AppCard(
+                color: p.surfaceHigh,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Client session note', style: AppText.caption.copyWith(color: p.muted)),
+                  const SizedBox(height: 4),
+                  Text(s.notes!, style: AppText.body.copyWith(fontSize: 14)),
+                ]),
+              ),
+            ],
+            const SizedBox(height: 16),
+            for (final ex in s.exercises) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: AppCard(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Container(
+                        width: 26,
+                        height: 26,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: p.surfaceHigh, borderRadius: BorderRadius.circular(7)),
+                        child: Text(ex.letter, style: AppText.caption.copyWith(fontWeight: FontWeight.w700)),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [
+                            Flexible(child: Text(ex.name, style: AppText.bodyStrong)),
+                            if (ex.isPb) ...[
+                              const SizedBox(width: 6),
+                              const StatusChip('PB', tone: ChipTone.good),
+                            ],
+                          ]),
+                          const SizedBox(height: 2),
+                          Text(
+                            ex.targetSets != null && ex.targetReps != null
+                                ? 'Prescribed ${ex.targetSets} × ${ex.targetReps} reps'
+                                : ex.muscleGroup,
+                            style: AppText.caption.copyWith(color: p.muted, fontSize: 12),
+                          ),
+                        ]),
+                      ),
+                      TextButton(
+                        onPressed: () => _showCoach1RmSheet(context, clientId, ex.exerciseId, ex.name),
+                        child: const Text('1RM'),
+                      ),
+                    ]),
+                    if (ex.volumeKg > 0 || ex.volumeDeltaKg != null) ...[
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        Text(
+                          'Volume: ${ex.volumeKg.toStringAsFixed(ex.volumeKg % 1 == 0 ? 0 : 1)} kg',
+                          style: AppText.caption.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                        if (ex.volumeDeltaKg != null) ...[
+                          const SizedBox(width: 12),
+                          Text(
+                            'vs last: ${ex.volumeDeltaKg! > 0 ? '+' : ''}${ex.volumeDeltaKg!.toStringAsFixed(ex.volumeDeltaKg! % 1 == 0 ? 0 : 1)} kg',
+                            style: AppText.caption.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: ex.volumeDeltaKg! > 0 ? p.good : (ex.volumeDeltaKg! < 0 ? p.bad : p.muted),
+                            ),
+                          ),
+                        ],
+                      ]),
+                    ],
+                    if (ex.sets.isEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text('No sets logged for this exercise.', style: AppText.caption.copyWith(color: p.muted)),
+                    ] else ...[
+                      const SizedBox(height: 10),
+                      for (final st in ex.sets)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Builder(builder: (_) {
+                            final minTarget = _minTargetReps(ex.targetReps);
+                            final underTarget = !st.isWarmup && minTarget != null && st.reps != null && st.reps! < minTarget;
+                            return Row(children: [
+                              SizedBox(
+                                width: 52,
+                                child: Text('Set ${st.setNumber}', style: AppText.caption.copyWith(fontWeight: FontWeight.w600)),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  st.reps != null
+                                      ? '${st.reps} reps'
+                                      : (st.durationSec != null ? '${st.durationSec}s' : 'Logged'),
+                                  style: AppText.caption.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: underTarget ? p.bad : p.text,
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                width: 72,
+                                child: Text(
+                                  st.weightKg != null ? '${st.weightKg} kg' : '—',
+                                  style: AppText.caption,
+                                ),
+                              ),
+                              Text(
+                                st.rpe != null ? 'RPE ${st.rpe}' : (st.isWarmup ? 'Warm-up' : '—'),
+                                style: AppText.caption.copyWith(color: p.muted),
+                              ),
+                            ]);
+                          }),
+                        ),
+                    ],
+                    if ((ex.notes ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(ex.notes!, style: AppText.caption.copyWith(color: p.muted)),
+                    ],
+                  ]),
+                ),
+              ),
+            ],
+          ]);
+        },
+      ),
+    );
+  }
+}
+
+Future<void> _showCoach1RmSheet(BuildContext context, String clientId, String exerciseId, String exerciseName) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _Coach1RmSheet(clientId: clientId, exerciseId: exerciseId, exerciseName: exerciseName),
+    );
+
+class _Coach1RmSheet extends ConsumerWidget {
+  const _Coach1RmSheet({required this.clientId, required this.exerciseId, required this.exerciseName});
+  final String clientId, exerciseId, exerciseName;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final history = ref.watch(coachExerciseHistoryProvider((clientId, exerciseId)));
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        child: history.when(
+          loading: () => const SizedBox(height: 180, child: Center(child: CircularProgressIndicator())),
+          error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(coachExerciseHistoryProvider((clientId, exerciseId)))),
+          data: (h) {
+            final best = jmap(h['best']);
+            final sessions = jlist(h['sessions']);
+            final points = <WeightPoint>[];
+            for (final s in sessions.reversed) {
+              final dt = DateTime.tryParse(js(s['date']) ?? '');
+              if (dt == null) continue;
+              var top = 0.0;
+              for (final x in jlist(s['sets'])) {
+                final w = jd(x['weightKg']) ?? 0;
+                final r = ji(x['reps']) ?? 0;
+                if (w <= 0 || r <= 0) continue;
+                final est = r == 1 ? w : w * (1 + r / 30.0);
+                if (est > top) top = est;
+              }
+              if (top > 0) points.add(WeightPoint(dt, top));
+            }
+            return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(exerciseName, style: AppText.title),
+              const SizedBox(height: 8),
+              if (best != null)
+                AppCard(
+                  child: Text(
+                    'Best: ${jd(best['weightKg']) ?? 0} kg × ${ji(best['reps']) ?? 0}  ·  e1RM ${jd(best['estimated1Rm']) ?? 0} kg',
+                    style: AppText.bodyStrong,
+                  ),
+                ),
+              const SizedBox(height: 12),
+              if (points.length >= 2)
+                AppCard(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Estimated 1RM progression (kg)', style: AppText.caption.copyWith(color: p.muted)),
+                    const SizedBox(height: 8),
+                    WeightChart(points: points, height: 150),
+                  ]),
+                )
+              else
+                Text('Need at least 2 sessions to chart 1RM progression.', style: AppText.body.copyWith(color: p.muted)),
+            ]);
+          },
+        ),
+      ),
+    );
   }
 }
 
@@ -513,7 +983,112 @@ class _ProgressTab extends ConsumerWidget {
     final p = context.palette;
     String n(double? v) => v == null ? '–' : (v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1));
     final logs = ref.watch(clientDailyLogsProvider(o.client.id));
+    final painReports = ref.watch(clientPainReportsProvider(o.client.id));
+    final photos = ref.watch(clientPhotosProvider(o.client.id));
     return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
+      const SectionHeader('Progress photos'),
+      photos.when(
+        loading: () => const SkeletonBox(height: 110),
+        error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(clientPhotosProvider(o.client.id))),
+        data: (list) => list.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text('No progress photos yet.', style: AppText.body.copyWith(color: p.muted)),
+              )
+            : Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: SizedBox(
+                  height: 170,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: list.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 10),
+                    itemBuilder: (_, i) {
+                      final ph = list[i];
+                      return SizedBox(
+                        width: 128,
+                        child: AppCard(
+                          padding: const EdgeInsets.all(6),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            Expanded(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.network(
+                                  ph.url,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Center(child: Icon(Icons.broken_image_outlined, color: p.muted)),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${ph.pose.toLowerCase()}${ph.takenAt != null ? ' · ${shortDate(ph.takenAt!)}' : ''}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.caption.copyWith(color: p.muted, fontSize: 12),
+                            ),
+                          ]),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+      ),
+      const SectionHeader('Pain & discomfort'),
+      painReports.when(
+        loading: () => const SkeletonBox(height: 80),
+        error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(clientPainReportsProvider(o.client.id))),
+        data: (list) => list.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text('No pain or discomfort reports.', style: AppText.body.copyWith(color: p.muted)),
+              )
+            : Column(children: [
+                for (final r in list.take(6))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: AppCard(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          Expanded(child: Text(r.bodyArea, style: AppText.bodyStrong)),
+                          StatusChip(
+                            r.isActive ? 'Active · ${r.severity}/10' : 'Resolved',
+                            tone: r.isActive ? ChipTone.bad : ChipTone.good,
+                          ),
+                        ]),
+                        const SizedBox(height: 4),
+                        Text(
+                          [
+                            if (r.reportedDate != null) shortDate(r.reportedDate!),
+                            if (r.exerciseName != null) r.exerciseName!,
+                          ].join('  ·  '),
+                          style: AppText.caption.copyWith(color: p.muted),
+                        ),
+                        if ((r.notes ?? '').isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(r.notes!, style: AppText.body.copyWith(fontSize: 14)),
+                        ],
+                        if ((r.coachResponse ?? '').isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text('Coach response: ${r.coachResponse!}', style: AppText.caption.copyWith(color: p.text)),
+                        ],
+                        if (!o.client.isDeleted) ...[
+                          const SizedBox(height: 6),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: () => _respondPain(context, ref, o.client.id, r),
+                              child: Text(r.isActive ? 'Respond / Resolve' : 'Update response'),
+                            ),
+                          ),
+                        ],
+                      ]),
+                    ),
+                  ),
+              ]),
+      ),
+      const SizedBox(height: 8),
       AppCard(
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
           _Mini(label: 'Start', value: o.startingKg == null ? '–' : '${n(o.startingKg)} kg'),
@@ -694,6 +1269,104 @@ class _NotesState extends ConsumerState<_NotesTab> {
         ]),
       ),
     ]);
+  }
+}
+
+Future<void> _respondPain(BuildContext context, WidgetRef ref, String clientId, CoachPainReport report) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _PainRespondSheet(clientId: clientId, report: report),
+    );
+
+class _PainRespondSheet extends ConsumerStatefulWidget {
+  const _PainRespondSheet({required this.clientId, required this.report});
+  final String clientId;
+  final CoachPainReport report;
+  @override
+  ConsumerState<_PainRespondSheet> createState() => _PainRespondSheetState();
+}
+
+class _PainRespondSheetState extends ConsumerState<_PainRespondSheet> {
+  late final TextEditingController _resp = TextEditingController(text: widget.report.coachResponse ?? '');
+  late String _status = widget.report.status;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _resp.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await ref.read(apiProvider).post('/admin/clients/${widget.clientId}/pain-reports/${widget.report.id}/respond', body: {
+        if (_resp.text.trim().isNotEmpty) 'coachResponse': _resp.text.trim(),
+        'status': _status,
+      });
+      ref.invalidate(clientPainReportsProvider(widget.clientId));
+      ref.invalidate(overviewProvider);
+      if (mounted) {
+        Navigator.of(context).pop();
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pain report updated')));
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = ApiException.wrap(e).message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.viewInsetsOf(context).bottom + 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('${widget.report.bodyArea} (${widget.report.severity}/10)', style: AppText.title),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _resp,
+            maxLines: 3,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              labelText: 'Coach response',
+              hintText: 'Coaching adjustment or guidance',
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final s in ['ACTIVE', 'RESOLVED'])
+                ChoiceChip(
+                  label: Text(s == 'ACTIVE' ? 'Keep active' : 'Mark resolved'),
+                  selected: _status == s,
+                  onSelected: (_) => setState(() => _status = s),
+                ),
+            ],
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(_error!, style: AppText.caption.copyWith(color: p.bad)),
+          ],
+          const SizedBox(height: 16),
+          FilledButton(onPressed: _saving ? null : _submit, child: Text(_saving ? 'Saving…' : 'Save')),
+        ],
+      ),
+    );
   }
 }
 

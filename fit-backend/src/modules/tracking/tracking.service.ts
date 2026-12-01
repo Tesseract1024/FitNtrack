@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { parseDateOnly, resolveRange, toDateOnly, todayIn } from '@/common/utils/date.util';
 import { computeWeightProgress } from '@/common/utils/goal-progress.util';
 import { PrismaService } from '@/infrastructure/prisma/prisma.service';
-import { StorageService } from '@/infrastructure/storage/storage.service';
+import { ALLOWED_IMAGE_TYPES, StorageService } from '@/infrastructure/storage/storage.service';
 import { isOwnedPhotoPath } from '@/common/utils/photo-path.util';
 import { ConfirmPhotoDto, CreateMeasurementDto, RequestPhotoUploadDto, UpsertDailyLogDto } from './dto/tracking.dto';
 
@@ -96,6 +96,18 @@ export class TrackingService {
     const exists = await this.storage.exists(dto.storagePath);
     if (!exists) throw new BadRequestException('Upload not found. Upload the file first, then confirm.');
 
+    const info = typeof this.storage.getObjectInfo === 'function'
+      ? await this.storage.getObjectInfo(dto.storagePath)
+      : null;
+    if (info?.size !== undefined && info.size > MAX_PHOTO_BYTES) {
+      await this.storage.remove([dto.storagePath]);
+      throw new BadRequestException('Photo exceeds the 5 MB limit');
+    }
+    if (info?.mimetype && !ALLOWED_IMAGE_TYPES[info.mimetype]) {
+      await this.storage.remove([dto.storagePath]);
+      throw new BadRequestException('Unsupported uploaded file type');
+    }
+
     const photo = await this.prisma.progressPhoto.create({
       data: {
         clientId,
@@ -103,7 +115,7 @@ export class TrackingService {
         takenAt: parseDateOnly(dto.takenAt),
         pose: dto.pose,
         mimeType: dto.mimeType,
-        sizeBytes: dto.sizeBytes,
+        sizeBytes: dto.sizeBytes ?? info?.size,
         notes: dto.notes,
       },
     });

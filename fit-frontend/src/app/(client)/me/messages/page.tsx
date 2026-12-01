@@ -2,10 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
+import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { EmojiPicker } from '@/components/emoji-picker';
 import { Empty, ErrorNote, LoadingRows, PageHeader } from '@/components/ui';
 import { errorText, get, post } from '@/lib/api';
+import { useMe } from '@/lib/hooks';
 import type { ChatMessage, ChatPage } from '@/lib/types';
 
 const MAX_CHARS = 2000;
@@ -25,6 +27,8 @@ const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { h
 
 export default function ClientMessagesPage() {
   const qc = useQueryClient();
+  const me = useMe();
+  const canUseClientMessages = Boolean(me.data && (me.data.role === 'CLIENT' || me.data.impersonatedBy));
   const [older, setOlder] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [sendError, setSendError] = useState<string | null>(null);
@@ -36,6 +40,7 @@ export default function ClientMessagesPage() {
     queryKey: ['me-messages'],
     queryFn: () => get<ChatPage>('me/messages', { limit: 50 }),
     refetchInterval: 5_000,
+    enabled: canUseClientMessages,
   });
 
   const markRead = useMutation({
@@ -115,6 +120,22 @@ export default function ClientMessagesPage() {
   const count = charCount(draft);
   const tooLong = count > MAX_CHARS;
 
+  if (me.data?.role === 'ADMIN' && !me.data.impersonatedBy) {
+    return (
+      <>
+        <PageHeader title="Messages" note="Client-to-coach messaging is only available for client accounts." />
+        <div className="panel">
+          <Empty
+            title="You are signed in as the coach"
+            action={<Link href="/messages" className="btn btn-primary">Open Coach Messages</Link>}
+          >
+            Use Coach Console Messages to chat with your clients.
+          </Empty>
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
       <PageHeader title="Messages" note="Direct private conversation with your coach." />
@@ -140,7 +161,7 @@ export default function ClientMessagesPage() {
                   <button
                     type="button"
                     disabled={loadOlder.isPending}
-                    onClick={() => loadOlder.mutate(allMessages[0].id)}
+                    onClick={() => loadOlder.mutate(allMessages[0].createdAt)}
                     className="btn btn-quiet btn-sm"
                   >
                     {loadOlder.isPending ? 'Loading…' : 'Load earlier messages'}

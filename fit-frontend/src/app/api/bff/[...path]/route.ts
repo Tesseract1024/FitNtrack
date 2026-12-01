@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 
 /** Endpoints a signed-out visitor may call (the invitation page). */
 // Every API call from the site needs a signed-in admin.
-const PUBLIC: RegExp[] = [];
+const PUBLIC: RegExp[] = [/^auth\/password\/(forgot|reset)$/];
 
 async function forward(req: NextRequest, path: string[]) {
   const target = path.join('/');

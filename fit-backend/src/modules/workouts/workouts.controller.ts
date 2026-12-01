@@ -147,8 +147,9 @@ export class AdminWorkoutsController {
   }
 
   @Get('sessions/:id')
+  @ApiOperation({ summary: 'Detailed coach breakdown of a workout session' })
   session(@Param('id', ParseUUIDPipe) id: string) {
-    return this.workouts.getSession(id);
+    return this.workouts.getCoachSessionDetail(id);
   }
 
   @Get('clients/:clientId/exercises/:exerciseId/history')

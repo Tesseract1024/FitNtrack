@@ -400,7 +400,16 @@ export interface ClientSessionSet {
   isWarmup: boolean;
   completed: boolean;
   notes: string | null;
-  exercise: { id: string; name: string; muscleGroup: MuscleGroup };
+  exercise: {
+    id: string;
+    name: string;
+    muscleGroup: MuscleGroup;
+    equipment?: string | null;
+    thumbnailUrl?: string | null;
+    youtubeVideoId?: string | null;
+    attachmentName?: string | null;
+    attachmentMime?: string | null;
+  };
 }
 
 export interface ClientSessionDetail {

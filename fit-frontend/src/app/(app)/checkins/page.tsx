@@ -1,13 +1,14 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { FrequencyChip } from '@/components/form-editor';
 import { SubmissionSheet } from '@/components/submission-sheet';
+import { useToast } from '@/components/toast';
 import { Chip, Empty, ErrorNote, LoadingRows, PageHeader, Pager, Tabs } from '@/components/ui';
-import { apiPage, get } from '@/lib/api';
+import { apiPage, get, patch } from '@/lib/api';
 import { fmtDay, relativeTime } from '@/lib/format';
 import type { CheckinTemplate, Submission } from '@/lib/types';
 
@@ -40,22 +41,57 @@ function SubmissionList({ unreviewed }: { unreviewed: boolean }) {
 
 function Forms() {
   const router = useRouter();
-  const q = useQuery({ queryKey: ['checkin-templates'], queryFn: () => get<CheckinTemplate[]>('admin/checkins/templates') });
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [showInactive, setShowInactive] = useState(false);
+  const q = useQuery({
+    queryKey: ['checkin-templates', showInactive],
+    queryFn: () => get<CheckinTemplate[]>('admin/checkins/templates', showInactive ? { includeInactive: true } : undefined),
+  });
+  const reactivate = useMutation({
+    mutationFn: (id: string) => patch(`admin/checkins/templates/${id}`, { isActive: true }),
+    onSuccess: () => {
+      toast.ok('Form reactivated');
+      qc.invalidateQueries({ queryKey: ['checkin-templates'] });
+    },
+    onError: toast.error,
+  });
+
   return (
-    <div className="panel overflow-x-auto">
-      {q.isLoading ? <LoadingRows rows={3} /> : q.isError ? <div className="p-3"><ErrorNote error={q.error} retry={() => q.refetch()} /></div> : q.data && q.data.length === 0 ? (
-        <Empty title="No forms yet" action={<Link href="/checkins/forms/new" className="btn btn-primary">Create a form</Link>}>A form is the set of questions clients answer each month.</Empty>
-      ) : (
-        <table className="ledger">
-          <thead><tr><th>Form</th><th>How often</th><th className="num">Questions</th><th>Given to</th><th className="num">Submitted</th></tr></thead>
-          <tbody>{q.data?.map((t) => (
-            <tr key={t.id} className="row-link" onClick={() => router.push(`/checkins/forms/${t.id}`)}>
-              <td><Link href={`/checkins/forms/${t.id}`} className="font-semibold" onClick={(e) => e.stopPropagation()}>{t.name}</Link></td>
-              <td><FrequencyChip t={t} /></td><td className="num">{t.questions.length}</td>
-              <td>{t.isDefault ? 'Every client' : `${t._count.assignments} ${t._count.assignments === 1 ? 'client' : 'clients'}`}</td><td className="num">{t._count.submissions}</td>
-            </tr>))}</tbody>
-        </table>
-      )}
+    <div className="space-y-3">
+      <div className="flex justify-end">
+        <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-ink-2">
+          <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
+          Show inactive forms
+        </label>
+      </div>
+      <div className="panel overflow-x-auto">
+        {q.isLoading ? <LoadingRows rows={3} /> : q.isError ? <div className="p-3"><ErrorNote error={q.error} retry={() => q.refetch()} /></div> : q.data && q.data.length === 0 ? (
+          <Empty title="No forms yet" action={<Link href="/checkins/forms/new" className="btn btn-primary">Create a form</Link>}>A form is the set of questions clients answer each month.</Empty>
+        ) : (
+          <table className="ledger">
+            <thead><tr><th>Form</th><th>How often</th><th className="num">Questions</th><th>Given to</th><th className="num">Submitted</th><th /></tr></thead>
+            <tbody>{q.data?.map((t) => (
+              <tr key={t.id} className="row-link" onClick={() => router.push(`/checkins/forms/${t.id}`)}>
+                <td>
+                  <div className="flex items-center gap-2">
+                    <Link href={`/checkins/forms/${t.id}`} className="font-semibold" onClick={(e) => e.stopPropagation()}>{t.name}</Link>
+                    {!t.isActive ? <Chip>Inactive</Chip> : null}
+                  </div>
+                </td>
+                <td><FrequencyChip t={t} /></td><td className="num">{t.questions.length}</td>
+                <td>{t.isDefault ? 'Every client' : `${t._count.assignments} ${t._count.assignments === 1 ? 'client' : 'clients'}`}</td><td className="num">{t._count.submissions}</td>
+                <td className="num" onClick={(e) => e.stopPropagation()}>
+                  {!t.isActive ? (
+                    <button type="button" className="btn btn-quiet btn-sm" disabled={reactivate.isPending} onClick={() => reactivate.mutate(t.id)}>
+                      Reactivate
+                    </button>
+                  ) : null}
+                </td>
+              </tr>))}</tbody>
+          </table>
+        )}
+      </div>
     </div>
   );
 }

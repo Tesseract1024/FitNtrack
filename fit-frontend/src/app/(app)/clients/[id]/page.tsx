@@ -131,6 +131,24 @@ function Inner() {
     onError: toast.error,
   });
 
+  const viewAs = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/auth/impersonate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ clientId: id }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.message || 'Could not view as client');
+      return json;
+    },
+    onSuccess: () => {
+      qc.clear();
+      router.replace('/me');
+    },
+    onError: toast.error,
+  });
+
   if (overview.isError) return <><Link href="/clients" className="btn btn-text mb-4 -ml-2">All clients</Link><ErrorNote error={overview.error} retry={() => overview.refetch()} /></>;
 
   const o = overview.data;
@@ -178,6 +196,11 @@ function Inner() {
               <>
                 {c.status === 'INVITED' ? <button className="btn btn-primary" onClick={() => setSettingUp(true)}>Set up login</button> : null}
                 {c.status === 'ACTIVE' ? <Link href={`/messages?client=${c.id}`} className="btn btn-primary">Message</Link> : null}
+                {c.status === 'ACTIVE' ? (
+                  <button className="btn btn-quiet" disabled={viewAs.isPending} onClick={() => viewAs.mutate()}>
+                    {viewAs.isPending ? 'Opening…' : `View as ${c.fullName.split(' ')[0]}`}
+                  </button>
+                ) : null}
                 <Link href={`/tracker?client=${c.id}`} className="btn btn-quiet">Tracker</Link>
                 {c.status === 'ACTIVE' ? <button className="btn btn-quiet" onClick={() => setConfirm('reset')}>Reset password</button> : null}
                 {c.status === 'ACTIVE' ? <button className="btn btn-quiet" onClick={() => setConfirm('suspend')}>Suspend</button> : null}
@@ -220,7 +243,7 @@ function Inner() {
         { id: 'profile', label: 'Profile' },
       ]} />
 
-      {!o ? <LoadingRows /> : tab === 'overview' ? <OverviewTab o={o} tracker={tracker.data} onTab={setTab} readOnly={isDeleted} /> : tab === 'training' ? <TrainingTab clientId={id} o={o} tracker={tracker.data} readOnly={isDeleted} /> : tab === 'checkins' ? <CheckinsTab clientId={id} readOnly={isDeleted} />
+      {!o ? <LoadingRows /> : tab === 'overview' ? <OverviewTab o={o} tracker={tracker.data} onTab={setTab} readOnly={isDeleted} /> : tab === 'training' ? <TrainingTab clientId={id} o={o} tracker={tracker.data} readOnly={isDeleted} onReply={() => setTab('messages')} /> : tab === 'checkins' ? <CheckinsTab clientId={id} readOnly={isDeleted} />
         : tab === 'progress' ? <ProgressTab clientId={id} o={o} readOnly={isDeleted} /> : tab === 'messages' ? <CoachClientChat clientId={id} clientName={o.client.fullName} canSend={!isDeleted && o.client.status === 'ACTIVE'} /> : tab === 'notes' ? <NotesTab clientId={id} readOnly={isDeleted} /> : <ProfileTab client={o.client as Client} onSaved={refresh} readOnly={isDeleted} />}
 
       <ConfirmSheet open={confirm === 'suspend'} onClose={() => setConfirm(null)} title="Suspend this client?" confirmLabel="Suspend" busy={act.isPending} onConfirm={() => act.mutate('suspend')}

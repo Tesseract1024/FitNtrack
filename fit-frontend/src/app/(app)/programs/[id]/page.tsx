@@ -26,7 +26,7 @@ function Usage({ program }: { program: ProgramDetail }) {
 
   const push = useMutation({
     mutationFn: (v: { ids: string[]; force: boolean }) => post<PushResult>(`admin/programs/${program.id}/push`, { clientIds: v.ids, acknowledgeOverwrite: v.force }),
-    onSuccess: (r) => { setResult(r); setSel(new Set()); setConfirm(false); setPreview(null); for (const k of ['usage', 'client-program', 'client-overview']) qc.invalidateQueries({ queryKey: [k] }); },
+    onSuccess: (r) => { setResult(r); setSel(new Set()); setConfirm(false); setPreview(null); for (const k of ['usage', 'client-program', 'client-schedule', 'client-overview', 'tracker']) qc.invalidateQueries({ queryKey: [k] }); },
     onError: toast.error,
   });
 

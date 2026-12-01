@@ -17,7 +17,7 @@ import 'data/coach_models.dart';
 import 'data/coach_providers.dart';
 import 'widgets/coach_widgets.dart';
 
-const _filters = [('', 'All'), ('ACTIVE', 'Active'), ('INVITED', 'No login yet'), ('SUSPENDED', 'Suspended')];
+const _filters = [('', 'All'), ('ACTIVE', 'Active'), ('INVITED', 'No login yet'), ('SUSPENDED', 'Suspended'), ('DELETED', 'Deleted')];
 
 class ClientsScreen extends ConsumerStatefulWidget {
   const ClientsScreen({super.key, this.openAdd = false});
@@ -204,7 +204,10 @@ class _ClientTile extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          StatusChip(labelForStatus(c.status), tone: toneForStatus(c.status)),
+          if (c.isDeleted)
+            const StatusChip('Deleted', tone: ChipTone.bad)
+          else
+            StatusChip(labelForStatus(c.status), tone: toneForStatus(c.status)),
           const SizedBox(height: 4),
           Text(relativeTime(c.lastLoginAt, never: 'Never signed in'), style: AppText.caption.copyWith(color: p.muted, fontSize: 12)),
         ]),
