@@ -24,63 +24,58 @@ export function HomeNav({ isSignedIn, role, homeDest, homeLabel }: HomeNavProps)
   }, []);
 
   const links = [
-    { href: '#studio', label: 'Studio' },
+    { href: '#studio', label: 'Start', accent: true },
+    { href: '#workflow', label: 'Training' },
     { href: '#bento', label: 'Capabilities' },
     { href: '#portals', label: 'Portals' },
     { href: '#modules', label: 'Directory' },
   ];
 
   return (
-    <div className="sticky top-0 z-50 px-4 pt-3 sm:px-6">
-      <header
-        className={clsx(
-          'mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 rounded-full border px-4 transition-[background-color,border-color,box-shadow] duration-200 sm:px-5',
-          scrolled
-            ? 'border-rule-strong bg-white/92 shadow-[0_12px_36px_-14px_rgba(17,18,20,0.18)] backdrop-blur-xl'
-            : 'border-rule bg-white/75 shadow-[0_6px_24px_-14px_rgba(17,18,20,0.1)] backdrop-blur-md',
-        )}
-      >
+    <div
+      className={clsx(
+        'sticky top-0 z-50 transition-[background-color,border-color,backdrop-filter] duration-200',
+        scrolled
+          ? 'border-b border-white/10 bg-[#121317]/90 backdrop-blur-xl'
+          : 'border-b border-transparent bg-transparent',
+      )}
+    >
+      <header className="flex h-18 w-full items-center justify-between gap-4 px-5 sm:px-10 lg:px-14">
         {/* Brand */}
-        <div className="flex items-center gap-3.5">
-          <Link href="/" className="flex items-center gap-2.5">
-            <BrandMark />
-            <span className="text-[1.05rem] font-extrabold tracking-tight text-ink">
-              Fit N Track
-            </span>
-          </Link>
-        </div>
+        <Link href="/" className="flex items-center gap-2.5">
+          <BrandMark dark />
+          <span className="text-[1.05rem] font-extrabold tracking-tight text-white">
+            Fit N Track
+          </span>
+        </Link>
 
-        {/* Center Anchor Navigation */}
-        <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
+        {/* Center / Right Uppercase Navigation */}
+        <nav aria-label="Primary" className="hidden items-center gap-6 md:flex">
           {links.map((item) => (
             <a
               key={item.href}
               href={item.href}
-              className="rounded-full px-3.5 py-1.5 text-[0.83rem] font-semibold text-ink-2 hover:bg-paper hover:text-ink"
+              className={clsx(
+                'text-[0.73rem] font-bold uppercase tracking-[0.14em] transition-colors',
+                item.accent ? 'text-[#ff6b3d] hover:text-white' : 'text-neutral-300 hover:text-white',
+              )}
             >
               {item.label}
             </a>
           ))}
         </nav>
 
-        {/* Right Actions */}
-        <div className="flex items-center gap-2">
+        {/* Right Action (Single Sign In / Portal CTA) */}
+        <div className="flex items-center gap-2.5">
           {isSignedIn ? (
-            <span className="hidden rounded-full bg-blue-tint px-2.5 py-1 text-[0.72rem] font-bold text-blue-deep sm:inline-flex">
-              {role === 'CLIENT' ? 'Client Session' : 'Coach Session'}
+            <span className="hidden rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-[0.7rem] font-bold uppercase tracking-wider text-emerald-300 sm:inline-flex">
+              {role === 'CLIENT' ? 'Client' : 'Coach'}
             </span>
-          ) : (
-            <Link
-              href="/login"
-              className="hidden rounded-full px-3.5 py-1.5 text-[0.83rem] font-semibold text-ink-2 hover:bg-paper hover:text-ink sm:inline-flex"
-            >
-              Sign in
-            </Link>
-          )}
+          ) : null}
 
           <Link
             href={homeDest}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[0.8rem] font-bold text-white hover:bg-blue"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-blue px-4 text-[0.73rem] font-extrabold uppercase tracking-wider text-white hover:bg-blue-deep"
           >
             <span>{homeLabel}</span>
             <span aria-hidden>→</span>
@@ -91,7 +86,7 @@ export function HomeNav({ isSignedIn, role, homeDest, homeLabel }: HomeNavProps)
             aria-label="Toggle menu"
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((o) => !o)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-rule bg-paper text-ink md:hidden"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-white/15 bg-white/5 text-white md:hidden"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
               {mobileOpen ? (
@@ -112,14 +107,14 @@ export function HomeNav({ isSignedIn, role, homeDest, homeLabel }: HomeNavProps)
 
       {/* Compact Mobile Drawer */}
       {mobileOpen ? (
-        <div className="mx-auto mt-2 max-w-6xl rounded-2xl border border-rule-strong bg-white p-3 shadow-xl md:hidden">
-          <nav className="flex flex-col gap-1 text-sm font-semibold text-ink">
+        <div className="mx-4 mb-3 rounded-xl border border-white/10 bg-[#1a1c22] p-3 shadow-2xl md:hidden">
+          <nav className="flex flex-col gap-1 text-xs font-bold uppercase tracking-wider text-neutral-200">
             {links.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
-                className="rounded-xl px-3 py-2 hover:bg-paper"
+                className="rounded-lg px-3 py-2.5 hover:bg-white/5 hover:text-white"
               >
                 {item.label}
               </a>
@@ -127,9 +122,9 @@ export function HomeNav({ isSignedIn, role, homeDest, homeLabel }: HomeNavProps)
             <Link
               href={homeDest}
               onClick={() => setMobileOpen(false)}
-              className="btn btn-primary mt-2 w-full rounded-xl"
+              className="mt-2 inline-flex h-10 w-full items-center justify-center rounded-md bg-blue text-xs font-extrabold uppercase tracking-wider text-white hover:bg-blue-deep"
             >
-              {isSignedIn ? `${homeLabel} →` : 'Sign in (Coach or Client) →'}
+              {isSignedIn ? `${homeLabel} →` : 'Sign In →'}
             </Link>
           </nav>
         </div>

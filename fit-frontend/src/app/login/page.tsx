@@ -87,55 +87,32 @@ function LoginForm() {
 export default function LoginPage() {
   return (
     <div className="grid min-h-[100dvh] bg-paper pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:grid-cols-[1.05fr_0.95fr]">
-      <section className="relative hidden overflow-hidden bg-ink p-12 text-white lg:flex lg:flex-col lg:justify-between xl:p-16">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-[#d64014]/25 blur-3xl"
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-[#0f766e]/25 blur-3xl"
-        />
+      <section className="relative hidden overflow-hidden bg-[#121317] p-12 text-white lg:flex lg:flex-col lg:justify-between xl:p-16">
+        <div aria-hidden className="pointer-events-none absolute inset-0">
+          <img
+            src="/icons/hero-athlete.jpg"
+            alt=""
+            className="h-full w-full object-cover object-center opacity-55"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#121317] via-[#121317]/45 to-[#121317]/75" />
+        </div>
 
-        <div className="relative flex items-center justify-between">
+        <div className="relative flex items-center">
           <Link href="/" className="flex items-center gap-2.5">
-            <BrandMark />
+            <BrandMark dark />
             <span className="text-xl font-extrabold tracking-tight text-white">Fit N Track</span>
           </Link>
-          <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-semibold text-neutral-300">
-            Web + Mobile Sync
-          </span>
         </div>
 
-        <div className="relative max-w-lg">
-          <h2 className="font-display text-[2.85rem] leading-[1.04] text-white">
-            One login for coaching operations and daily training.
-          </h2>
-          <p className="mt-4 text-base leading-relaxed text-neutral-300">
-            Coaches manage rosters, snapshot programs, and monthly check-ins. Clients log sets, track daily habits, and message their coach from anywhere.
+        <div className="relative max-w-md">
+          <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#ff6b3d]">
+            Coach &amp; Client Portal
           </p>
-
-          <div className="mt-8 rounded-2xl border border-white/12 bg-white/[0.04] p-5 backdrop-blur-sm">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3 text-xs">
-              <span className="font-bold uppercase tracking-wider text-[#ff9d7e]">Role-Aware Access</span>
-              <span className="text-neutral-400">Private &amp; Encrypted</span>
-            </div>
-            <div className="mt-3.5 grid grid-cols-2 gap-3 text-xs">
-              <div className="rounded-xl border border-white/10 bg-black/30 p-3">
-                <p className="font-bold text-white">Coach Console</p>
-                <p className="mt-1 text-neutral-300">Roster pulse, plan diffs &amp; monthly reviews</p>
-              </div>
-              <div className="rounded-xl border border-white/10 bg-black/30 p-3">
-                <p className="font-bold text-emerald-300">Client Hub</p>
-                <p className="mt-1 text-neutral-300">Workout player, daily log &amp; coach chat</p>
-              </div>
-            </div>
-          </div>
+          <h2 className="font-display mt-3 text-4xl font-black uppercase leading-[0.98] tracking-tight text-white xl:text-5xl">
+            Train Smarter.
+            <span className="block text-[#ff5a26]">Track Everything.</span>
+          </h2>
         </div>
-
-        <p className="relative text-xs font-semibold tracking-wide text-neutral-400">
-          Sign in with your custom username, email, or 10-digit mobile number.
-        </p>
       </section>
 
       <section className="flex items-center justify-center bg-surface px-6 py-12 sm:px-10">

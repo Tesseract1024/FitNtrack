@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { LineChart } from '@/components/chart';
+import { BarChart } from '@/components/chart';
 import { PainReportBadge, PainReportSheet } from '@/components/pain-reports';
 import { ProgressSeriesPanel } from '@/components/progress-series-panel';
 import { useToast } from '@/components/toast';
@@ -287,7 +287,7 @@ export default function ClientProgressPage() {
             ) : weight.isError ? (
               <ErrorNote error={weight.error} />
             ) : (
-              <LineChart
+              <BarChart
                 points={(weight.data?.points ?? []).map((p) => ({ date: p.date, value: p.weightKg }))}
                 unit="kg"
                 goal={weight.data?.goalWeightKg ?? undefined}
@@ -314,7 +314,7 @@ export default function ClientProgressPage() {
                   <p className="mb-2 text-sm font-bold text-ink">
                     {m.label}{m.unit ? <span className="faint font-normal"> ({m.unit})</span> : null}
                   </p>
-                  <LineChart height={150} points={m.points} unit={m.unit ?? undefined} />
+                  <BarChart height={165} points={m.points} unit={m.unit ?? undefined} />
                 </div>
               ))}
             </div>
