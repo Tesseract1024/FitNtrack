@@ -41,13 +41,43 @@ class WorkoutsScreen extends ConsumerStatefulWidget {
 
 class _WorkoutsScreenState extends ConsumerState<WorkoutsScreen> {
   static const _back = 6, _ahead = 7;
+  static const _dayWidth = 50.0, _dayGap = 7.0, _dayStep = _dayWidth + _dayGap;
   late final PageController _pages = PageController(initialPage: _back);
+  late final ScrollController _strip =
+      ScrollController(initialScrollOffset: _back * _dayStep);
   int _index = _back;
 
   @override
   void dispose() {
     _pages.dispose();
+    _strip.dispose();
     super.dispose();
+  }
+
+  void _syncStrip(int i) {
+    if (!_strip.hasClients) return;
+    final pos = _strip.position;
+    final itemStart = i * _dayStep;
+    final itemEnd = itemStart + _dayWidth;
+    final viewStart = pos.pixels;
+    final viewEnd = viewStart + pos.viewportDimension - 32;
+    double? target;
+    if (i == _back) {
+      target = (_back * _dayStep).clamp(0.0, pos.maxScrollExtent);
+    } else if (itemStart < viewStart) {
+      target = itemStart.clamp(0.0, pos.maxScrollExtent);
+    } else if (itemEnd > viewEnd) {
+      target = (itemEnd - pos.viewportDimension + 32)
+          .clamp(0.0, pos.maxScrollExtent);
+    }
+    if (target == null) return;
+    if (reduceMotion(context)) {
+      _strip.jumpTo(target);
+    } else {
+      _strip.animateTo(target,
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic);
+    }
   }
 
   void _go(int i) {
@@ -96,10 +126,11 @@ class _WorkoutsScreenState extends ConsumerState<WorkoutsScreen> {
           SizedBox(
             height: 68,
             child: ListView.separated(
+              controller: _strip,
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               itemCount: dates.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 7),
+              separatorBuilder: (_, __) => const SizedBox(width: _dayGap),
               itemBuilder: (_, i) {
                 final d = dates[i];
                 final e = schedule.asData?.value.value
@@ -163,6 +194,7 @@ class _WorkoutsScreenState extends ConsumerState<WorkoutsScreen> {
               onPageChanged: (i) {
                 Haptics.tap();
                 setState(() => _index = i);
+                _syncStrip(i);
               },
               itemBuilder: (_, i) {
                 final d = dates[i];
@@ -308,6 +340,33 @@ class _DayView extends ConsumerWidget {
                 onPressed: () => context.push('/client/workout'),
                 icon: const Icon(Icons.play_arrow_rounded, size: 20),
                 label: Text(inProgress ? 'Continue workout' : 'Log This Workout'),
+              ),
+            ),
+          ] else if (done && e.sessionId != null && day != null) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  final sess = await ref
+                      .read(sessionDetailProvider(e.sessionId!).future);
+                  if (!context.mounted) return;
+                  await context.push(
+                    '/client/workout',
+                    extra: TodayData(
+                      date: date,
+                      previous: const {},
+                      programName: program?.name,
+                      programDay: day,
+                      session: sess,
+                    ),
+                  );
+                  ref.invalidate(sessionDetailProvider(e.sessionId!));
+                  ref.invalidate(scheduleProvider);
+                  ref.invalidate(todayProvider);
+                },
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('Edit workout'),
               ),
             ),
           ],

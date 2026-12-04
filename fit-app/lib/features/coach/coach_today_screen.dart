@@ -84,14 +84,27 @@ class CoachTodayScreen extends ConsumerWidget {
                       Text('Today', style: AppText.display),
                     ]),
               ),
+              IconButton(
+                tooltip: 'Calendar',
+                onPressed: () => context.push('/coach/calendar'),
+                icon: Icon(Icons.calendar_month_outlined, color: p.text),
+              ),
               const NotificationBell(),
               const SizedBox(width: 4),
               Semantics(
                 button: true,
-                label: 'Account',
+                label: 'Open admin menu',
                 child: InkWell(
                   customBorder: const CircleBorder(),
-                  onTap: () => _account(context, ref),
+                  onTap: () {
+                    Haptics.tap();
+                    final scaffold = Scaffold.maybeOf(context);
+                    if (scaffold != null && scaffold.hasEndDrawer) {
+                      scaffold.openEndDrawer();
+                    } else {
+                      _account(context, ref);
+                    }
+                  },
                   child: Initials(name: coach?.fullName ?? 'Coach', size: 44),
                 ),
               ),
@@ -409,8 +422,36 @@ class _Legend extends StatelessWidget {
       ]);
 }
 
-class _Activity extends ConsumerWidget {
+enum _ActivityFilter { all, workouts, logs, checkins }
+
+extension on _ActivityFilter {
+  String get label => switch (this) {
+        _ActivityFilter.all => 'All',
+        _ActivityFilter.workouts => 'Workouts',
+        _ActivityFilter.logs => 'Daily logs',
+        _ActivityFilter.checkins => 'Check-ins',
+      };
+
+  bool matches(String type) => switch (this) {
+        _ActivityFilter.all => true,
+        _ActivityFilter.workouts => type == 'workout_completed',
+        _ActivityFilter.logs => type == 'daily_log',
+        _ActivityFilter.checkins =>
+          type == 'checkin_submitted' || type == 'photo_uploaded',
+      };
+}
+
+class _Activity extends ConsumerStatefulWidget {
   const _Activity();
+
+  @override
+  ConsumerState<_Activity> createState() => _ActivityState();
+}
+
+class _ActivityState extends ConsumerState<_Activity> {
+  _ActivityFilter _filter = _ActivityFilter.all;
+  bool _expanded = false;
+  static const _collapsedCount = 5;
 
   IconData _icon(String type) => switch (type) {
         'workout_completed' => Icons.fitness_center_rounded,
@@ -420,8 +461,15 @@ class _Activity extends ConsumerWidget {
         _ => Icons.login_rounded,
       };
 
+  Color _iconColor(AppPalette p, String type) => switch (type) {
+        'workout_completed' => p.action,
+        'checkin_submitted' => p.good,
+        'photo_uploaded' => p.water,
+        _ => p.text,
+      };
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final p = context.palette;
     final feed = ref.watch(activityProvider);
     return feed.when(
@@ -430,51 +478,186 @@ class _Activity extends ConsumerWidget {
           height: 180,
           child: ErrorView(
               error: e, onRetry: () => ref.invalidate(activityProvider))),
-      data: (list) => list.isEmpty
-          ? Text('When clients train, check in or log, it shows up here.',
-              style: AppText.body.copyWith(color: p.muted, fontSize: 15))
-          : AppCard(
+      data: (list) {
+        if (list.isEmpty) {
+          return AppCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+            child: Text(
+              'When clients train, check in or log, it shows up here.',
+              style: AppText.caption.copyWith(color: p.muted),
+            ),
+          );
+        }
+
+        final filtered = list.where((a) => _filter.matches(a.type)).toList();
+        final visible = _expanded
+            ? filtered
+            : filtered.take(_collapsedCount).toList();
+        final hasMore = filtered.length > _collapsedCount;
+
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final f in _ActivityFilter.values) ...[
+                if (f != _ActivityFilter.all) const SizedBox(width: 6),
+                Builder(builder: (_) {
+                  final active = f == _filter;
+                  final count =
+                      list.where((a) => f.matches(a.type)).length;
+                  return Material(
+                    color: active ? p.text : p.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () {
+                        Haptics.tap();
+                        setState(() {
+                          _filter = f;
+                          _expanded = false;
+                        });
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 11, vertical: 6),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                              color: active ? p.text : p.line),
+                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Text(
+                            f.label,
+                            style: AppText.caption.copyWith(
+                              color: active ? p.surface : p.text,
+                              fontWeight:
+                                  active ? FontWeight.w700 : FontWeight.w600,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            '$count',
+                            style: AppText.caption.copyWith(
+                              color: active
+                                  ? p.surface.withValues(alpha: 0.7)
+                                  : p.muted,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ]),
+          ),
+          const SizedBox(height: 10),
+          if (filtered.isEmpty)
+            AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+              child: Text(
+                'No ${_filter.label.toLowerCase()} activity yet.',
+                style: AppText.caption.copyWith(color: p.muted),
+              ),
+            )
+          else
+            AppCard(
               padding: EdgeInsets.zero,
               child: Column(children: [
-                for (var i = 0; i < list.length; i++) ...[
-                  if (i > 0) Divider(height: 1, color: p.line, indent: 56),
-                  InkWell(
-                    onTap: list[i].clientId.isEmpty
-                        ? null
-                        : () =>
-                            context.push('/coach/clients/${list[i].clientId}'),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                      child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(_icon(list[i].type), size: 22, color: p.muted),
-                            const SizedBox(width: 18),
-                            Expanded(
-                              child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text.rich(TextSpan(children: [
-                                      TextSpan(
-                                          text: list[i].clientName,
-                                          style: AppText.bodyStrong
-                                              .copyWith(fontSize: 15)),
-                                      TextSpan(
-                                          text: ' ${list[i].summary}',
-                                          style: AppText.body.copyWith(
-                                              fontSize: 15, color: p.muted)),
-                                    ])),
-                                    Text(relativeTime(list[i].at),
+                for (var i = 0; i < visible.length; i++) ...[
+                  if (i > 0)
+                    Divider(height: 1, color: p.line, indent: 58, endIndent: 14),
+                  Builder(builder: (_) {
+                    final item = visible[i];
+                    return InkWell(
+                      onTap: item.clientId.isEmpty
+                          ? null
+                          : () => context
+                              .push('/coach/clients/${item.clientId}'),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+                        child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              IconTile(
+                                icon: _icon(item.type),
+                                color: _iconColor(p, item.type),
+                                size: 32,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(children: [
+                                        Expanded(
+                                          child: Text(
+                                            item.clientName,
+                                            style: AppText.bodyStrong
+                                                .copyWith(fontSize: 13.5),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          relativeTime(item.at),
+                                          style: AppText.caption.copyWith(
+                                              color: p.muted, fontSize: 11),
+                                        ),
+                                      ]),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        item.summary,
                                         style: AppText.caption.copyWith(
-                                            color: p.muted, fontSize: 12)),
-                                  ]),
-                            ),
-                          ]),
+                                            color: p.muted, fontSize: 12),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ]),
+                              ),
+                              if (item.clientId.isNotEmpty) ...[
+                                const SizedBox(width: 4),
+                                Icon(Icons.chevron_right_rounded,
+                                    size: 18, color: p.muted),
+                              ],
+                            ]),
+                      ),
+                    );
+                  }),
+                ],
+                if (hasMore) ...[
+                  Divider(height: 1, color: p.line),
+                  InkWell(
+                    onTap: () {
+                      Haptics.tap();
+                      setState(() => _expanded = !_expanded);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Center(
+                        child: Text(
+                          _expanded
+                              ? 'Show less'
+                              : 'Show all (${filtered.length})',
+                          style: AppText.caption.copyWith(
+                            color: p.action,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ],
               ]),
             ),
+        ]);
+      },
     );
   }
 }

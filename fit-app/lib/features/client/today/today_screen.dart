@@ -333,6 +333,21 @@ class _WorkoutCard extends StatelessWidget {
         color: p.good,
         title: 'Workout done',
         text: mins == null ? s!.title : '${s!.title}, $mins min. Great work.',
+        trailing: data.programDay == null
+            ? null
+            : TextButton(
+                onPressed: () => context.push('/client/workout', extra: data),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 34),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  backgroundColor: p.surfaceHigh,
+                  foregroundColor: p.text,
+                  shape: const StadiumBorder(),
+                ),
+                child: Text('Edit',
+                    style: AppText.caption.copyWith(
+                        fontWeight: FontWeight.w700, color: p.text)),
+              ),
       );
     }
 
@@ -456,28 +471,34 @@ class _QuietCard extends StatelessWidget {
       {required this.icon,
       required this.color,
       required this.title,
-      required this.text});
+      required this.text,
+      this.trailing});
   final IconData icon;
   final Color color;
   final String title, text;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     return AppCard(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       child: Row(children: [
-        IconTile(icon: icon, color: color, size: 52),
-        const SizedBox(width: 16),
+        IconTile(icon: icon, color: color, size: 42),
+        const SizedBox(width: 14),
         Expanded(
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: AppText.title.copyWith(fontSize: 20)),
-            const SizedBox(height: 3),
+            Text(title, style: AppText.title.copyWith(fontSize: 18)),
+            const SizedBox(height: 2),
             Text(text,
-                style: AppText.body.copyWith(color: p.muted, fontSize: 14.5)),
+                style: AppText.body.copyWith(color: p.muted, fontSize: 13.5)),
           ]),
         ),
+        if (trailing != null) ...[
+          const SizedBox(width: 8),
+          trailing!,
+        ],
       ]),
     );
   }

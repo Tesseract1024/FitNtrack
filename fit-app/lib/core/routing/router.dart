@@ -11,6 +11,7 @@ import '../../features/client/checkin/checkin_screen.dart';
 import '../../features/client/client_shell.dart';
 import '../../features/client/models/client_models.dart';
 import '../../features/client/profile/profile_screen.dart';
+import '../../features/client/models/client_models.dart';
 import '../../features/client/progress/progress_screen.dart';
 import '../../features/client/steps/steps_screen.dart';
 import '../../features/client/today/today_screen.dart';
@@ -26,6 +27,7 @@ import '../../features/coach/coach_shell.dart';
 import '../../features/coach/coach_today_screen.dart';
 import '../../features/coach/library_screen.dart';
 import '../../features/coach/program_editor_screen.dart';
+import '../../features/coach/widgets/coach_calendar_tab.dart';
 import '../../features/messages/messages.dart';
 import '../../features/notifications/notifications.dart';
 import '../widgets/plate.dart';
@@ -109,8 +111,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, st) => CheckinScreen(due: st.extra as DueCheckin),
       ),
       GoRoute(
-          path: '/client/workout',
-          builder: (_, __) => const WorkoutPlayerScreen()),
+        path: '/client/workout',
+        builder: (_, st) => WorkoutPlayerScreen(
+          initialToday: st.extra is TodayData ? st.extra as TodayData : null,
+        ),
+      ),
       GoRoute(path: '/client/steps', builder: (_, __) => const StepsScreen()),
       // Chat with the coach: opened from the icon beside the bell on Home.
       GoRoute(
@@ -134,6 +139,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/coach/chat/:id',
         parentNavigatorKey: _rootKey,
         builder: (_, st) => CoachChatScreen(clientId: st.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/coach/calendar',
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) => const CoachCalendarScreen(),
       ),
       // Coach. Detail pages sit under their tab's route so Back always returns
       // to the list, even after leaving "View as client".

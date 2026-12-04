@@ -18,7 +18,8 @@ import 'set_row_tile.dart';
 import 'workout_controller.dart';
 
 class WorkoutPlayerScreen extends ConsumerWidget {
-  const WorkoutPlayerScreen({super.key});
+  const WorkoutPlayerScreen({super.key, this.initialToday});
+  final TodayData? initialToday;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -32,6 +33,12 @@ class WorkoutPlayerScreen extends ConsumerWidget {
     });
 
     if (ws == null) {
+      if (initialToday != null && initialToday!.programDay != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          ref.read(workoutControllerProvider.notifier).load(initialToday!);
+        });
+        return const Scaffold(body: _PlayerSkeleton());
+      }
       final today = ref.watch(todayProvider);
       return Scaffold(
         appBar: AppBar(),

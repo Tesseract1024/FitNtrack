@@ -16,6 +16,7 @@ import 'clients_screen.dart' show kDefaultPasswordSuffix;
 import 'data/coach_models.dart';
 import 'data/coach_providers.dart';
 import 'widgets/assign_sheet.dart';
+import 'widgets/coach_calendar_tab.dart';
 import 'widgets/coach_widgets.dart';
 import 'widgets/review_sheet.dart';
 
@@ -58,7 +59,7 @@ class ClientDetailScreen extends ConsumerWidget {
             error: e,
             onRetry: () => ref.invalidate(clientOverviewProvider(clientId))),
         data: (o) => DefaultTabController(
-          length: 5,
+          length: 6,
           child: NestedScrollView(
             headerSliverBuilder: (_, __) => [
               SliverToBoxAdapter(child: _Header(o: o)),
@@ -71,6 +72,7 @@ class ClientDetailScreen extends ConsumerWidget {
                     tabs: [
                       const Tab(text: 'Overview'),
                       const Tab(text: 'Training'),
+                      const Tab(text: 'Calendar'),
                       Tab(
                           text: o.unreviewedCheckins > 0
                               ? 'Check-ins (${o.unreviewedCheckins})'
@@ -86,6 +88,7 @@ class ClientDetailScreen extends ConsumerWidget {
             body: TabBarView(children: [
               _OverviewTab(o: o),
               _TrainingTab(o: o),
+              CoachClientCalendarView(clientId: clientId),
               _CheckinsTab(clientId: clientId),
               _ProgressTab(o: o),
               _NotesTab(clientId: clientId),
