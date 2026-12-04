@@ -38,7 +38,8 @@ class SetRow {
       SetRow(
         exerciseId: exerciseId,
         setNumber: setNumber,
-        weightKg: identical(weightKg, _unset) ? this.weightKg : weightKg as double?,
+        weightKg:
+            identical(weightKg, _unset) ? this.weightKg : weightKg as double?,
         reps: identical(reps, _unset) ? this.reps : reps as int?,
         rpe: identical(rpe, _unset) ? this.rpe : rpe as double?,
         isWarmup: isWarmup ?? this.isWarmup,
@@ -76,8 +77,9 @@ class WorkoutState {
 
   ProgramDay get day => today.programDay!;
   int get doneCount => rows.where((r) => r.done).length;
-  double get volumeKg =>
-      rows.where((r) => r.done).fold(0.0, (sum, r) => sum + (r.weightKg ?? 0) * (r.reps ?? 0));
+  double get volumeKg => rows
+      .where((r) => r.done)
+      .fold(0.0, (sum, r) => sum + (r.weightKg ?? 0) * (r.reps ?? 0));
 
   WorkoutState copyWith({
     List<SetRow>? rows,
@@ -127,7 +129,10 @@ List<SetRow> buildRows(TodayData today) {
     final byNumber = {for (final p in prev) p.setNumber: p};
     final lastPrev = prev.isEmpty ? null : prev.last;
     final l = logged[ex.exerciseId] ?? const {};
-    final total = [ex.targetSets, if (l.isNotEmpty) l.keys.reduce((a, b) => a > b ? a : b)].reduce((a, b) => a > b ? a : b);
+    final total = [
+      ex.targetSets,
+      if (l.isNotEmpty) l.keys.reduce((a, b) => a > b ? a : b)
+    ].reduce((a, b) => a > b ? a : b);
     for (var n = 1; n <= total; n++) {
       final got = l[n];
       final p = byNumber[n] ?? lastPrev;
@@ -146,7 +151,8 @@ List<SetRow> buildRows(TodayData today) {
 }
 
 final workoutControllerProvider =
-    NotifierProvider.autoDispose<WorkoutController, WorkoutState?>(WorkoutController.new);
+    NotifierProvider.autoDispose<WorkoutController, WorkoutState?>(
+        WorkoutController.new);
 
 class WorkoutController extends Notifier<WorkoutState?> {
   Future<void> _tail = Future.value();
@@ -190,7 +196,10 @@ class WorkoutController extends Notifier<WorkoutState?> {
 
   Map<String, dynamic> get _startBody {
     final t = state!.today;
-    return {'scheduledDate': formatApiDate(t.date), 'programDayId': t.programDay!.id};
+    return {
+      'scheduledDate': formatApiDate(t.date),
+      'programDayId': t.programDay!.id
+    };
   }
 
   void _replace(int i, SetRow row) {
@@ -262,7 +271,8 @@ class WorkoutController extends Notifier<WorkoutState?> {
     final sessionId = s.sessionRef;
     if (sessionId != null) {
       try {
-        await ref.read(apiProvider).delete('/me/sessions/$sessionId/sets/$exerciseId/${target.setNumber}');
+        await ref.read(apiProvider).delete(
+            '/me/sessions/$sessionId/sets/$exerciseId/${target.setNumber}');
         ref.invalidate(todayProvider);
         ref.invalidate(scheduleProvider);
       } catch (e) {
@@ -291,7 +301,9 @@ class WorkoutController extends Notifier<WorkoutState?> {
     _replace(i, row.copyWith(done: nowDone));
     _save(i, revertTo: row);
     if (!nowDone) return null;
-    final ex = state!.day.exercises.where((e) => e.exerciseId == row.exerciseId).firstOrNull;
+    final ex = state!.day.exercises
+        .where((e) => e.exerciseId == row.exerciseId)
+        .firstOrNull;
     return ex?.restSeconds ?? 90;
   }
 
@@ -302,7 +314,8 @@ class WorkoutController extends Notifier<WorkoutState?> {
       try {
         final s = state;
         if (s == null) return;
-        final sessionRef = await repo.ensureSession(current: s.sessionRef, body: _startBody);
+        final sessionRef =
+            await repo.ensureSession(current: s.sessionRef, body: _startBody);
         state = state?.copyWith(sessionRef: sessionRef);
         final row = state!.rows[i];
         final r = await repo.saveSets(sessionRef, [row.toApi()]);
@@ -316,12 +329,16 @@ class WorkoutController extends Notifier<WorkoutState?> {
       } catch (e) {
         final err = ApiException.wrap(e);
         if (revertTo != null && state != null) _replace(i, revertTo);
-        state = state?.copyWith(message: err.isOffline ? "No connection. That set wasn't saved." : err.message);
+        state = state?.copyWith(
+            message: err.isOffline
+                ? "No connection. That set wasn't saved."
+                : err.message);
       }
     });
   }
 
-  Future<FinishSummary?> finish({int? rating, String? notes, int? durationSec}) {
+  Future<FinishSummary?> finish(
+      {int? rating, String? notes, int? durationSec}) {
     final pendingIdx = _pendingDebounceIndex;
     _saveDebounce?.cancel();
     _pendingDebounceIndex = null;
@@ -330,11 +347,16 @@ class WorkoutController extends Notifier<WorkoutState?> {
       if (s == null) return null;
       state = s.copyWith(finishing: true, message: null);
       final repo = ref.read(clientRepoProvider);
-      final secs = (durationSec ?? DateTime.now().difference(s.startedAt).inSeconds).clamp(60, 6 * 3600);
+      final secs =
+          (durationSec ?? DateTime.now().difference(s.startedAt).inSeconds)
+              .clamp(60, 6 * 3600);
       try {
-        final sessionRef = await repo.ensureSession(current: s.sessionRef, body: _startBody);
+        final sessionRef =
+            await repo.ensureSession(current: s.sessionRef, body: _startBody);
         state = state?.copyWith(sessionRef: sessionRef);
-        if (pendingIdx != null && pendingIdx < state!.rows.length && state!.rows[pendingIdx].done) {
+        if (pendingIdx != null &&
+            pendingIdx < state!.rows.length &&
+            state!.rows[pendingIdx].done) {
           await repo.saveSets(sessionRef, [state!.rows[pendingIdx].toApi()]);
         }
         final r = await repo.finish(sessionRef, {
@@ -352,7 +374,8 @@ class WorkoutController extends Notifier<WorkoutState?> {
           queued: r.queued,
         );
       } catch (e) {
-        state = state?.copyWith(finishing: false, message: ApiException.wrap(e).message);
+        state = state?.copyWith(
+            finishing: false, message: ApiException.wrap(e).message);
         return null;
       }
     });
@@ -367,12 +390,16 @@ class WorkoutController extends Notifier<WorkoutState?> {
       state = s.copyWith(finishing: true, message: null);
       final repo = ref.read(clientRepoProvider);
       try {
-        final sessionRef = await repo.ensureSession(current: s.sessionRef, body: _startBody);
-        await repo.skip(sessionRef, {if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim()});
+        final sessionRef =
+            await repo.ensureSession(current: s.sessionRef, body: _startBody);
+        await repo.skip(sessionRef, {
+          if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim()
+        });
         _afterWrite();
         return true;
       } catch (e) {
-        state = state?.copyWith(finishing: false, message: ApiException.wrap(e).message);
+        state = state?.copyWith(
+            finishing: false, message: ApiException.wrap(e).message);
         return false;
       }
     });
@@ -394,18 +421,23 @@ class RestState {
   final int totalSeconds;
 }
 
-final restTimerProvider = NotifierProvider<RestTimer, RestState?>(RestTimer.new);
+final restTimerProvider =
+    NotifierProvider<RestTimer, RestState?>(RestTimer.new);
 
 class RestTimer extends Notifier<RestState?> {
   @override
   RestState? build() => null;
 
-  void start(int seconds) => state = RestState(endsAt: DateTime.now().add(Duration(seconds: seconds)), totalSeconds: seconds);
+  void start(int seconds) => state = RestState(
+      endsAt: DateTime.now().add(Duration(seconds: seconds)),
+      totalSeconds: seconds);
 
   void add(int seconds) {
     final s = state;
     if (s == null) return;
-    state = RestState(endsAt: s.endsAt.add(Duration(seconds: seconds)), totalSeconds: s.totalSeconds + seconds);
+    state = RestState(
+        endsAt: s.endsAt.add(Duration(seconds: seconds)),
+        totalSeconds: s.totalSeconds + seconds);
   }
 
   void stop() => state = null;

@@ -115,6 +115,10 @@
     outline: none;
   }
   .input[aria-invalid='true'] { border-color: var(--color-red); }
+  input[type='password']::-ms-reveal,
+  input[type='password']::-ms-clear {
+    display: none;
+  }
   textarea.input { min-height: 5.5rem; resize: vertical; line-height: 1.5; }
 
   .btn {

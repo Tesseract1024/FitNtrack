@@ -251,18 +251,25 @@ function InteractiveStudioTools() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-rule bg-paper p-4">
-            <p className="text-[0.68rem] font-bold uppercase tracking-widest text-ink-3">Estimated 1RM</p>
-            <p className="mt-1 text-3xl font-extrabold text-blue">{e1rm} <span className="text-sm font-bold text-ink-2">kg</span></p>
-            <div className="mt-3 space-y-1.5 border-t border-rule pt-3 text-xs font-semibold">
+          <div className="sm:pl-8 sm:border-l sm:border-rule">
+            <p className="text-[0.7rem] font-extrabold uppercase tracking-[0.16em] text-ink-3">Estimated 1RM</p>
+            <p className="mt-1 font-display text-6xl font-black tracking-tight text-blue">
+              {e1rm} <span className="text-xl font-bold text-ink-2">kg</span>
+            </p>
+            <div className="mt-5 space-y-3">
               {[
-                ['90% Heavy Single', Math.round(e1rm * 0.9 * 2) / 2],
-                ['80% Working Sets', Math.round(e1rm * 0.8 * 2) / 2],
-                ['70% Volume Work', Math.round(e1rm * 0.7 * 2) / 2],
-              ].map(([lbl, kg]) => (
-                <div key={String(lbl)} className="flex justify-between">
-                  <span className="text-ink-2">{lbl}</span>
-                  <span className="font-bold text-ink">{kg} kg</span>
+                ['90% Heavy Single', Math.round(e1rm * 0.9 * 2) / 2, 90],
+                ['80% Working Sets', Math.round(e1rm * 0.8 * 2) / 2, 80],
+                ['70% Volume Work', Math.round(e1rm * 0.7 * 2) / 2, 70],
+              ].map(([lbl, kg, pct]) => (
+                <div key={String(lbl)} className="space-y-1">
+                  <div className="flex justify-between text-xs font-semibold">
+                    <span className="text-ink-2">{lbl}</span>
+                    <span className="font-bold text-ink">{kg} kg</span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
+                    <div className="h-full rounded-full bg-blue" style={{ width: `${pct}%` }} />
+                  </div>
                 </div>
               ))}
             </div>
@@ -309,15 +316,15 @@ function InteractiveStudioTools() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-rule bg-paper p-4">
-            <p className="text-[0.68rem] font-bold uppercase tracking-widest text-ink-3">Resolved Period Key</p>
-            <p className="mt-1 text-2xl font-extrabold text-ink">
+          <div className="sm:pl-8 sm:border-l sm:border-rule">
+            <p className="text-[0.7rem] font-extrabold uppercase tracking-[0.16em] text-ink-3">Resolved Period Key</p>
+            <p className="mt-1 font-display text-4xl font-black tracking-tight text-ink sm:text-5xl">
               2026-{String(monthIdx + 1).padStart(2, '0')}-{String(resolvedDay).padStart(2, '0')}
             </p>
-            <p className="mt-2 text-xs leading-relaxed text-ink-2">
+            <p className="mt-3 text-sm leading-relaxed text-ink-2">
               {resolvedDay < dueDay
-                ? `Clamped cleanly from day ${dueDay} to ${MONTHS[monthIdx]}’s final day (${resolvedDay}) so monthly check-ins are never skipped.`
-                : `Active check-in window opens on ${MONTHS[monthIdx]} ${resolvedDay}, 2026 and stays open until next cycle.`}
+                ? `Clamped from day ${dueDay} to ${MONTHS[monthIdx]}’s final day (${resolvedDay}) so monthly check-ins are never skipped.`
+                : `Active check-in window opens on ${MONTHS[monthIdx]} ${resolvedDay}, 2026.`}
             </p>
           </div>
         </div>
@@ -349,21 +356,19 @@ function InteractiveStudioTools() {
             </p>
           </div>
 
-          <div
-            className={clsx(
-              'rounded-2xl border p-4 text-xs',
-              tailored && !acknowledgeOverwrite
-                ? 'border-[#fde68a] bg-yellow-tint text-yellow'
-                : 'border-[#99f6e4] bg-green-tint text-green',
-            )}
-          >
-            <p className="font-extrabold uppercase tracking-wider">Update Status</p>
-            <p className="mt-1.5 text-base font-bold text-ink">
-              {tailored && !acknowledgeOverwrite ? 'Tailored Plan Protected' : 'Ready to Sync Updates'}
+          <div className="sm:pl-8 sm:border-l sm:border-rule">
+            <p className="text-[0.7rem] font-extrabold uppercase tracking-[0.16em] text-ink-3">Update Status</p>
+            <p
+              className={clsx(
+                'mt-1 font-display text-3xl font-black tracking-tight sm:text-4xl',
+                tailored && !acknowledgeOverwrite ? 'text-yellow' : 'text-green',
+              )}
+            >
+              {tailored && !acknowledgeOverwrite ? 'Tailored Plan Protected' : 'Ready to Sync'}
             </p>
-            <p className="mt-1 leading-relaxed text-ink-2">
+            <p className="mt-3 text-sm leading-relaxed text-ink-2">
               {tailored && !acknowledgeOverwrite
-                ? 'This client has custom edits, so their plan stays intact unless the coach confirms an overwrite.'
+                ? 'Custom client edits stay intact unless the coach explicitly confirms an overwrite.'
                 : 'New exercises and set targets sync cleanly to the client workout schedule.'}
             </p>
           </div>
@@ -383,8 +388,8 @@ export function HeroWorkspaceBento({
   homeDest: string;
 }) {
   return (
-    <div className="mx-auto mt-10 grid max-w-6xl gap-5 lg:grid-cols-[1.45fr_0.85fr]">
-      <div className="panel p-5 sm:p-6">
+    <div className="space-y-10">
+      <div>
         {isSignedIn ? (
           role === 'CLIENT' ? <LiveClientOverviewCard /> : <LiveCoachOverviewCard />
         ) : (
@@ -392,42 +397,26 @@ export function HeroWorkspaceBento({
         )}
       </div>
 
-      {/* Private Access Card */}
-      <div className="flex flex-col justify-between rounded-2xl bg-ink p-6 text-white shadow-[0_20px_50px_-20px_rgba(17,18,20,0.45)]">
+      {/* Open Horizontal Access Strip (No Card Boxes) */}
+      <div className="grid grid-cols-1 gap-6 border-t border-rule pt-8 sm:grid-cols-3">
         <div>
-          <div className="flex items-center justify-between">
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[0.7rem] font-bold uppercase tracking-wider text-neutral-200">
-              <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              Private Portal
-            </span>
-            <span className="text-[0.7rem] font-semibold text-neutral-400">Web &amp; Mobile</span>
-          </div>
-
-          <h2 className="mt-4 text-xl font-bold text-white">Direct Coach &amp; Client Access</h2>
-          <p className="mt-2 text-xs leading-relaxed text-neutral-300">
-            Accounts are issued directly by your coach. Sign in anytime using your custom username, email address, or 10-digit mobile number.
-          </p>
-
-          <ul className="mt-4 space-y-2 border-t border-white/10 pt-4 text-xs font-medium text-neutral-200">
-            <li className="flex items-center justify-between">
-              <span className="text-neutral-400">Account Security</span>
-              <span className="font-semibold text-white">Private Encrypted Sessions</span>
-            </li>
-            <li className="flex items-center justify-between">
-              <span className="text-neutral-400">Platforms</span>
-              <span className="font-semibold text-white">Web Portal + Mobile App</span>
-            </li>
-            <li className="flex items-center justify-between">
-              <span className="text-neutral-400">Check-ins</span>
-              <span className="font-semibold text-[#ff9f80]">Monthly Forms</span>
-            </li>
-          </ul>
+          <p className="text-[0.68rem] font-extrabold uppercase tracking-[0.16em] text-blue-deep">Account Security</p>
+          <p className="mt-1 text-base font-bold text-ink">Private Encrypted Sessions</p>
         </div>
-
-        <div className="mt-6 flex flex-wrap gap-2.5">
-          <Link href={homeDest} className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-blue px-4 text-xs font-bold text-white hover:bg-blue-deep">
-            {isSignedIn ? (role === 'CLIENT' ? 'Open Client Hub →' : 'Open Coach Console →') : 'Sign In with Account ID →'}
-          </Link>
+        <div>
+          <p className="text-[0.68rem] font-extrabold uppercase tracking-[0.16em] text-green">Platforms</p>
+          <p className="mt-1 text-base font-bold text-ink">Web Portal + Mobile App</p>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <p className="text-[0.68rem] font-extrabold uppercase tracking-[0.16em] text-ink-3">Login Methods</p>
+            <p className="mt-1 text-base font-bold text-ink">Username · Email · Phone</p>
+          </div>
+          {isSignedIn ? (
+            <Link href={homeDest} className="btn btn-primary btn-sm shrink-0">
+              {role === 'CLIENT' ? 'Open Hub →' : 'Open Console →'}
+            </Link>
+          ) : null}
         </div>
       </div>
     </div>
@@ -439,28 +428,30 @@ export function PortalMatrix({ isSignedIn, role }: { isSignedIn: boolean; role: 
 
   const items = selected === 'coach'
     ? [
-        { title: 'Today & Quiet Alerts', desc: 'Tracks workouts today, monthly check-ins pending/submitted, unreviewed queue, and clients quiet 3+ days.', href: isSignedIn && role === 'ADMIN' ? '/today' : '/login' },
-        { title: 'Client Onboarding', desc: 'Instant account creation with shareable credentials, WhatsApp handoff, and full history restoration.', href: isSignedIn && role === 'ADMIN' ? '/clients' : '/login' },
-        { title: 'Program Snapshots', desc: 'Create reusable master splits, compare line-by-line structural diffs, and push updates safely without breaking tailored plans.', href: isSignedIn && role === 'ADMIN' ? '/programs' : '/login' },
-        { title: 'Monthly Check-in Builder', desc: 'Design 6-type dynamic check-in forms, choose monthly due dates (1–31), and reply inside the review sheet.', href: isSignedIn && role === 'ADMIN' ? '/checkins' : '/login' },
-        { title: '7 / 30 / 90-Day Tracker', desc: 'Review day-by-day attendance plates, muscle group volume bars, body weight trends, and Epley 1RM PR comparisons.', href: isSignedIn && role === 'ADMIN' ? '/tracker' : '/login' },
-        { title: '1-on-1 Coaching Chat', desc: 'Direct message inbox with live unread counts and inline private coach notes per client profile.', href: isSignedIn && role === 'ADMIN' ? '/messages' : '/login' },
+        { title: 'Today & Quiet Alerts', desc: 'Live workouts, monthly check-ins, and clients quiet 3+ days.', href: isSignedIn && role === 'ADMIN' ? '/today' : '/login' },
+        { title: 'Client Onboarding', desc: 'Instant accounts, WhatsApp handoff, and history restore.', href: isSignedIn && role === 'ADMIN' ? '/clients' : '/login' },
+        { title: 'Program Snapshots', desc: 'Reusable master splits with safe structural diff updates.', href: isSignedIn && role === 'ADMIN' ? '/programs' : '/login' },
+        { title: 'Monthly Check-in Builder', desc: '6-type dynamic forms with scheduled due dates (1–31).', href: isSignedIn && role === 'ADMIN' ? '/checkins' : '/login' },
+        { title: '7 / 30 / 90-Day Tracker', desc: 'Attendance plates, muscle volume bars, and Epley 1RM PRs.', href: isSignedIn && role === 'ADMIN' ? '/tracker' : '/login' },
+        { title: '1-on-1 Coaching Chat', desc: 'Direct inbox with unread counts and private coach notes.', href: isSignedIn && role === 'ADMIN' ? '/messages' : '/login' },
       ]
     : [
-        { title: 'Daily Client Hub', desc: 'See today’s scheduled training day, current streak, interactive water goal, and quick daily log form.', href: isSignedIn ? '/me' : '/login' },
-        { title: 'Set-by-Set Workout Player', desc: 'Log weight, reps, RPE, and warmup sets with rest timers, YouTube demos, and attached 15 MB PDF / Excel guides.', href: isSignedIn ? '/me/workouts' : '/login' },
-        { title: 'Monthly Check-ins', desc: 'Complete monthly check-ins with scale sliders, numbers, choices, or private photo uploads and read coach replies.', href: isSignedIn ? '/me/checkins' : '/login' },
-        { title: 'Progress & Measurements', desc: 'Track body weight trends, 10-point circumference measurements, and private progress photos.', href: isSignedIn ? '/me/progress' : '/login' },
-        { title: 'Coach Messages', desc: 'Dedicated private chat thread synced in real time across web and mobile.', href: isSignedIn ? '/me/messages' : '/login' },
-        { title: 'Account & Login Control', desc: 'Switch login identifier between username, email, or phone number and update passwords anytime.', href: isSignedIn ? '/me/profile' : '/login' },
+        { title: 'Daily Client Hub', desc: 'Today’s scheduled split, streak, water goal, and habit log.', href: isSignedIn ? '/me' : '/login' },
+        { title: 'Set-by-Set Workout Player', desc: 'Log weight, reps, RPE, YouTube demos, and 15 MB guides.', href: isSignedIn ? '/me/workouts' : '/login' },
+        { title: 'Monthly Check-ins', desc: 'Sliders, numbers, choices, private photos, and coach replies.', href: isSignedIn ? '/me/checkins' : '/login' },
+        { title: 'Progress & Measurements', desc: 'Weight trends, 10-point measurements, and private photos.', href: isSignedIn ? '/me/progress' : '/login' },
+        { title: 'Coach Messages', desc: 'Private 1-on-1 thread synced across web and mobile.', href: isSignedIn ? '/me/messages' : '/login' },
+        { title: 'Account & Login Control', desc: 'Sign in with username, email, or phone anytime.', href: isSignedIn ? '/me/profile' : '/login' },
       ];
 
   return (
-    <div className="panel overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-rule bg-surface-2 px-6 py-5">
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-rule pb-6">
         <div>
           <p className="text-[0.72rem] font-extrabold uppercase tracking-widest text-blue-deep">Dual-Role Architecture</p>
-          <h2 className="mt-1 text-2xl font-bold text-ink">Switch perspective without switching platforms</h2>
+          <h2 className="mt-1 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+            Switch perspective without switching platforms
+          </h2>
         </div>
 
         <div role="tablist" aria-label="Portal perspective" className="inline-flex rounded-full border border-rule-strong bg-white p-1 text-xs font-bold">
@@ -485,20 +476,23 @@ export function PortalMatrix({ isSignedIn, role }: { isSignedIn: boolean; role: 
         </div>
       </div>
 
-      <div className="grid gap-4 p-6 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((item) => (
+      <div className="grid gap-x-12 md:grid-cols-2">
+        {items.map((item, idx) => (
           <Link
             key={item.title}
             href={item.href}
-            className="group flex flex-col justify-between rounded-xl border border-rule bg-paper p-5 hover:border-blue hover:bg-white"
+            className="group flex items-center justify-between gap-4 border-b border-rule py-5 transition-colors hover:border-blue"
           >
-            <div>
-              <div className="flex items-center justify-between gap-2">
+            <div className="flex items-baseline gap-4">
+              <span className="font-mono text-xs font-bold text-ink-3 group-hover:text-blue">
+                {String(idx + 1).padStart(2, '0')}
+              </span>
+              <div>
                 <h3 className="text-base font-bold text-ink group-hover:text-blue">{item.title}</h3>
-                <span className="text-xs font-bold text-ink-3 group-hover:text-blue">→</span>
+                <p className="mt-0.5 text-sm text-ink-2">{item.desc}</p>
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-ink-2">{item.desc}</p>
             </div>
+            <span className="text-sm font-bold text-ink-3 transition-transform group-hover:translate-x-1 group-hover:text-blue">→</span>
           </Link>
         ))}
       </div>

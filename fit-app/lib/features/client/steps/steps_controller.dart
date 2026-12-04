@@ -12,7 +12,17 @@ import '../progress/progress_providers.dart';
 import 'phone_steps.dart';
 
 const kDefaultStepGoal = 6000;
-const kStepGoals = <int>[3000, 4000, 5000, 6000, 7000, 8000, 10000, 12000, 15000];
+const kStepGoals = <int>[
+  3000,
+  4000,
+  5000,
+  6000,
+  7000,
+  8000,
+  10000,
+  12000,
+  15000
+];
 
 /// Average walking stride, used only for the "about x km" estimate.
 const kStrideMeters = 0.762;
@@ -65,7 +75,8 @@ class StepsState {
   bool get usingPhone => phone == PhoneStepsStatus.ready && !viewOnly;
   int get todaySteps => stepsOn(today);
   int stepsOn(DateTime d) => days[dateOnly(d)] ?? 0;
-  double progressOn(DateTime d) => goal <= 0 ? 0 : math.min(stepsOn(d) / goal, 1.0);
+  double progressOn(DateTime d) =>
+      goal <= 0 ? 0 : math.min(stepsOn(d) / goal, 1.0);
   bool reachedOn(DateTime d) => stepsOn(d) >= goal && goal > 0;
 
   StepsState copyWith({
@@ -95,7 +106,8 @@ class StepsState {
       );
 }
 
-final stepsProvider = NotifierProvider<StepsController, StepsState>(StepsController.new);
+final stepsProvider =
+    NotifierProvider<StepsController, StepsState>(StepsController.new);
 
 /// Daily steps for the signed-in client.
 ///
@@ -113,12 +125,16 @@ class StepsController extends Notifier<StepsState> {
   @override
   StepsState build() {
     _userId = ref.watch(sessionProvider.select((s) => s.user?.id ?? ''));
-    final viewOnly = ref.watch(sessionProvider.select((s) => s.isImpersonating));
+    final viewOnly =
+        ref.watch(sessionProvider.select((s) => s.isImpersonating));
     _server.clear();
     _lastTodaySync = null;
     final today = dateOnly(DateTime.now());
     Future.microtask(_load);
-    return StepsState(today: today, from: today.subtract(const Duration(days: _initialDays - 1)), viewOnly: viewOnly);
+    return StepsState(
+        today: today,
+        from: today.subtract(const Duration(days: _initialDays - 1)),
+        viewOnly: viewOnly);
   }
 
   PhoneSteps get _phone => ref.read(phoneStepsProvider);
@@ -135,7 +151,12 @@ class StepsController extends Notifier<StepsState> {
     final sameDay = prev.today == today;
     state = sameDay
         ? prev.copyWith(loading: true, clearError: true)
-        : StepsState(today: today, from: from, goal: prev.goal, phone: prev.phone, viewOnly: prev.viewOnly);
+        : StepsState(
+            today: today,
+            from: from,
+            goal: prev.goal,
+            phone: prev.phone,
+            viewOnly: prev.viewOnly);
 
     final goal = await _readGoal();
     if (!ref.mounted || gen != _gen) return;
@@ -151,9 +172,11 @@ class StepsController extends Notifier<StepsState> {
     var phone = PhoneStepsStatus.unsupported;
     var fromPhone = <DateTime, int>{};
     if (!state.viewOnly) {
-      _phone.iosAsked = (await ref.read(localStoreProvider).read(_askedKey)) == '1';
+      _phone.iosAsked =
+          (await ref.read(localStoreProvider).read(_askedKey)) == '1';
       phone = await _phone.status();
-      if (phone == PhoneStepsStatus.ready) fromPhone = await _phone.dailySteps(from, today);
+      if (phone == PhoneStepsStatus.ready)
+        fromPhone = await _phone.dailySteps(from, today);
     }
     if (!ref.mounted || gen != _gen) return;
 
@@ -186,10 +209,12 @@ class StepsController extends Notifier<StepsState> {
       state = state.copyWith(updatedAt: DateTime.now());
       return;
     }
-    state = state.copyWith(days: {...state.days, today: n}, updatedAt: DateTime.now());
+    state = state
+        .copyWith(days: {...state.days, today: n}, updatedAt: DateTime.now());
     // Keep the coach's view close behind without sending on every tick.
     final last = _lastTodaySync;
-    if (last == null || DateTime.now().difference(last) > const Duration(minutes: 3)) {
+    if (last == null ||
+        DateTime.now().difference(last) > const Duration(minutes: 3)) {
       unawaited(_syncToLog({today: n}, today));
     }
   }
@@ -207,10 +232,17 @@ class StepsController extends Notifier<StepsState> {
       var fromPhone = <DateTime, int>{};
       if (state.usingPhone) fromPhone = await _phone.dailySteps(want, to);
       if (!ref.mounted || gen != _gen) return;
-      state = state.copyWith(from: want, days: {...state.days, ..._merge(fromPhone, only: (d) => !d.isAfter(to))}, loading: false);
+      state = state.copyWith(
+          from: want,
+          days: {
+            ...state.days,
+            ..._merge(fromPhone, only: (d) => !d.isAfter(to))
+          },
+          loading: false);
     } catch (e) {
       if (!ref.mounted || gen != _gen) return;
-      state = state.copyWith(loading: false, error: ApiException.wrap(e).message);
+      state =
+          state.copyWith(loading: false, error: ApiException.wrap(e).message);
     }
   }
 
@@ -237,7 +269,8 @@ class StepsController extends Notifier<StepsState> {
   // ---------------------------------------------------------------- private
 
   Future<void> _fetchServer(DateTime from, DateTime to) async {
-    final r = await ref.read(apiProvider).get('/me/daily-logs', query: {'from': formatApiDate(from), 'to': formatApiDate(to)});
+    final r = await ref.read(apiProvider).get('/me/daily-logs',
+        query: {'from': formatApiDate(from), 'to': formatApiDate(to)});
     for (final l in jlist(r.data)) {
       final date = js(l['logDate']);
       final steps = ji(l['steps']);
@@ -252,7 +285,8 @@ class StepsController extends Notifier<StepsState> {
   }
 
   /// Phone wins for a day it has a count for; otherwise the saved log value.
-  Map<DateTime, int> _merge(Map<DateTime, int> fromPhone, {bool Function(DateTime d)? only}) {
+  Map<DateTime, int> _merge(Map<DateTime, int> fromPhone,
+      {bool Function(DateTime d)? only}) {
     final out = <DateTime, int>{};
     for (final e in _server.entries) {
       if (only == null || only(e.key)) out[e.key] = e.value;
@@ -274,7 +308,8 @@ class StepsController extends Notifier<StepsState> {
       final value = math.min(e.value, 200000);
       if (_server[e.key] == value) continue;
       try {
-        await api.put('/me/daily-logs', body: {'logDate': formatApiDate(e.key), 'steps': value});
+        await api.put('/me/daily-logs',
+            body: {'logDate': formatApiDate(e.key), 'steps': value});
         _server[e.key] = value;
         changed = true;
       } catch (_) {

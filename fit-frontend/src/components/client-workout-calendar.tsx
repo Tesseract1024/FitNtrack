@@ -83,22 +83,43 @@ function dayVisual(e: ScheduleEntry | undefined, today: string) {
   };
 }
 
+export type CalendarStatusFilter = 'ALL' | 'PLANNED' | 'DONE' | 'IN_PROGRESS' | 'SKIPPED' | 'MISSED' | 'REST';
+
+function classifyEntry(e: ScheduleEntry | undefined, today: string): Exclude<CalendarStatusFilter, 'ALL'> {
+  if (!e) return 'REST';
+  const status = e.session?.status;
+  if (status === 'COMPLETED') return 'DONE';
+  if (status === 'IN_PROGRESS') return 'IN_PROGRESS';
+  if (status === 'SKIPPED') return 'SKIPPED';
+  if (!e.isTrainingDay) return 'REST';
+  if (e.date < today) return 'MISSED';
+  return 'PLANNED';
+}
+
 export function ClientWorkoutCalendar({
+  clientId,
   selectedDate,
   onSelectDate,
 }: {
+  clientId?: string;
   selectedDate: string;
   onSelectDate: (isoDate: string) => void;
 }) {
   const today = todayISO();
   const initial = new Date(`${(selectedDate || today)}T12:00:00`);
   const [cursor, setCursor] = useState({ year: initial.getFullYear(), month: initial.getMonth() });
+  const [statusFilter, setStatusFilter] = useState<CalendarStatusFilter>('ALL');
+  const [workoutFilter, setWorkoutFilter] = useState<string>('ALL');
 
   const bounds = useMemo(() => monthBounds(cursor.year, cursor.month), [cursor.year, cursor.month]);
 
   const scheduleQ = useQuery({
-    queryKey: ['me-schedule', 'calendar', bounds.gridStart, bounds.gridEnd],
-    queryFn: () => get<ScheduleEntry[]>('me/schedule', { from: bounds.gridStart, to: bounds.gridEnd }),
+    queryKey: [clientId ? `admin-schedule-${clientId}` : 'me-schedule', 'calendar', bounds.gridStart, bounds.gridEnd],
+    queryFn: () =>
+      get<ScheduleEntry[]>(
+        clientId ? `admin/clients/${clientId}/schedule` : 'me/schedule',
+        { from: bounds.gridStart, to: bounds.gridEnd },
+      ),
     placeholderData: (prev) => prev,
   });
 
@@ -111,6 +132,57 @@ export function ClientWorkoutCalendar({
     }
     return out;
   }, [bounds.gridStart, bounds.gridEnd]);
+
+  const monthPrefix = bounds.first.slice(0, 7);
+
+  const { counts, workoutOptions } = useMemo(() => {
+    const c: Record<CalendarStatusFilter, number> = {
+      ALL: 0,
+      PLANNED: 0,
+      DONE: 0,
+      IN_PROGRESS: 0,
+      SKIPPED: 0,
+      MISSED: 0,
+      REST: 0,
+    };
+    const names = new Set<string>();
+    let hasCustom = false;
+    for (const iso of dates) {
+      if (iso.slice(0, 7) !== monthPrefix) continue;
+      const entry = byDate.get(iso);
+      const cat = classifyEntry(entry, today);
+      c.ALL++;
+      c[cat]++;
+      if (entry?.programDay && !entry.programDay.isRestDay) {
+        names.add(entry.programDay.name);
+      } else if (entry?.session) {
+        hasCustom = true;
+      }
+    }
+    const opts = [...names].sort((a, b) => a.localeCompare(b));
+    if (hasCustom) opts.push('__CUSTOM__');
+    return { counts: c, workoutOptions: opts };
+  }, [dates, monthPrefix, byDate, today]);
+
+  const hasActiveFilter = statusFilter !== 'ALL' || workoutFilter !== 'ALL';
+
+  const matchesFilter = (entry: ScheduleEntry | undefined) => {
+    const cat = classifyEntry(entry, today);
+    if (statusFilter !== 'ALL' && cat !== statusFilter) return false;
+    if (workoutFilter !== 'ALL') {
+      if (workoutFilter === '__CUSTOM__') {
+        return Boolean(entry?.session && (!entry.programDay || entry.programDay.isRestDay));
+      }
+      return entry?.programDay && !entry.programDay.isRestDay && entry.programDay.name === workoutFilter;
+    }
+    return true;
+  };
+
+  const matchingMonthCount = useMemo(
+    () => dates.filter((iso) => iso.slice(0, 7) === monthPrefix && matchesFilter(byDate.get(iso))).length,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dates, monthPrefix, byDate, statusFilter, workoutFilter, today],
+  );
 
   function shiftMonth(delta: number) {
     setCursor((c) => {
@@ -144,11 +216,68 @@ export function ClientWorkoutCalendar({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-rule bg-paper/50 px-5 py-2.5 text-xs text-ink-2">
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-blue" /> Planned / In progress</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-green" /> Done</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-yellow" /> Skipped</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-red" /> Missed</span>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule bg-paper/50 px-5 py-3">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter calendar by status">
+          {([
+            { id: 'ALL', label: 'All', dot: '' },
+            { id: 'PLANNED', label: 'Planned', dot: 'bg-blue' },
+            { id: 'DONE', label: 'Done', dot: 'bg-green' },
+            { id: 'IN_PROGRESS', label: 'In progress', dot: 'bg-blue' },
+            { id: 'SKIPPED', label: 'Skipped', dot: 'bg-yellow' },
+            { id: 'MISSED', label: 'Missed', dot: 'bg-red' },
+            { id: 'REST', label: 'Rest', dot: 'bg-ink-3' },
+          ] as const).map((f) => {
+            const active = statusFilter === f.id;
+            const count = counts[f.id];
+            if (f.id === 'IN_PROGRESS' && count === 0 && !active) return null;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setStatusFilter(f.id)}
+                className={clsx(
+                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors',
+                  active
+                    ? 'border-ink bg-ink text-white'
+                    : 'border-rule-strong bg-surface text-ink-2 hover:bg-surface-2',
+                )}
+              >
+                {f.dot ? <span className={clsx('h-2 w-2 rounded-full', active ? 'bg-white' : f.dot)} /> : null}
+                <span>{f.label}</span>
+                <span className={clsx('text-[0.68rem]', active ? 'text-white/80' : 'text-ink-3')}>{count}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Filter by workout"
+            value={workoutFilter}
+            onChange={(e) => setWorkoutFilter(e.target.value)}
+            className="input !min-h-8 w-auto py-1 text-xs font-semibold"
+          >
+            <option value="ALL">All workouts</option>
+            {workoutOptions.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt === '__CUSTOM__' ? 'Custom sessions' : opt}
+              </option>
+            ))}
+          </select>
+          {hasActiveFilter ? (
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter('ALL');
+                setWorkoutFilter('ALL');
+              }}
+              className="btn btn-text btn-sm text-xs"
+            >
+              Clear ({matchingMonthCount})
+            </button>
+          ) : null}
+        </div>
       </div>
 
       <div className="p-4 sm:p-5">
@@ -171,6 +300,7 @@ export function ClientWorkoutCalendar({
                 const isSelected = iso === selectedDate;
                 const vis = dayVisual(entry, today);
                 const dayNum = Number(iso.slice(8, 10));
+                const matched = !hasActiveFilter || matchesFilter(entry);
 
                 return (
                   <button
@@ -178,9 +308,11 @@ export function ClientWorkoutCalendar({
                     type="button"
                     onClick={() => onSelectDate(iso)}
                     className={clsx(
-                      'flex min-h-[4.6rem] flex-col justify-between rounded-[var(--radius-control)] border p-2 text-left transition-colors hover:border-blue',
+                      'flex min-h-[4.6rem] flex-col justify-between rounded-[var(--radius-control)] border p-2 text-left transition-all hover:border-blue',
                       vis.cell,
                       !inMonth && 'opacity-45',
+                      hasActiveFilter && !matched && 'opacity-20 grayscale',
+                      hasActiveFilter && matched && inMonth && 'ring-1 ring-ink/30',
                       isToday && 'ring-2 ring-blue ring-offset-1',
                       isSelected && !isToday && 'border-ink ring-1 ring-ink',
                     )}

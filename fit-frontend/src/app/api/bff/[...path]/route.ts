@@ -54,14 +54,18 @@ async function forward(req: NextRequest, path: string[]) {
     res = await call(pair.accessToken);
   }
 
-  const text = await res.text();
-  return new NextResponse(text || null, {
+  const bytes = await res.arrayBuffer();
+  const headers: Record<string, string> = {
+    'content-type': res.headers.get('content-type') ?? 'application/json',
+    ...PRIVATE_NO_STORE_HEADERS,
+    Vary: 'Cookie',
+  };
+  const disposition = res.headers.get('content-disposition');
+  if (disposition) headers['content-disposition'] = disposition;
+
+  return new NextResponse(bytes.byteLength ? bytes : null, {
     status: res.status,
-    headers: {
-      'content-type': res.headers.get('content-type') ?? 'application/json',
-      ...PRIVATE_NO_STORE_HEADERS,
-      Vary: 'Cookie',
-    },
+    headers,
   });
 }
 

@@ -23,7 +23,8 @@ class HttpAuthRemote implements AuthRemote {
   @override
   Future<LoginResult> login(String identifier, String password) async {
     final r = await _api.request('POST', '/auth/login',
-        body: {'identifier': identifier.trim(), 'password': password}, auth: false);
+        body: {'identifier': identifier.trim(), 'password': password},
+        auth: false);
     return LoginResult.fromApi(r.map);
   }
 

@@ -10,7 +10,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 TokenPair pair(String n) => TokenPair(accessToken: 'a$n', refreshToken: 'r$n');
 
-const coach = SessionUser(id: 'coach1', email: 'c@x.com', fullName: 'Coach Kay', role: 'ADMIN', timezone: 'Asia/Kolkata');
+const coach = SessionUser(
+    id: 'coach1',
+    email: 'c@x.com',
+    fullName: 'Coach Kay',
+    role: 'ADMIN',
+    timezone: 'Asia/Kolkata');
 const hunar = SessionUser(
   id: 'cl1',
   email: 'h@x.com',
@@ -29,7 +34,8 @@ class FakeRemote implements AuthRemote {
   int impersonations = 0;
 
   @override
-  Future<LoginResult> login(String identifier, String password) async => LoginResult(pair('main'), loginUser);
+  Future<LoginResult> login(String identifier, String password) async =>
+      LoginResult(pair('main'), loginUser);
   @override
   Future<SessionUser> me() async {
     if (meError != null) throw meError!;
@@ -84,9 +90,13 @@ void main() {
     expect(vault().get(Slot.imp), isNull);
   });
 
-  test('enter client view: real impersonation session, coach tokens untouched', () async {
+  test('enter client view: real impersonation session, coach tokens untouched',
+      () async {
     await signInCoach();
-    await ctl().enterClientView(clientId: 'cl1', clientName: 'Hunar Singh', returnLocation: '/coach/clients/cl1');
+    await ctl().enterClientView(
+        clientId: 'cl1',
+        clientName: 'Hunar Singh',
+        returnLocation: '/coach/clients/cl1');
 
     expect(remote.impersonations, 1);
     expect(st().isImpersonating, isTrue);
@@ -98,9 +108,14 @@ void main() {
     expect(vault().get(Slot.main)?.refreshToken, 'rmain'); // untouched
   });
 
-  test('exit: back to coach, previous screen restored, only the client session is revoked', () async {
+  test(
+      'exit: back to coach, previous screen restored, only the client session is revoked',
+      () async {
     await signInCoach();
-    await ctl().enterClientView(clientId: 'cl1', clientName: 'Hunar Singh', returnLocation: '/coach/clients/cl1');
+    await ctl().enterClientView(
+        clientId: 'cl1',
+        clientName: 'Hunar Singh',
+        returnLocation: '/coach/clients/cl1');
     await ctl().exitClientView();
     await flush();
 
@@ -110,14 +125,17 @@ void main() {
     expect(vault().get(Slot.imp), isNull);
     expect(vault().activeSlot, Slot.main);
     expect(vault().get(Slot.main)?.refreshToken, 'rmain');
-    expect(remote.logouts.map((t) => t.refreshToken), ['rimp']); // never the coach's token
+    expect(remote.logouts.map((t) => t.refreshToken),
+        ['rimp']); // never the coach's token
   });
 
   test('a failed switch leaves the coach where they were', () async {
     await signInCoach();
-    remote.impersonateError = const ApiException(message: 'Only active clients can be viewed.', statusCode: 400);
+    remote.impersonateError = const ApiException(
+        message: 'Only active clients can be viewed.', statusCode: 400);
     await expectLater(
-      ctl().enterClientView(clientId: 'x', clientName: 'X', returnLocation: '/coach/today'),
+      ctl().enterClientView(
+          clientId: 'x', clientName: 'X', returnLocation: '/coach/today'),
       throwsA(isA<ApiException>()),
     );
     expect(st().isImpersonating, isFalse);
@@ -127,14 +145,20 @@ void main() {
   test('a client can never start impersonating', () async {
     remote.loginUser = hunar;
     await ctl().login('h', 'Passw0rd');
-    await ctl().enterClientView(clientId: 'z', clientName: 'Z', returnLocation: '/');
+    await ctl()
+        .enterClientView(clientId: 'z', clientName: 'Z', returnLocation: '/');
     expect(remote.impersonations, 0);
     expect(st().isImpersonating, isFalse);
   });
 
-  test('client-view refresh failure returns the coach to their own account (not signed out)', () async {
+  test(
+      'client-view refresh failure returns the coach to their own account (not signed out)',
+      () async {
     await signInCoach();
-    await ctl().enterClientView(clientId: 'cl1', clientName: 'Hunar Singh', returnLocation: '/coach/today');
+    await ctl().enterClientView(
+        clientId: 'cl1',
+        clientName: 'Hunar Singh',
+        returnLocation: '/coach/today');
     await vault().clear(Slot.imp); // what the refresher does before reporting
     await ctl().handleRefreshFailed(Slot.imp);
 
@@ -144,7 +168,8 @@ void main() {
     expect(vault().get(Slot.main), isNotNull);
   });
 
-  test('coach refresh failure signs out cleanly and wipes everything', () async {
+  test('coach refresh failure signs out cleanly and wipes everything',
+      () async {
     await signInCoach();
     await vault().clear(Slot.main);
     await ctl().handleRefreshFailed(Slot.main);
@@ -153,9 +178,13 @@ void main() {
     expect(vault().active, isNull);
   });
 
-  test('1 hour cap: an expired client view ends and the coach is restored', () async {
+  test('1 hour cap: an expired client view ends and the coach is restored',
+      () async {
     await signInCoach();
-    await ctl().enterClientView(clientId: 'cl1', clientName: 'Hunar Singh', returnLocation: '/coach/today');
+    await ctl().enterClientView(
+        clientId: 'cl1',
+        clientName: 'Hunar Singh',
+        returnLocation: '/coach/today');
     now = now.add(const Duration(minutes: 59));
     await ctl().checkImpersonationExpiry();
     expect(st().isImpersonating, isTrue);
@@ -167,9 +196,13 @@ void main() {
     expect(st().notice, contains('1 hour'));
   });
 
-  test('cold start with a stale client view drops it and lands on the coach', () async {
+  test('cold start with a stale client view drops it and lands on the coach',
+      () async {
     await signInCoach();
-    await ctl().enterClientView(clientId: 'cl1', clientName: 'Hunar Singh', returnLocation: '/coach/today');
+    await ctl().enterClientView(
+        clientId: 'cl1',
+        clientName: 'Hunar Singh',
+        returnLocation: '/coach/today');
 
     // App is killed; two hours pass; app restarts.
     now = now.add(const Duration(hours: 2));
@@ -186,7 +219,10 @@ void main() {
 
   test('cold start inside the hour restores the client view', () async {
     await signInCoach();
-    await ctl().enterClientView(clientId: 'cl1', clientName: 'Hunar Singh', returnLocation: '/coach/today');
+    await ctl().enterClientView(
+        clientId: 'cl1',
+        clientName: 'Hunar Singh',
+        returnLocation: '/coach/today');
     now = now.add(const Duration(minutes: 10));
     remote.meUser = hunar;
     container.dispose();
@@ -198,9 +234,14 @@ void main() {
     expect(st().coach?.id, 'coach1');
   });
 
-  test('cold start where the client session was rejected (401) never traps the coach', () async {
+  test(
+      'cold start where the client session was rejected (401) never traps the coach',
+      () async {
     await signInCoach();
-    await ctl().enterClientView(clientId: 'cl1', clientName: 'Hunar Singh', returnLocation: '/coach/today');
+    await ctl().enterClientView(
+        clientId: 'cl1',
+        clientName: 'Hunar Singh',
+        returnLocation: '/coach/today');
     remote.meError = const ApiException(message: 'no', statusCode: 401);
     container.dispose();
     container = make();
@@ -210,7 +251,8 @@ void main() {
     expect(vault().get(Slot.imp), isNull);
   });
 
-  test('offline cold start trusts the cached user instead of signing out', () async {
+  test('offline cold start trusts the cached user instead of signing out',
+      () async {
     await signInCoach();
     remote.meError = const ApiException(message: 'offline'); // statusCode null
     container.dispose();
@@ -220,28 +262,47 @@ void main() {
     expect(st().user?.id, 'coach1');
   });
 
-  test('sign out while impersonating revokes both sessions explicitly, never "everywhere"', () async {
+  test(
+      'sign out while impersonating revokes both sessions explicitly, never "everywhere"',
+      () async {
     await signInCoach();
-    await ctl().enterClientView(clientId: 'cl1', clientName: 'Hunar Singh', returnLocation: '/coach/today');
+    await ctl().enterClientView(
+        clientId: 'cl1',
+        clientName: 'Hunar Singh',
+        returnLocation: '/coach/today');
     await ctl().signOut();
     await flush();
 
     expect(st().phase, SessionPhase.signedOut);
     expect(vault().active, isNull);
-    expect(remote.logouts.map((t) => t.refreshToken).toSet(), {'rimp', 'rmain'});
+    expect(
+        remote.logouts.map((t) => t.refreshToken).toSet(), {'rimp', 'rmain'});
   });
 
-  test('refreshUser picks up a new username and the cleared default-password flag', () async {
+  test(
+      'refreshUser picks up a new username and the cleared default-password flag',
+      () async {
     remote.loginUser = const SessionUser(
-      id: 'cl9', email: 'a@x.com', fullName: 'Anil', role: 'CLIENT', timezone: 'Asia/Kolkata',
-      username: 'anil', usingDefaultPassword: true,
+      id: 'cl9',
+      email: 'a@x.com',
+      fullName: 'Anil',
+      role: 'CLIENT',
+      timezone: 'Asia/Kolkata',
+      username: 'anil',
+      usingDefaultPassword: true,
     );
     await ctl().login('anil', 'anil#713');
     expect(st().user?.usingDefaultPassword, isTrue);
 
     remote.meUser = const SessionUser(
-      id: 'cl9', email: 'a@x.com', fullName: 'Anil', role: 'CLIENT', timezone: 'Asia/Kolkata',
-      username: '9876543210', usernameType: 'PHONE', usingDefaultPassword: false,
+      id: 'cl9',
+      email: 'a@x.com',
+      fullName: 'Anil',
+      role: 'CLIENT',
+      timezone: 'Asia/Kolkata',
+      username: '9876543210',
+      usernameType: 'PHONE',
+      usingDefaultPassword: false,
     );
     await ctl().refreshUser();
     expect(st().user?.username, '9876543210');
@@ -250,7 +311,9 @@ void main() {
     expect(st().phase, SessionPhase.signedIn);
   });
 
-  test('accountDeleted clears every token and signs out with a message, without calling logout', () async {
+  test(
+      'accountDeleted clears every token and signs out with a message, without calling logout',
+      () async {
     await ctl().login('anil', 'pw');
     await ctl().accountDeleted();
     await flush();

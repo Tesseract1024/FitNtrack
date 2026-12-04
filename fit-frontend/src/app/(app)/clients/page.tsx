@@ -196,14 +196,32 @@ function ClientsInner() {
           <div className="panel mb-5 flex flex-wrap items-center justify-between gap-3 p-3.5">
             <input className="input max-w-xs" type="search" placeholder="Search name, email or username" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search clients" />
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
-              {FILTERS.map((f) => (
-                <button key={f.id} aria-pressed={status === f.id} onClick={() => { setStatus(f.id); setPage(1); }}
-                  className={`btn btn-sm ${status === f.id ? 'btn-primary' : 'btn-quiet'}`}>{f.label}</button>
-              ))}
+              {FILTERS.map((f) => {
+                const selected = !onlyStalled && status === f.id;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setStatus(f.id);
+                      setOnlyStalled(false);
+                      setPage(1);
+                    }}
+                    className={`btn btn-sm ${selected ? 'btn-primary' : 'btn-quiet'}`}
+                  >
+                    {f.label}
+                  </button>
+                );
+              })}
               <button
                 type="button"
                 aria-pressed={onlyStalled}
-                onClick={() => { setOnlyStalled((v) => !v); setPage(1); }}
+                onClick={() => {
+                  setOnlyStalled((v) => !v);
+                  setStatus('');
+                  setPage(1);
+                }}
                 className={`btn btn-sm ${onlyStalled ? 'btn-primary' : 'btn-quiet'}`}
               >
                 Not progressing{plateauByClient.size ? ` (${plateauByClient.size})` : ''}

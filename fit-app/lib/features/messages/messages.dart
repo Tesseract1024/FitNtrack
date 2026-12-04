@@ -17,7 +17,13 @@ import '../auth/session_controller.dart';
 const kMaxMessageChars = 2000;
 
 class ChatMessage {
-  const ChatMessage({required this.id, required this.body, required this.at, required this.fromCoach, required this.senderName, this.readAt});
+  const ChatMessage(
+      {required this.id,
+      required this.body,
+      required this.at,
+      required this.fromCoach,
+      required this.senderName,
+      this.readAt});
   final String id, body, senderName;
   final DateTime at;
   final bool fromCoach;
@@ -26,7 +32,8 @@ class ChatMessage {
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
         id: js(j['id']) ?? '',
         body: js(j['body']) ?? '',
-        at: DateTime.tryParse(js(j['createdAt']) ?? '')?.toLocal() ?? DateTime.now(),
+        at: DateTime.tryParse(js(j['createdAt']) ?? '')?.toLocal() ??
+            DateTime.now(),
         fromCoach: jb(j['fromCoach']),
         senderName: js(jmap(j['sender'])?['fullName']) ?? '',
         readAt: DateTime.tryParse(js(j['readAt']) ?? '')?.toLocal(),
@@ -34,7 +41,14 @@ class ChatMessage {
 }
 
 class Conversation {
-  const Conversation({required this.clientId, required this.name, required this.status, this.lastBody, this.lastAt, this.lastFromCoach = false, this.unread = 0});
+  const Conversation(
+      {required this.clientId,
+      required this.name,
+      required this.status,
+      this.lastBody,
+      this.lastAt,
+      this.lastFromCoach = false,
+      this.unread = 0});
   final String clientId, name, status;
   final String? lastBody;
   final DateTime? lastAt;
@@ -58,28 +72,38 @@ class Conversation {
 }
 
 /// Unread messages from the coach (client side).
-final clientUnreadMessagesProvider = FutureProvider.autoDispose<int>((ref) async {
+final clientUnreadMessagesProvider =
+    FutureProvider.autoDispose<int>((ref) async {
   ref.watch(sessionProvider.select((s) => s.user?.id));
   final r = await ref.watch(apiProvider).get('/me/messages/unread-count');
   return ji(r.map['count']) ?? 0;
 });
 
 /// Unread messages from all clients (coach side).
-final coachUnreadMessagesProvider = FutureProvider.autoDispose<int>((ref) async {
+final coachUnreadMessagesProvider =
+    FutureProvider.autoDispose<int>((ref) async {
   ref.watch(sessionProvider.select((s) => s.user?.id));
   final r = await ref.watch(apiProvider).get('/admin/messages/unread-count');
   return ji(r.map['count']) ?? 0;
 });
 
-final conversationsProvider = FutureProvider.autoDispose<List<Conversation>>((ref) async {
+final conversationsProvider =
+    FutureProvider.autoDispose<List<Conversation>>((ref) async {
   ref.watch(sessionProvider.select((s) => s.user?.id));
   final r = await ref.watch(apiProvider).get('/admin/messages');
-  return r.list.whereType<Map>().map((e) => Conversation.fromJson(Map<String, dynamic>.from(e))).toList();
+  return r.list
+      .whereType<Map>()
+      .map((e) => Conversation.fromJson(Map<String, dynamic>.from(e)))
+      .toList();
 });
 
 /// Calls [onTick] every [every] while on screen.
 class PeriodicRefresh extends StatefulWidget {
-  const PeriodicRefresh({super.key, required this.every, required this.onTick, required this.child});
+  const PeriodicRefresh(
+      {super.key,
+      required this.every,
+      required this.onTick,
+      required this.child});
   final Duration every;
   final VoidCallback onTick;
   final Widget child;
@@ -109,10 +133,24 @@ class _PeriodicRefreshState extends State<PeriodicRefresh> {
 
 // ---------------------------------------------------------------- formatting
 
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec'
+];
 const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+bool _sameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
 
 String _time(DateTime t) {
   final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
@@ -164,11 +202,17 @@ class ChatView extends ConsumerStatefulWidget {
   ConsumerState<ChatView> createState() => _ChatViewState();
 }
 
-class _ChatViewState extends ConsumerState<ChatView> with WidgetsBindingObserver {
+class _ChatViewState extends ConsumerState<ChatView>
+    with WidgetsBindingObserver {
   final _text = TextEditingController();
   final _focus = FocusNode();
   final List<ChatMessage> _messages = []; // oldest first
-  bool _loading = true, _sending = false, _loadingOlder = false, _hasMore = false, _emoji = false, _busy = false;
+  bool _loading = true,
+      _sending = false,
+      _loadingOlder = false,
+      _hasMore = false,
+      _emoji = false,
+      _busy = false;
   Object? _error;
   Timer? _poll;
   final Set<String> _readRequested = {};
@@ -252,7 +296,8 @@ class _ChatViewState extends ConsumerState<ChatView> with WidgetsBindingObserver
     if (_messages.isEmpty || _loadingOlder) return;
     setState(() => _loadingOlder = true);
     try {
-      final r = await ref.read(apiProvider).get(widget.base, query: {'before': _messages.first.at.toUtc().toIso8601String()});
+      final r = await ref.read(apiProvider).get(widget.base,
+          query: {'before': _messages.first.at.toUtc().toIso8601String()});
       if (!mounted) return;
       setState(() {
         _merge(jlist(r.map['messages']).map(ChatMessage.fromJson));
@@ -267,7 +312,12 @@ class _ChatViewState extends ConsumerState<ChatView> with WidgetsBindingObserver
 
   Future<void> _maybeMarkRead() async {
     if (!widget.markRead) return;
-    final unread = _messages.where((m) => m.fromCoach != widget.mineIsCoach && m.readAt == null && !_readRequested.contains(m.id)).toList();
+    final unread = _messages
+        .where((m) =>
+            m.fromCoach != widget.mineIsCoach &&
+            m.readAt == null &&
+            !_readRequested.contains(m.id))
+        .toList();
     if (unread.isEmpty) return;
     _readRequested.addAll(unread.map((m) => m.id));
     try {
@@ -288,7 +338,8 @@ class _ChatViewState extends ConsumerState<ChatView> with WidgetsBindingObserver
     Haptics.tap();
     setState(() => _sending = true);
     try {
-      final r = await ref.read(apiProvider).post(widget.base, body: {'body': body});
+      final r =
+          await ref.read(apiProvider).post(widget.base, body: {'body': body});
       if (!mounted) return;
       setState(() {
         _merge([ChatMessage.fromJson(r.map)]);
@@ -308,9 +359,13 @@ class _ChatViewState extends ConsumerState<ChatView> with WidgetsBindingObserver
 
   void _insertEmoji(String e) {
     final v = _text.value;
-    final sel = v.selection.isValid ? v.selection : TextSelection.collapsed(offset: v.text.length);
+    final sel = v.selection.isValid
+        ? v.selection
+        : TextSelection.collapsed(offset: v.text.length);
     final next = v.text.replaceRange(sel.start, sel.end, e);
-    _text.value = TextEditingValue(text: next, selection: TextSelection.collapsed(offset: sel.start + e.length));
+    _text.value = TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: sel.start + e.length));
     Haptics.tap();
   }
 
@@ -331,13 +386,15 @@ class _ChatViewState extends ConsumerState<ChatView> with WidgetsBindingObserver
     final p = context.palette;
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_error != null && _messages.isEmpty) {
-      return ErrorView(error: _error!, onRetry: () {
-        setState(() {
-          _loading = true;
-          _error = null;
-        });
-        _load(initial: true);
-      });
+      return ErrorView(
+          error: _error!,
+          onRetry: () {
+            setState(() {
+              _loading = true;
+              _error = null;
+            });
+            _load(initial: true);
+          });
     }
 
     String? newestMine;
@@ -357,7 +414,9 @@ class _ChatViewState extends ConsumerState<ChatView> with WidgetsBindingObserver
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(32),
-                    child: Text(widget.emptyText, textAlign: TextAlign.center, style: AppText.body.copyWith(color: p.muted)),
+                    child: Text(widget.emptyText,
+                        textAlign: TextAlign.center,
+                        style: AppText.body.copyWith(color: p.muted)),
                   ),
                 )
               : GestureDetector(
@@ -368,7 +427,8 @@ class _ChatViewState extends ConsumerState<ChatView> with WidgetsBindingObserver
                   },
                   child: ListView.builder(
                     reverse: true,
-                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
                     itemCount: reversed.length + (_hasMore ? 1 : 0),
                     itemBuilder: (context, i) {
@@ -378,16 +438,22 @@ class _ChatViewState extends ConsumerState<ChatView> with WidgetsBindingObserver
                           child: Center(
                             child: TextButton(
                               onPressed: _loadingOlder ? null : _loadOlder,
-                              child: Text(_loadingOlder ? 'Loading…' : 'Load earlier messages'),
+                              child: Text(_loadingOlder
+                                  ? 'Loading…'
+                                  : 'Load earlier messages'),
                             ),
                           ),
                         );
                       }
                       final m = reversed[i];
-                      final older = i + 1 < reversed.length ? reversed[i + 1] : null;
+                      final older =
+                          i + 1 < reversed.length ? reversed[i + 1] : null;
                       final newer = i > 0 ? reversed[i - 1] : null;
                       final newDay = older == null || !_sameDay(older.at, m.at);
-                      final groupedWithNewer = newer != null && newer.fromCoach == m.fromCoach && _sameDay(newer.at, m.at) && newer.at.difference(m.at).inMinutes < 3;
+                      final groupedWithNewer = newer != null &&
+                          newer.fromCoach == m.fromCoach &&
+                          _sameDay(newer.at, m.at) &&
+                          newer.at.difference(m.at).inMinutes < 3;
                       return Column(children: [
                         if (newDay) _DaySeparator(label: _dayLabel(m.at)),
                         _Bubble(
@@ -402,7 +468,8 @@ class _ChatViewState extends ConsumerState<ChatView> with WidgetsBindingObserver
                 ),
         ),
         if (!widget.canSend)
-          _DisabledBar(text: widget.disabledNote ?? 'You can’t send messages here.')
+          _DisabledBar(
+              text: widget.disabledNote ?? 'You can’t send messages here.')
         else
           _Composer(
             controller: _text,
@@ -429,8 +496,11 @@ class _DaySeparator extends StatelessWidget {
       child: Center(
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          decoration: BoxDecoration(color: p.surfaceHigh, borderRadius: BorderRadius.circular(20)),
-          child: Text(label, style: AppText.caption.copyWith(color: p.muted, fontWeight: FontWeight.w600)),
+          decoration: BoxDecoration(
+              color: p.surfaceHigh, borderRadius: BorderRadius.circular(20)),
+          child: Text(label,
+              style: AppText.caption
+                  .copyWith(color: p.muted, fontWeight: FontWeight.w600)),
         ),
       ),
     );
@@ -438,7 +508,11 @@ class _DaySeparator extends StatelessWidget {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.m, required this.mine, required this.showMeta, required this.showRead});
+  const _Bubble(
+      {required this.m,
+      required this.mine,
+      required this.showMeta,
+      required this.showRead});
   final ChatMessage m;
   final bool mine, showMeta, showRead;
 
@@ -460,13 +534,16 @@ class _Bubble extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(bottom: showMeta ? 8 : 2),
       child: Row(
-        mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start,
+        mainAxisAlignment:
+            mine ? MainAxisAlignment.end : MainAxisAlignment.start,
         children: [
           Flexible(
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
+              constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * 0.78),
               child: Column(
-                crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                crossAxisAlignment:
+                    mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
                 children: [
                   GestureDetector(
                     onLongPress: () {
@@ -474,10 +551,14 @@ class _Bubble extends StatelessWidget {
                       Haptics.tap();
                       ScaffoldMessenger.of(context)
                         ..hideCurrentSnackBar()
-                        ..showSnackBar(const SnackBar(content: Text('Message copied')));
+                        ..showSnackBar(
+                            const SnackBar(content: Text('Message copied')));
                     },
                     child: Container(
-                      padding: big ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                      padding: big
+                          ? EdgeInsets.zero
+                          : const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 9),
                       decoration: BoxDecoration(
                         color: bg,
                         borderRadius: BorderRadius.only(
@@ -490,7 +571,9 @@ class _Bubble extends StatelessWidget {
                       ),
                       child: Text(
                         m.body,
-                        style: big ? const TextStyle(fontSize: 40, height: 1.15) : AppText.body.copyWith(color: fg, height: 1.35),
+                        style: big
+                            ? const TextStyle(fontSize: 40, height: 1.15)
+                            : AppText.body.copyWith(color: fg, height: 1.35),
                       ),
                     ),
                   ),
@@ -498,12 +581,21 @@ class _Bubble extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(4, 3, 4, 0),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text(_time(m.at), style: AppText.caption.copyWith(color: p.muted, fontSize: 11.5)),
+                        Text(_time(m.at),
+                            style: AppText.caption
+                                .copyWith(color: p.muted, fontSize: 11.5)),
                         if (mine && showRead) ...[
                           const SizedBox(width: 4),
-                          Icon(m.readAt != null ? Icons.done_all_rounded : Icons.done_rounded, size: 14, color: m.readAt != null ? p.action : p.muted),
+                          Icon(
+                              m.readAt != null
+                                  ? Icons.done_all_rounded
+                                  : Icons.done_rounded,
+                              size: 14,
+                              color: m.readAt != null ? p.action : p.muted),
                           const SizedBox(width: 2),
-                          Text(m.readAt != null ? 'Seen' : 'Sent', style: AppText.caption.copyWith(color: p.muted, fontSize: 11.5)),
+                          Text(m.readAt != null ? 'Seen' : 'Sent',
+                              style: AppText.caption
+                                  .copyWith(color: p.muted, fontSize: 11.5)),
                         ],
                       ]),
                     ),
@@ -544,7 +636,8 @@ class _Composer extends StatelessWidget {
         top: false,
         bottom: !emojiOpen,
         child: Container(
-          decoration: BoxDecoration(border: Border(top: BorderSide(color: p.line))),
+          decoration:
+              BoxDecoration(border: Border(top: BorderSide(color: p.line))),
           padding: const EdgeInsets.fromLTRB(6, 8, 8, 8),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (count > kMaxMessageChars - 200)
@@ -552,14 +645,21 @@ class _Composer extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 4, right: 8),
                 child: Align(
                   alignment: Alignment.centerRight,
-                  child: Text('${kMaxMessageChars - count} left', style: AppText.caption.copyWith(color: over ? p.bad : p.muted)),
+                  child: Text('${kMaxMessageChars - count} left',
+                      style: AppText.caption
+                          .copyWith(color: over ? p.bad : p.muted)),
                 ),
               ),
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               IconButton(
                 tooltip: emojiOpen ? 'Show keyboard' : 'Emoji',
                 onPressed: onToggleEmoji,
-                icon: Icon(emojiOpen ? Icons.keyboard_rounded : Icons.emoji_emotions_outlined, color: p.muted, size: 26),
+                icon: Icon(
+                    emojiOpen
+                        ? Icons.keyboard_rounded
+                        : Icons.emoji_emotions_outlined,
+                    color: p.muted,
+                    size: 26),
               ),
               Expanded(
                 child: TextField(
@@ -575,10 +675,17 @@ class _Composer extends StatelessWidget {
                     isDense: true,
                     filled: true,
                     fillColor: p.bg,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: p.line)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: p.line)),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: p.action, width: 1.5)),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 11),
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(22),
+                        borderSide: BorderSide(color: p.line)),
+                    enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(22),
+                        borderSide: BorderSide(color: p.line)),
+                    focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(22),
+                        borderSide: BorderSide(color: p.action, width: 1.5)),
                   ),
                 ),
               ),
@@ -591,7 +698,11 @@ class _Composer extends StatelessWidget {
                   onPressed: canSend ? onSend : null,
                   style: IconButton.styleFrom(minimumSize: const Size(46, 46)),
                   icon: sending
-                      ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: p.onAction))
+                      ? SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2.4, color: p.onAction))
                       : const Icon(Icons.send_rounded),
                 ),
               ),
@@ -618,7 +729,10 @@ class _DisabledBar extends StatelessWidget {
           child: Row(children: [
             Icon(Icons.info_outline_rounded, color: p.muted, size: 20),
             const SizedBox(width: 10),
-            Expanded(child: Text(text, style: AppText.caption.copyWith(color: p.muted, fontSize: 14))),
+            Expanded(
+                child: Text(text,
+                    style: AppText.caption
+                        .copyWith(color: p.muted, fontSize: 14))),
           ]),
         ),
       ),
@@ -627,10 +741,72 @@ class _DisabledBar extends StatelessWidget {
 }
 
 const _emojiGroups = <(String, IconData, List<String>)>[
-  ('Smileys', Icons.emoji_emotions_outlined, ['😀', '😄', '😁', '😊', '🙂', '😉', '😍', '🥳', '😎', '🤩', '😅', '😂', '🤔', '😮', '😴', '😓', '😢', '😤', '🙏', '🤗', '😇', '🥲', '😬', '🙃']),
-  ('Training', Icons.fitness_center_rounded, ['💪', '🏋️', '🏃', '🚴', '🧘', '🤸', '🥇', '🏆', '🔥', '⚡', '💯', '✅', '🎯', '📈', '⏱️', '🩹', '🏊', '⛹️', '🚶', '🧗']),
-  ('Hands', Icons.back_hand_outlined, ['👍', '👏', '🙌', '👌', '✌️', '🤝', '👋', '🤞', '👊', '✋', '🫶', '👎']),
-  ('Other', Icons.favorite_border_rounded, ['❤️', '💙', '💚', '⭐', '🌟', '🎉', '💧', '🎵', '💤', '😌', '☀️', '🌙']),
+  (
+    'Smileys',
+    Icons.emoji_emotions_outlined,
+    [
+      '😀',
+      '😄',
+      '😁',
+      '😊',
+      '🙂',
+      '😉',
+      '😍',
+      '🥳',
+      '😎',
+      '🤩',
+      '😅',
+      '😂',
+      '🤔',
+      '😮',
+      '😴',
+      '😓',
+      '😢',
+      '😤',
+      '🙏',
+      '🤗',
+      '😇',
+      '🥲',
+      '😬',
+      '🙃'
+    ]
+  ),
+  (
+    'Training',
+    Icons.fitness_center_rounded,
+    [
+      '💪',
+      '🏋️',
+      '🏃',
+      '🚴',
+      '🧘',
+      '🤸',
+      '🥇',
+      '🏆',
+      '🔥',
+      '⚡',
+      '💯',
+      '✅',
+      '🎯',
+      '📈',
+      '⏱️',
+      '🩹',
+      '🏊',
+      '⛹️',
+      '🚶',
+      '🧗'
+    ]
+  ),
+  (
+    'Hands',
+    Icons.back_hand_outlined,
+    ['👍', '👏', '🙌', '👌', '✌️', '🤝', '👋', '🤞', '👊', '✋', '🫶', '👎']
+  ),
+  (
+    'Other',
+    Icons.favorite_border_rounded,
+    ['❤️', '💙', '💚', '⭐', '🌟', '🎉', '💧', '🎵', '💤', '😌', '☀️', '🌙']
+  ),
 ];
 
 class _EmojiPanel extends StatefulWidget {
@@ -661,9 +837,14 @@ class _EmojiPanelState extends State<_EmojiPanel> {
                     child: Container(
                       height: 44,
                       decoration: BoxDecoration(
-                        border: Border(bottom: BorderSide(color: i == _tab ? p.action : p.line, width: i == _tab ? 2 : 1)),
+                        border: Border(
+                            bottom: BorderSide(
+                                color: i == _tab ? p.action : p.line,
+                                width: i == _tab ? 2 : 1)),
                       ),
-                      child: Icon(_emojiGroups[i].$2, color: i == _tab ? p.action : p.muted, semanticLabel: _emojiGroups[i].$1),
+                      child: Icon(_emojiGroups[i].$2,
+                          color: i == _tab ? p.action : p.muted,
+                          semanticLabel: _emojiGroups[i].$1),
                     ),
                   ),
                 ),
@@ -671,12 +852,15 @@ class _EmojiPanelState extends State<_EmojiPanel> {
             Expanded(
               child: GridView.builder(
                 padding: const EdgeInsets.all(8),
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 52, mainAxisExtent: 50),
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 52, mainAxisExtent: 50),
                 itemCount: emojis.length,
                 itemBuilder: (_, i) => InkWell(
                   borderRadius: BorderRadius.circular(10),
                   onTap: () => widget.onPick(emojis[i]),
-                  child: Center(child: Text(emojis[i], style: const TextStyle(fontSize: 28))),
+                  child: Center(
+                      child: Text(emojis[i],
+                          style: const TextStyle(fontSize: 28))),
                 ),
               ),
             ),
@@ -711,7 +895,12 @@ class MessagesButton extends ConsumerWidget {
           isLabelVisible: unread > 0,
           backgroundColor: p.action,
           label: Text(unread > 99 ? '99+' : '$unread'),
-          child: Icon(unread > 0 ? Icons.chat_bubble_rounded : Icons.chat_bubble_outline_rounded, color: p.text, size: 24),
+          child: Icon(
+              unread > 0
+                  ? Icons.chat_bubble_rounded
+                  : Icons.chat_bubble_outline_rounded,
+              color: p.text,
+              size: 24),
         ),
       ),
     );
@@ -733,13 +922,22 @@ class ClientMessagesScreen extends ConsumerWidget {
       appBar: AppBar(
         titleSpacing: 16,
         title: Row(children: [
-          CircleAvatar(radius: 18, backgroundColor: p.action.withValues(alpha: 0.12), child: Icon(Icons.sports_rounded, color: p.action, size: 20)),
+          CircleAvatar(
+              radius: 18,
+              backgroundColor: p.action.withValues(alpha: 0.12),
+              child: Icon(Icons.sports_rounded, color: p.action, size: 20)),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Your coach', style: AppText.subtitle),
-              Text('Private between you and your coach', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: p.muted)),
-            ]),
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Your coach', style: AppText.subtitle),
+                  Text('Private between you and your coach',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.caption.copyWith(color: p.muted)),
+                ]),
           ),
         ]),
       ),
@@ -749,7 +947,9 @@ class ClientMessagesScreen extends ConsumerWidget {
         // A coach viewing as the client only looks: no sending, no read marks.
         canSend: viewing == null,
         markRead: viewing == null,
-        disabledNote: viewing == null ? null : 'You’re viewing ${viewing.clientName}’s messages. Reply from your own Messages tab.',
+        disabledNote: viewing == null
+            ? null
+            : 'You’re viewing ${viewing.clientName}’s messages. Reply from your own Messages tab.',
         emptyText: 'Ask your coach anything about your training. Say hello 👋',
         onRead: () => ref.invalidate(clientUnreadMessagesProvider),
       ),
@@ -761,7 +961,8 @@ class ClientMessagesScreen extends ConsumerWidget {
 class CoachMessagesScreen extends ConsumerStatefulWidget {
   const CoachMessagesScreen({super.key});
   @override
-  ConsumerState<CoachMessagesScreen> createState() => _CoachMessagesScreenState();
+  ConsumerState<CoachMessagesScreen> createState() =>
+      _CoachMessagesScreenState();
 }
 
 class _CoachMessagesScreenState extends ConsumerState<CoachMessagesScreen> {
@@ -780,10 +981,13 @@ class _CoachMessagesScreenState extends ConsumerState<CoachMessagesScreen> {
           skipLoadingOnRefresh: true,
           skipLoadingOnReload: true,
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(conversationsProvider)),
+          error: (e, _) => ErrorView(
+              error: e, onRetry: () => ref.invalidate(conversationsProvider)),
           data: (all) {
             final q = _q.trim().toLowerCase();
-            final items = q.isEmpty ? all : all.where((c) => c.name.toLowerCase().contains(q)).toList();
+            final items = q.isEmpty
+                ? all
+                : all.where((c) => c.name.toLowerCase().contains(q)).toList();
             return RefreshIndicator(
               onRefresh: () async {
                 ref.invalidate(conversationsProvider);
@@ -798,14 +1002,19 @@ class _CoachMessagesScreenState extends ConsumerState<CoachMessagesScreen> {
                     child: TextField(
                       onChanged: (v) => setState(() => _q = v),
                       textInputAction: TextInputAction.search,
-                      decoration: const InputDecoration(hintText: 'Search clients', prefixIcon: Icon(Icons.search_rounded), isDense: true),
+                      decoration: const InputDecoration(
+                          hintText: 'Search clients',
+                          prefixIcon: Icon(Icons.search_rounded),
+                          isDense: true),
                     ),
                   ),
                   if (items.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(32),
                       child: Text(
-                        all.isEmpty ? 'Add a client first, then you can message them here.' : 'No clients match “$_q”.',
+                        all.isEmpty
+                            ? 'Add a client first, then you can message them here.'
+                            : 'No clients match “$_q”.',
                         textAlign: TextAlign.center,
                         style: AppText.body.copyWith(color: p.muted),
                       ),
@@ -830,12 +1039,18 @@ class _Initials extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final parts = name.trim().split(RegExp(r'\s+')).where((s) => s.isNotEmpty).toList();
-    final ini = parts.isEmpty ? '?' : (parts.first[0] + (parts.length > 1 ? parts.last[0] : '')).toUpperCase();
+    final parts =
+        name.trim().split(RegExp(r'\s+')).where((s) => s.isNotEmpty).toList();
+    final ini = parts.isEmpty
+        ? '?'
+        : (parts.first[0] + (parts.length > 1 ? parts.last[0] : ''))
+            .toUpperCase();
     return CircleAvatar(
       radius: radius,
       backgroundColor: p.action.withValues(alpha: 0.12),
-      child: Text(ini, style: AppText.label.copyWith(color: p.action, fontSize: radius * 0.68)),
+      child: Text(ini,
+          style:
+              AppText.label.copyWith(color: p.action, fontSize: radius * 0.68)),
     );
   }
 }
@@ -848,7 +1063,9 @@ class _ConversationTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final unread = c.unread > 0;
-    final preview = c.lastBody == null ? 'No messages yet' : '${c.lastFromCoach ? 'You: ' : ''}${c.lastBody!.replaceAll('\n', ' ')}';
+    final preview = c.lastBody == null
+        ? 'No messages yet'
+        : '${c.lastFromCoach ? 'You: ' : ''}${c.lastBody!.replaceAll('\n', ' ')}';
     return InkWell(
       onTap: () {
         Haptics.tap();
@@ -856,17 +1073,26 @@ class _ConversationTile extends StatelessWidget {
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.line))),
+        decoration:
+            BoxDecoration(border: Border(bottom: BorderSide(color: p.line))),
         child: Row(children: [
           _Initials(name: c.name),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(
-                  child: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: unread ? AppText.bodyStrong : AppText.body.copyWith(fontWeight: FontWeight.w600)),
+                  child: Text(c.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: unread
+                          ? AppText.bodyStrong
+                          : AppText.body.copyWith(fontWeight: FontWeight.w600)),
                 ),
-                Text(_listWhen(c.lastAt), style: AppText.caption.copyWith(color: unread ? p.action : p.muted)),
+                Text(_listWhen(c.lastAt),
+                    style: AppText.caption
+                        .copyWith(color: unread ? p.action : p.muted)),
               ]),
               const SizedBox(height: 2),
               Row(children: [
@@ -875,15 +1101,26 @@ class _ConversationTile extends StatelessWidget {
                     preview,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppText.caption.copyWith(fontSize: 14, color: unread ? p.text : p.muted, fontStyle: c.lastBody == null ? FontStyle.italic : null),
+                    style: AppText.caption.copyWith(
+                        fontSize: 14,
+                        color: unread ? p.text : p.muted,
+                        fontStyle:
+                            c.lastBody == null ? FontStyle.italic : null),
                   ),
                 ),
                 if (unread)
                   Container(
                     margin: const EdgeInsets.only(left: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(color: p.action, borderRadius: BorderRadius.circular(10)),
-                    child: Text(c.unread > 99 ? '99+' : '${c.unread}', style: AppText.caption.copyWith(color: p.onAction, fontWeight: FontWeight.w700, fontSize: 12)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                        color: p.action,
+                        borderRadius: BorderRadius.circular(10)),
+                    child: Text(c.unread > 99 ? '99+' : '${c.unread}',
+                        style: AppText.caption.copyWith(
+                            color: p.onAction,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12)),
                   ),
               ]),
             ]),
@@ -905,14 +1142,22 @@ class CoachChatScreen extends ConsumerWidget {
     final c = conv?.where((x) => x.clientId == clientId).firstOrNull;
     final name = c?.name ?? '';
     final known = conv != null;
-    final canSend = c?.isActive ?? !known; // until the list loads, let the server decide
+    final canSend =
+        c?.isActive ?? !known; // until the list loads, let the server decide
 
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
         title: Row(children: [
-          if (name.isNotEmpty) ...[_Initials(name: name, radius: 18), const SizedBox(width: 10)],
-          Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.subtitle)),
+          if (name.isNotEmpty) ...[
+            _Initials(name: name, radius: 18),
+            const SizedBox(width: 10)
+          ],
+          Expanded(
+              child: Text(name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.subtitle)),
         ]),
         actions: [
           IconButton(
@@ -927,7 +1172,8 @@ class CoachChatScreen extends ConsumerWidget {
         mineIsCoach: true,
         canSend: canSend,
         markRead: true,
-        disabledNote: '${name.isEmpty ? 'This client' : name} can’t receive messages until their account is active.',
+        disabledNote:
+            '${name.isEmpty ? 'This client' : name} can’t receive messages until their account is active.',
         onRead: () {
           ref.invalidate(coachUnreadMessagesProvider);
           ref.invalidate(conversationsProvider);

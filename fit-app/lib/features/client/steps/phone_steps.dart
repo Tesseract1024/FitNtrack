@@ -46,13 +46,17 @@ class PhoneSteps {
       await _configure();
       if (isAndroid) {
         final sdk = await _health.getHealthConnectSdkStatus();
-        if (sdk != HealthConnectSdkStatus.sdkAvailable) return PhoneStepsStatus.needsHealthConnect;
+        if (sdk != HealthConnectSdkStatus.sdkAvailable)
+          return PhoneStepsStatus.needsHealthConnect;
       }
       final has = await _health.hasPermissions(_types, permissions: _access);
       // iOS never says whether read access was granted (Apple's privacy rule): it returns null.
       // Treat that as "ask once"; after that a read simply returns 0 if the client said no.
       if (has == true) return PhoneStepsStatus.ready;
-      if (has == null && !isAndroid) return await _askedBefore() ? PhoneStepsStatus.ready : PhoneStepsStatus.needsPermission;
+      if (has == null && !isAndroid)
+        return await _askedBefore()
+            ? PhoneStepsStatus.ready
+            : PhoneStepsStatus.needsPermission;
       return PhoneStepsStatus.needsPermission;
     } catch (e) {
       debugPrint('[steps] status failed: $e');
@@ -65,7 +69,8 @@ class PhoneSteps {
     if (!isSupported) return false;
     try {
       await _configure();
-      final ok = await _health.requestAuthorization(_types, permissions: _access);
+      final ok =
+          await _health.requestAuthorization(_types, permissions: _access);
       if (!isAndroid) _iosAsked = true;
       return ok;
     } catch (e) {
@@ -90,10 +95,13 @@ class PhoneSteps {
     if (!isSupported) return out;
     await _configure();
     final now = DateTime.now();
-    for (var d = dateOnly(from); !d.isAfter(dateOnly(to)); d = DateTime(d.year, d.month, d.day + 1)) {
+    for (var d = dateOnly(from);
+        !d.isAfter(dateOnly(to));
+        d = DateTime(d.year, d.month, d.day + 1)) {
       final end = DateTime(d.year, d.month, d.day + 1);
       try {
-        final n = await _health.getTotalStepsInInterval(d, end.isAfter(now) ? now : end);
+        final n = await _health.getTotalStepsInInterval(
+            d, end.isAfter(now) ? now : end);
         if (n != null && n > 0) out[d] = n;
       } catch (e) {
         debugPrint('[steps] read ${formatApiDate(d)} failed: $e');

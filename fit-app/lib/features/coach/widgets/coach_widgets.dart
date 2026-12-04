@@ -11,7 +11,20 @@ import '../../../core/widgets/common.dart';
 import '../../auth/session_controller.dart';
 import '../data/coach_models.dart';
 
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec'
+];
 
 String shortDate(DateTime d) => '${d.day} ${_months[d.month - 1]}';
 
@@ -26,17 +39,22 @@ String relativeTime(DateTime? t, {String never = 'Never'}) {
   return shortDate(t);
 }
 
-String plural(int n, String one, [String? many]) => '$n ${n == 1 ? one : (many ?? '${one}s')}';
+String plural(int n, String one, [String? many]) =>
+    '$n ${n == 1 ? one : (many ?? '${one}s')}';
 
 /// The one-tap switch into a client's real app experience.
-Future<void> viewAsClient(BuildContext context, WidgetRef ref, {required String id, required String name}) async {
+Future<void> viewAsClient(BuildContext context, WidgetRef ref,
+    {required String id, required String name}) async {
   final messenger = ScaffoldMessenger.of(context);
   final where = GoRouterState.of(context).uri.toString();
   Haptics.tap();
   try {
-    await ref.read(sessionProvider.notifier).enterClientView(clientId: id, clientName: name, returnLocation: where);
+    await ref
+        .read(sessionProvider.notifier)
+        .enterClientView(clientId: id, clientName: name, returnLocation: where);
   } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text(ApiException.wrap(e).message)));
+    messenger
+        .showSnackBar(SnackBar(content: Text(ApiException.wrap(e).message)));
   }
 }
 
@@ -47,14 +65,21 @@ class Initials extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final parts = name.trim().split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();
-    final letters = parts.isEmpty ? '?' : (parts.first[0] + (parts.length > 1 ? parts.last[0] : '')).toUpperCase();
+    final parts =
+        name.trim().split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();
+    final letters = parts.isEmpty
+        ? '?'
+        : (parts.first[0] + (parts.length > 1 ? parts.last[0] : ''))
+            .toUpperCase();
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: p.action.withValues(alpha: 0.12), shape: BoxShape.circle),
-      child: Text(letters, style: AppText.label.copyWith(color: p.action, fontSize: size * 0.36)),
+      decoration: BoxDecoration(
+          color: p.action.withValues(alpha: 0.12), shape: BoxShape.circle),
+      child: Text(letters,
+          style:
+              AppText.label.copyWith(color: p.action, fontSize: size * 0.36)),
     );
   }
 }
@@ -78,8 +103,12 @@ class StatusChip extends StatelessWidget {
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-      child: Text(text, style: AppText.caption.copyWith(color: c, fontSize: 12, fontWeight: FontWeight.w700)),
+      decoration: BoxDecoration(
+          color: c.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(20)),
+      child: Text(text,
+          style: AppText.caption
+              .copyWith(color: c, fontSize: 12, fontWeight: FontWeight.w700)),
     );
   }
 }
@@ -98,7 +127,12 @@ String labelForStatus(String status) => switch (status) {
 
 /// A big number with a small label, used in the dashboard figures row.
 class FigureTile extends StatelessWidget {
-  const FigureTile({super.key, required this.label, required this.value, this.color, this.onTap});
+  const FigureTile(
+      {super.key,
+      required this.label,
+      required this.value,
+      this.color,
+      this.onTap});
   final String label, value;
   final Color? color;
   final VoidCallback? onTap;
@@ -113,27 +147,36 @@ class FigureTile extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text(value, style: AppText.numberSmall.copyWith(color: color ?? p.text, fontSize: 30)),
+          child: Text(value,
+              style: AppText.numberSmall
+                  .copyWith(color: color ?? p.text, fontSize: 30)),
         ),
         const SizedBox(height: 4),
-        Text(label, maxLines: 2, style: AppText.caption.copyWith(color: p.muted, fontSize: 13)),
+        Text(label,
+            maxLines: 2,
+            style: AppText.caption.copyWith(color: p.muted, fontSize: 13)),
       ]),
     );
   }
 }
 
 /// Shows a username + password to pass on, with Copy and WhatsApp.
-Future<void> showLoginDetails(BuildContext context, {required String name, required LoginDetails login, required String intro}) {
+Future<void> showLoginDetails(BuildContext context,
+    {required String name,
+    required LoginDetails login,
+    required String intro}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (ctx) => _LoginDetailsSheet(name: name, login: login, intro: intro),
+    builder: (ctx) =>
+        _LoginDetailsSheet(name: name, login: login, intro: intro),
   );
 }
 
 class _LoginDetailsSheet extends StatelessWidget {
-  const _LoginDetailsSheet({required this.name, required this.login, required this.intro});
+  const _LoginDetailsSheet(
+      {required this.name, required this.login, required this.intro});
   final String name, intro;
   final LoginDetails login;
 
@@ -154,7 +197,8 @@ class _LoginDetailsSheet extends StatelessWidget {
             Text(label, style: AppText.label.copyWith(color: p.muted)),
             const SizedBox(width: 12),
             Expanded(
-              child: SelectableText(value, textAlign: TextAlign.right, style: AppText.subtitle),
+              child: SelectableText(value,
+                  textAlign: TextAlign.right, style: AppText.subtitle),
             ),
           ]),
         );
@@ -162,43 +206,53 @@ class _LoginDetailsSheet extends StatelessWidget {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Login details', style: AppText.title),
-          const SizedBox(height: 6),
-          Text(intro, style: AppText.body.copyWith(color: p.muted, fontSize: 15)),
-          const SizedBox(height: 16),
-          AppCard(
-            padding: EdgeInsets.zero,
-            child: Column(children: [
-              row('Username', login.username),
-              Divider(height: 1, color: p.line),
-              row('Password', login.password),
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Login details', style: AppText.title),
+              const SizedBox(height: 6),
+              Text(intro,
+                  style: AppText.body.copyWith(color: p.muted, fontSize: 15)),
+              const SizedBox(height: 16),
+              AppCard(
+                padding: EdgeInsets.zero,
+                child: Column(children: [
+                  row('Username', login.username),
+                  Divider(height: 1, color: p.line),
+                  row('Password', login.password),
+                ]),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: _message));
+                  if (!context.mounted) return;
+                  Haptics.tap();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Login details copied')));
+                },
+                icon: const Icon(Icons.copy_rounded),
+                label: const Text('Copy login details'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final uri = Uri.parse(
+                      'https://wa.me/?text=${Uri.encodeComponent(_message)}');
+                  final ok =
+                      await launchUrl(uri, mode: LaunchMode.externalApplication)
+                          .catchError((_) => false);
+                  if (!ok && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                        content: Text(
+                            "Couldn't open WhatsApp. Copy the details instead.")));
+                  }
+                },
+                icon: const Icon(Icons.chat_rounded),
+                label: const Text('Send on WhatsApp'),
+              ),
             ]),
-          ),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: _message));
-              if (!context.mounted) return;
-              Haptics.tap();
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Login details copied')));
-            },
-            icon: const Icon(Icons.copy_rounded),
-            label: const Text('Copy login details'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () async {
-              final uri = Uri.parse('https://wa.me/?text=${Uri.encodeComponent(_message)}');
-              final ok = await launchUrl(uri, mode: LaunchMode.externalApplication).catchError((_) => false);
-              if (!ok && context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Couldn't open WhatsApp. Copy the details instead.")));
-              }
-            },
-            icon: const Icon(Icons.chat_rounded),
-            label: const Text('Send on WhatsApp'),
-          ),
-        ]),
       ),
     );
   }
@@ -219,9 +273,14 @@ Future<bool> confirm(
       title: Text(title, style: AppText.subtitle),
       content: Text(body, style: AppText.body),
       actions: [
-        TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+        TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel')),
         FilledButton(
-          style: danger ? FilledButton.styleFrom(backgroundColor: p.bad, foregroundColor: onColor(p.bad)) : null,
+          style: danger
+              ? FilledButton.styleFrom(
+                  backgroundColor: p.bad, foregroundColor: onColor(p.bad))
+              : null,
           onPressed: () => Navigator.of(ctx).pop(true),
           child: Text(action),
         ),

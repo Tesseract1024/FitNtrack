@@ -10,14 +10,16 @@ import '../../auth/session_controller.dart';
 import 'progress_models.dart';
 import 'progress_providers.dart';
 
-Future<void> showDailyLogSheet(BuildContext context) => showModalBottomSheet<void>(
+Future<void> showDailyLogSheet(BuildContext context) =>
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => const _DailyLogSheet(),
     );
 
-Future<void> showMeasurementSheet(BuildContext context) => showModalBottomSheet<void>(
+Future<void> showMeasurementSheet(BuildContext context) =>
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -37,7 +39,8 @@ class _Num extends StatelessWidget {
       );
 }
 
-double? _d(TextEditingController c) => double.tryParse(c.text.trim().replaceAll(',', '.'));
+double? _d(TextEditingController c) =>
+    double.tryParse(c.text.trim().replaceAll(',', '.'));
 
 class _DailyLogSheet extends ConsumerStatefulWidget {
   const _DailyLogSheet();
@@ -46,7 +49,9 @@ class _DailyLogSheet extends ConsumerStatefulWidget {
 }
 
 class _DailyLogState extends ConsumerState<_DailyLogSheet> {
-  final _weight = TextEditingController(), _steps = TextEditingController(), _sleep = TextEditingController();
+  final _weight = TextEditingController(),
+      _steps = TextEditingController(),
+      _sleep = TextEditingController();
   int? _energy, _mood, _soreness;
   bool _busy = false;
   String? _error;
@@ -55,7 +60,8 @@ class _DailyLogState extends ConsumerState<_DailyLogSheet> {
   void initState() {
     super.initState();
     // Pre-fill with today's entry if there is one.
-    final logs = ref.read(dailyLogsProvider).asData?.value ?? const <DailyLog>[];
+    final logs =
+        ref.read(dailyLogsProvider).asData?.value ?? const <DailyLog>[];
     final today = dateOnly(DateTime.now());
     final t = logs.where((l) => l.date == today).firstOrNull;
     if (t != null) {
@@ -79,7 +85,8 @@ class _DailyLogState extends ConsumerState<_DailyLogSheet> {
   Future<void> _save() async {
     final body = <String, Object>{
       if (_d(_weight) != null) 'weightKg': _d(_weight)!,
-      if (int.tryParse(_steps.text.trim()) != null) 'steps': int.parse(_steps.text.trim()),
+      if (int.tryParse(_steps.text.trim()) != null)
+        'steps': int.parse(_steps.text.trim()),
       if (_d(_sleep) != null) 'sleepHours': _d(_sleep)!,
       if (_energy != null) 'energyLevel': _energy!,
       if (_mood != null) 'moodLevel': _mood!,
@@ -109,12 +116,16 @@ class _DailyLogState extends ConsumerState<_DailyLogSheet> {
     }
   }
 
-  Widget _level(String label, int? value, ValueChanged<int> on) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  Widget _level(String label, int? value, ValueChanged<int> on) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label, style: AppText.label),
         const SizedBox(height: 6),
         Wrap(spacing: 6, children: [
           for (var i = 1; i <= 5; i++)
-            ChoiceChip(label: Text('$i'), selected: value == i, onSelected: (_) => setState(() => on(i))),
+            ChoiceChip(
+                label: Text('$i'),
+                selected: value == i,
+                onSelected: (_) => setState(() => on(i))),
         ]),
         const SizedBox(height: 12),
       ]);
@@ -123,26 +134,36 @@ class _DailyLogState extends ConsumerState<_DailyLogSheet> {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+      padding: EdgeInsets.fromLTRB(
+          16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 16),
       child: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Today\'s log', style: AppText.title),
-          const SizedBox(height: 16),
-          _Num(_weight, 'Weight (kg)'),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(child: _Num(_steps, 'Steps', int: true)),
-            const SizedBox(width: 12),
-            Expanded(child: _Num(_sleep, 'Sleep (hours)')),
-          ]),
-          const SizedBox(height: 16),
-          _level('Energy (1 low, 5 high)', _energy, (v) => _energy = v),
-          _level('Mood (1 low, 5 high)', _mood, (v) => _mood = v),
-          _level('Soreness (1 none, 5 very sore)', _soreness, (v) => _soreness = v),
-          if (_error != null) Text(_error!, style: AppText.body.copyWith(color: p.bad)),
-          const SizedBox(height: 8),
-          SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _save, child: const Text('Save'))),
-        ]),
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Today\'s log', style: AppText.title),
+              const SizedBox(height: 16),
+              _Num(_weight, 'Weight (kg)'),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(child: _Num(_steps, 'Steps', int: true)),
+                const SizedBox(width: 12),
+                Expanded(child: _Num(_sleep, 'Sleep (hours)')),
+              ]),
+              const SizedBox(height: 16),
+              _level('Energy (1 low, 5 high)', _energy, (v) => _energy = v),
+              _level('Mood (1 low, 5 high)', _mood, (v) => _mood = v),
+              _level('Soreness (1 none, 5 very sore)', _soreness,
+                  (v) => _soreness = v),
+              if (_error != null)
+                Text(_error!, style: AppText.body.copyWith(color: p.bad)),
+              const SizedBox(height: 8),
+              SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                      onPressed: _busy ? null : _save,
+                      child: const Text('Save'))),
+            ]),
       ),
     );
   }
@@ -155,7 +176,9 @@ class _MeasurementSheet extends ConsumerStatefulWidget {
 }
 
 class _MeasurementState extends ConsumerState<_MeasurementSheet> {
-  final _c = {for (final k in Measurement.fields.keys) k: TextEditingController()};
+  final _c = {
+    for (final k in Measurement.fields.keys) k: TextEditingController()
+  };
   bool _busy = false;
   String? _error;
 
@@ -168,13 +191,16 @@ class _MeasurementState extends ConsumerState<_MeasurementSheet> {
   }
 
   Future<void> _save() async {
-    final body = <String, Object>{'measuredAt': formatApiDate(dateOnly(DateTime.now()))};
+    final body = <String, Object>{
+      'measuredAt': formatApiDate(dateOnly(DateTime.now()))
+    };
     for (final e in _c.entries) {
       final t = e.value.text.trim();
       if (t.isEmpty) continue;
       final v = double.tryParse(t.replaceAll(',', '.'));
       if (v == null) {
-        setState(() => _error = 'Check "${Measurement.fields[e.key]}": enter a number.');
+        setState(() =>
+            _error = 'Check "${Measurement.fields[e.key]}": enter a number.');
         return;
       }
       body[e.key] = v;
@@ -207,18 +233,31 @@ class _MeasurementState extends ConsumerState<_MeasurementSheet> {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+      padding: EdgeInsets.fromLTRB(
+          16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 16),
       child: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Add measurements', style: AppText.title),
-          const SizedBox(height: 4),
-          Text('Fill in only what you measured. Saved for today.', style: AppText.caption.copyWith(color: p.muted)),
-          const SizedBox(height: 16),
-          for (final k in Measurement.fields.keys) ...[_Num(_c[k]!, Measurement.fields[k]!), const SizedBox(height: 12)],
-          if (_error != null) Text(_error!, style: AppText.body.copyWith(color: p.bad)),
-          const SizedBox(height: 8),
-          SizedBox(width: double.infinity, child: FilledButton(onPressed: _busy ? null : _save, child: const Text('Save'))),
-        ]),
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Add measurements', style: AppText.title),
+              const SizedBox(height: 4),
+              Text('Fill in only what you measured. Saved for today.',
+                  style: AppText.caption.copyWith(color: p.muted)),
+              const SizedBox(height: 16),
+              for (final k in Measurement.fields.keys) ...[
+                _Num(_c[k]!, Measurement.fields[k]!),
+                const SizedBox(height: 12)
+              ],
+              if (_error != null)
+                Text(_error!, style: AppText.body.copyWith(color: p.bad)),
+              const SizedBox(height: 8),
+              SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                      onPressed: _busy ? null : _save,
+                      child: const Text('Save'))),
+            ]),
       ),
     );
   }

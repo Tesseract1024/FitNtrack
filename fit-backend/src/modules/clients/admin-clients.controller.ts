@@ -10,8 +10,10 @@ import {
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { Role } from '@prisma/client';
 import { AuthenticatedUser } from '@/common/auth/jwt-payload.interface';
 import { CurrentUser, RequestMetadata, ResponseMessage, Roles } from '@/common/decorators';
@@ -88,6 +90,34 @@ export class AdminClientsController {
   ) {
     await this.clients.remove(clientId, admin, meta);
     return null;
+  }
+
+  @Delete(':clientId/permanent')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Permanently delete a client and all their records from the database' })
+  @ResponseMessage('Client permanently deleted from database')
+  async permanentDelete(
+    @Param('clientId', ParseUUIDPipe) clientId: string,
+    @CurrentUser() admin: AuthenticatedUser,
+    @RequestMetadata() meta: RequestMeta,
+  ) {
+    await this.clients.permanentDelete(clientId, admin, meta);
+    return null;
+  }
+
+  @Get(':clientId/export')
+  @ApiOperation({ summary: 'Download all client data as PDF, Excel (.xlsx), Word (.docx), or CSV' })
+  async exportData(
+    @Param('clientId', ParseUUIDPipe) clientId: string,
+    @Query('format') format = 'pdf',
+    @CurrentUser() admin: AuthenticatedUser,
+    @RequestMetadata() meta: RequestMeta,
+    @Res() res: Response,
+  ) {
+    const file = await this.clients.exportData(clientId, format, admin, meta);
+    res.setHeader('Content-Type', file.contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${file.filename}"`);
+    res.send(file.buffer);
   }
 
   @Post(':clientId/suspend')

@@ -37,7 +37,9 @@ class StepsRing extends StatelessWidget {
             painter: _RingPainter(
               value: v,
               stroke: stroke,
-              track: p.brightness == Brightness.dark ? p.surfaceHigh : p.surfaceHigh,
+              track: p.brightness == Brightness.dark
+                  ? p.surfaceHigh
+                  : p.surfaceHigh,
               color: c,
             ),
             child: child == null ? null : Center(child: child),
@@ -54,13 +56,18 @@ class StepsRing extends StatelessWidget {
 }
 
 class _RingPainter extends CustomPainter {
-  _RingPainter({required this.value, required this.stroke, required this.track, required this.color});
+  _RingPainter(
+      {required this.value,
+      required this.stroke,
+      required this.track,
+      required this.color});
   final double value, stroke;
   final Color track, color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromLTWH(stroke / 2, stroke / 2, size.width - stroke, size.height - stroke);
+    final rect = Rect.fromLTWH(
+        stroke / 2, stroke / 2, size.width - stroke, size.height - stroke);
     final base = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
@@ -97,5 +104,8 @@ class _RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _RingPainter old) =>
-      old.value != value || old.color != color || old.track != track || old.stroke != stroke;
+      old.value != value ||
+      old.color != color ||
+      old.track != track ||
+      old.stroke != stroke;
 }

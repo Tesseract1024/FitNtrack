@@ -24,7 +24,8 @@ class WorkoutPlayerScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ws = ref.watch(workoutControllerProvider);
 
-    ref.listen<String?>(workoutControllerProvider.select((s) => s?.message), (_, msg) {
+    ref.listen<String?>(workoutControllerProvider.select((s) => s?.message),
+        (_, msg) {
       if (msg == null) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
       ref.read(workoutControllerProvider.notifier).clearMessage();
@@ -36,10 +37,14 @@ class WorkoutPlayerScreen extends ConsumerWidget {
         appBar: AppBar(),
         body: today.when(
           loading: () => const _PlayerSkeleton(),
-          error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(todayProvider)),
+          error: (e, _) =>
+              ErrorView(error: e, onRetry: () => ref.invalidate(todayProvider)),
           data: (c) {
             if (c.value.programDay == null || c.value.isRestDay) {
-              return const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('There is no workout planned for today.')));
+              return const Center(
+                  child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text('There is no workout planned for today.')));
             }
             WidgetsBinding.instance.addPostFrameCallback((_) {
               ref.read(workoutControllerProvider.notifier).load(c.value);
@@ -126,7 +131,8 @@ class _PlayerState extends ConsumerState<_Player> {
         builder: (ctx) => AlertDialog(
           content: const Text('Workout saved successfully.'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Ok')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('Ok')),
           ],
         ),
       );
@@ -141,15 +147,21 @@ class _PlayerState extends ConsumerState<_Player> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Skip this workout?'),
-        content: const Text('It will be marked as skipped for today. Your coach will see that.'),
+        content: const Text(
+            'It will be marked as skipped for today. Your coach will see that.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep training')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Skip workout')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Keep training')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Skip workout')),
         ],
       ),
     );
     if (ok != true) return;
-    final done = await ref.read(workoutControllerProvider.notifier).skipWorkout();
+    final done =
+        await ref.read(workoutControllerProvider.notifier).skipWorkout();
     if (done && context.mounted) {
       ref.read(restTimerProvider.notifier).stop();
       context.go(homeLocation(ref.read(sessionProvider)));
@@ -171,7 +183,10 @@ class _PlayerState extends ConsumerState<_Player> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: Text(day.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.subtitle),
+        title: Text(day.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.subtitle),
         actions: [
           Container(
             margin: const EdgeInsets.symmetric(vertical: 8),
@@ -197,7 +212,10 @@ class _PlayerState extends ConsumerState<_Player> {
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                 tooltip: _paused ? 'Resume timer' : 'Pause timer',
-                icon: Icon(_paused ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 18, color: p.action),
+                icon: Icon(
+                    _paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                    size: 18,
+                    color: p.action),
                 onPressed: () => setState(() => _paused = !_paused),
               ),
             ]),
@@ -205,14 +223,17 @@ class _PlayerState extends ConsumerState<_Player> {
           IconButton(
             tooltip: 'Report discomfort',
             icon: const Icon(Icons.healing_outlined),
-            onPressed: () => showPainReportSheet(context, sessionId: state.sessionRef),
+            onPressed: () =>
+                showPainReportSheet(context, sessionId: state.sessionRef),
           ),
           PopupMenuButton<String>(
             tooltip: 'More',
             onSelected: (v) {
               if (v == 'skip') _skip(context, ref);
             },
-            itemBuilder: (_) => const [PopupMenuItem(value: 'skip', child: Text('Skip this workout'))],
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'skip', child: Text('Skip this workout'))
+            ],
           ),
         ],
       ),
@@ -221,14 +242,17 @@ class _PlayerState extends ConsumerState<_Player> {
           if (state.queued)
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: NoticeBar(text: 'Saved on this phone. It will sync when you are back online.'),
+              child: NoticeBar(
+                  text:
+                      'Saved on this phone. It will sync when you are back online.'),
             ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
               children: [
                 if (day.notes != null && day.notes!.trim().isNotEmpty) ...[
-                  Text(day.notes!, style: AppText.body.copyWith(color: p.muted)),
+                  Text(day.notes!,
+                      style: AppText.body.copyWith(color: p.muted)),
                   const SizedBox(height: 12),
                 ],
                 for (final ex in day.exercises) ...[
@@ -236,10 +260,12 @@ class _PlayerState extends ConsumerState<_Player> {
                   const SizedBox(height: 8),
                   for (final i in byExercise[ex.exerciseId] ?? const <int>[])
                     SetRowTile(
-                      key: ValueKey('${ex.exerciseId}#${state.rows[i].setNumber}'),
+                      key: ValueKey(
+                          '${ex.exerciseId}#${state.rows[i].setNumber}'),
                       row: state.rows[i],
                       exerciseName: ex.exercise.name,
-                      previousText: _previousText(state.today, ex.exerciseId, state.rows[i].setNumber),
+                      previousText: _previousText(
+                          state.today, ex.exerciseId, state.rows[i].setNumber),
                       onWeight: (v) => ctl.setWeight(i, v),
                       onReps: (v) => ctl.setReps(i, v),
                       onRpe: (v) => ctl.setRpe(i, v),
@@ -281,9 +307,14 @@ class _PlayerState extends ConsumerState<_Player> {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
-                    onPressed: state.finishing || state.doneCount == 0 ? null : () => _finish(context, ref),
+                    onPressed: state.finishing || state.doneCount == 0
+                        ? null
+                        : () => _finish(context, ref),
                     child: state.finishing
-                        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2.5))
                         : Text(state.doneCount == 0
                             ? 'Complete a set to finish'
                             : 'Complete Workout · ${state.doneCount}/${state.rows.length} sets'),
@@ -300,7 +331,8 @@ class _PlayerState extends ConsumerState<_Player> {
   String? _previousText(TodayData t, String exerciseId, int setNumber) {
     final prev = t.previous[exerciseId];
     if (prev == null || prev.sets.isEmpty) return null;
-    final s = prev.sets.where((e) => e.setNumber == setNumber).firstOrNull ?? prev.sets.last;
+    final s = prev.sets.where((e) => e.setNumber == setNumber).firstOrNull ??
+        prev.sets.last;
     if (s.weightKg == null && s.reps == null) return null;
     final w = s.weightKg == null ? '' : '${formatKg(s.weightKg)} kg';
     final r = s.reps == null ? '' : '${s.reps} reps';
@@ -324,26 +356,37 @@ class _ExerciseHeader extends StatelessWidget {
     ];
     return InkWell(
       borderRadius: BorderRadius.circular(12),
-      onTap: () => context.push('/client/exercise/${ex.exerciseId}', extra: ex.exercise),
+      onTap: () =>
+          context.push('/client/exercise/${ex.exerciseId}', extra: ex.exercise),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
           children: [
-            ExerciseThumb(url: ex.exercise.thumbnailUrl, heroTag: 'ex-${ex.exerciseId}', showPlay: ex.exercise.demoUrl != null),
+            ExerciseThumb(
+                url: ex.exercise.thumbnailUrl,
+                heroTag: 'ex-${ex.exerciseId}',
+                showPlay: ex.exercise.demoUrl != null),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if (ex.supersetGroup != null && ex.supersetGroup!.isNotEmpty)
-                  Text('Superset ${ex.supersetGroup}', style: AppText.caption.copyWith(color: p.celebrate, fontWeight: FontWeight.w700)),
-                Text(ex.exercise.name, style: AppText.subtitle),
-                const SizedBox(height: 2),
-                Text(bits.join('  ·  '), style: AppText.caption.copyWith(color: p.muted)),
-                if (ex.notes != null && ex.notes!.trim().isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(ex.notes!, style: AppText.caption.copyWith(color: p.text)),
-                  ),
-              ]),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (ex.supersetGroup != null &&
+                        ex.supersetGroup!.isNotEmpty)
+                      Text('Superset ${ex.supersetGroup}',
+                          style: AppText.caption.copyWith(
+                              color: p.celebrate, fontWeight: FontWeight.w700)),
+                    Text(ex.exercise.name, style: AppText.subtitle),
+                    const SizedBox(height: 2),
+                    Text(bits.join('  ·  '),
+                        style: AppText.caption.copyWith(color: p.muted)),
+                    if (ex.notes != null && ex.notes!.trim().isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(ex.notes!,
+                            style: AppText.caption.copyWith(color: p.text)),
+                      ),
+                  ]),
             ),
             Icon(Icons.chevron_right_rounded, color: p.muted),
           ],
@@ -380,7 +423,9 @@ class _ElapsedState extends State<_Elapsed> {
   Widget build(BuildContext context) {
     final d = DateTime.now().difference(widget.startedAt);
     return Text(formatDuration(d.isNegative ? Duration.zero : d),
-        style: AppText.caption.copyWith(color: context.palette.muted, fontFeatures: const [FontFeature.tabularFigures()]));
+        style: AppText.caption.copyWith(
+            color: context.palette.muted,
+            fontFeatures: const [FontFeature.tabularFigures()]));
   }
 }
 
@@ -392,7 +437,8 @@ class _FinishChoice {
 }
 
 class _FinishSheet extends StatefulWidget {
-  const _FinishSheet({required this.sets, required this.total, required this.defaultMinutes});
+  const _FinishSheet(
+      {required this.sets, required this.total, required this.defaultMinutes});
   final int sets, total, defaultMinutes;
   @override
   State<_FinishSheet> createState() => _FinishSheetState();
@@ -401,7 +447,8 @@ class _FinishSheet extends StatefulWidget {
 class _FinishSheetState extends State<_FinishSheet> {
   late int _minutes = widget.defaultMinutes;
   bool _editingTime = false;
-  late final _timeCtrl = TextEditingController(text: '${widget.defaultMinutes}');
+  late final _timeCtrl =
+      TextEditingController(text: '${widget.defaultMinutes}');
   double _rating = 3;
   final _notes = TextEditingController();
 
@@ -437,178 +484,211 @@ class _FinishSheetState extends State<_FinishSheet> {
     final activeColor = _fireColor(level, p);
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.viewInsetsOf(context).bottom + 16),
+        padding: EdgeInsets.fromLTRB(
+            16, 16, 16, MediaQuery.viewInsetsOf(context).bottom + 16),
         child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Workout Completed!', style: AppText.title),
-            const SizedBox(height: 4),
-            Text('Check your results here: ${widget.sets} of ${widget.total} sets logged.', style: AppText.caption.copyWith(color: p.muted)),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: p.surfaceHigh,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: p.line),
-              ),
-              child: Row(children: [
-                Text('Workout Time:', style: AppText.bodyStrong),
-                const Spacer(),
-                if (_editingTime) ...[
-                  SizedBox(
-                    width: 68,
-                    child: TextField(
-                      controller: _timeCtrl,
-                      keyboardType: TextInputType.number,
-                      textAlign: TextAlign.center,
-                      decoration: const InputDecoration(isDense: true, contentPadding: EdgeInsets.symmetric(vertical: 6, horizontal: 6)),
-                      onChanged: (v) {
-                        final parsed = int.tryParse(v);
-                        if (parsed != null && parsed >= 1 && parsed <= 600) {
-                          setState(() => _minutes = parsed);
-                        }
-                      },
-                    ),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Workout Completed!', style: AppText.title),
+                const SizedBox(height: 4),
+                Text(
+                    'Check your results here: ${widget.sets} of ${widget.total} sets logged.',
+                    style: AppText.caption.copyWith(color: p.muted)),
+                const SizedBox(height: 16),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: p.surfaceHigh,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: p.line),
                   ),
-                  const SizedBox(width: 6),
-                  Text('min', style: AppText.caption),
-                  IconButton(
-                    icon: const Icon(Icons.check_rounded, size: 18),
-                    onPressed: () => setState(() => _editingTime = false),
+                  child: Row(children: [
+                    Text('Workout Time:', style: AppText.bodyStrong),
+                    const Spacer(),
+                    if (_editingTime) ...[
+                      SizedBox(
+                        width: 68,
+                        child: TextField(
+                          controller: _timeCtrl,
+                          keyboardType: TextInputType.number,
+                          textAlign: TextAlign.center,
+                          decoration: const InputDecoration(
+                              isDense: true,
+                              contentPadding: EdgeInsets.symmetric(
+                                  vertical: 6, horizontal: 6)),
+                          onChanged: (v) {
+                            final parsed = int.tryParse(v);
+                            if (parsed != null &&
+                                parsed >= 1 &&
+                                parsed <= 600) {
+                              setState(() => _minutes = parsed);
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text('min', style: AppText.caption),
+                      IconButton(
+                        icon: const Icon(Icons.check_rounded, size: 18),
+                        onPressed: () => setState(() => _editingTime = false),
+                      ),
+                    ] else ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: p.surface,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: p.line),
+                        ),
+                        child: Text('$_minutes m', style: AppText.bodyStrong),
+                      ),
+                      IconButton(
+                        tooltip: 'Edit workout time',
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        onPressed: () => setState(() => _editingTime = true),
+                      ),
+                    ],
+                  ]),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                  decoration: BoxDecoration(
+                    color: p.surfaceHigh,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: p.line),
                   ),
-                ] else ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: p.surface,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: p.line),
-                    ),
-                    child: Text('$_minutes m', style: AppText.bodyStrong),
-                  ),
-                  IconButton(
-                    tooltip: 'Edit workout time',
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    onPressed: () => setState(() => _editingTime = true),
-                  ),
-                ],
-              ]),
-            ),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-              decoration: BoxDecoration(
-                color: p.surfaceHigh,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: p.line),
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Expanded(child: Text('How hard was this workout?', style: AppText.bodyStrong)),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: activeColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      '${current.$2} $level/5 · $levelLabel',
-                      style: AppText.caption.copyWith(fontWeight: FontWeight.w700, color: activeColor),
-                    ),
-                  ),
-                ]),
-                const SizedBox(height: 12),
-                Row(children: [
-                  for (final entry in _levels) ...[
-                    if (entry.$1 > 1) const SizedBox(width: 6),
-                    Expanded(
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () {
-                          Haptics.tap();
-                          setState(() => _rating = entry.$1.toDouble());
-                        },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 160),
-                          height: 68,
-                          decoration: BoxDecoration(
-                            color: entry.$1 == level
-                                ? activeColor.withValues(alpha: 0.14)
-                                : p.surface,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: entry.$1 == level ? activeColor : p.line,
-                              width: entry.$1 == level ? 1.5 : 1,
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          Expanded(
+                              child: Text('How hard was this workout?',
+                                  style: AppText.bodyStrong)),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: activeColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              '${current.$2} $level/5 · $levelLabel',
+                              style: AppText.caption.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: activeColor),
                             ),
                           ),
-                          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                            Text(entry.$2, style: const TextStyle(fontSize: 22)),
-                            const SizedBox(height: 4),
-                            Text(
-                              entry.$3,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppText.caption.copyWith(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                color: entry.$1 == level ? activeColor : p.muted,
+                        ]),
+                        const SizedBox(height: 12),
+                        Row(children: [
+                          for (final entry in _levels) ...[
+                            if (entry.$1 > 1) const SizedBox(width: 6),
+                            Expanded(
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(14),
+                                onTap: () {
+                                  Haptics.tap();
+                                  setState(() => _rating = entry.$1.toDouble());
+                                },
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 160),
+                                  height: 68,
+                                  decoration: BoxDecoration(
+                                    color: entry.$1 == level
+                                        ? activeColor.withValues(alpha: 0.14)
+                                        : p.surface,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: entry.$1 == level
+                                          ? activeColor
+                                          : p.line,
+                                      width: entry.$1 == level ? 1.5 : 1,
+                                    ),
+                                  ),
+                                  child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Text(entry.$2,
+                                            style:
+                                                const TextStyle(fontSize: 22)),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          entry.$3,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppText.caption.copyWith(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: entry.$1 == level
+                                                ? activeColor
+                                                : p.muted,
+                                          ),
+                                        ),
+                                      ]),
+                                ),
                               ),
                             ),
-                          ]),
+                          ],
+                        ]),
+                        const SizedBox(height: 10),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: Container(
+                            height: 6,
+                            color: p.line,
+                            alignment: Alignment.centerLeft,
+                            child: FractionallySizedBox(
+                              widthFactor: level / 5,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                      colors: [p.good, p.due, p.bad]),
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ],
-                ]),
-                const SizedBox(height: 10),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: Container(
-                    height: 6,
-                    color: p.line,
-                    alignment: Alignment.centerLeft,
-                    child: FractionallySizedBox(
-                      widthFactor: level / 5,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(colors: [p.good, p.due, p.bad]),
-                        ),
-                      ),
-                    ),
+                        const SizedBox(height: 8),
+                        Text(current.$4,
+                            style: AppText.caption
+                                .copyWith(color: p.muted, fontSize: 12)),
+                      ]),
+                ),
+                const SizedBox(height: 14),
+                Text('Other:', style: AppText.label),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: _notes,
+                  maxLines: 3,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    hintText: 'Add note for your coach…',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(
+                        context, _FinishChoice(_minutes, level, _notes.text)),
+                    child: const Text('Finish workout'),
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(current.$4, style: AppText.caption.copyWith(color: p.muted, fontSize: 12)),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cancel, go back'),
+                  ),
+                ),
               ]),
-            ),
-            const SizedBox(height: 14),
-            Text('Other:', style: AppText.label),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _notes,
-              maxLines: 3,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                hintText: 'Add note for your coach…',
-              ),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => Navigator.pop(context, _FinishChoice(_minutes, level, _notes.text)),
-                child: const Text('Finish workout'),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel, go back'),
-              ),
-            ),
-          ]),
         ),
       ),
     );

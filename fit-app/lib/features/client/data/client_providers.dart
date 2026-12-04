@@ -12,7 +12,8 @@ final localStoreProvider = Provider<LocalStore>((ref) => PrefsLocalStore());
 /// Rebuilt whenever the effective user changes (client <-> coach acting as client),
 /// so cached data and the write queue can never leak between people.
 final clientRepoProvider = Provider<ClientRepository>((ref) {
-  final who = ref.watch(sessionProvider.select((s) => (s.user?.id ?? '', s.isImpersonating)));
+  final who = ref.watch(
+      sessionProvider.select((s) => (s.user?.id ?? '', s.isImpersonating)));
   return ClientRepository(
     api: ref.watch(apiProvider),
     store: ref.watch(localStoreProvider),
@@ -30,7 +31,8 @@ final programProvider = FutureProvider.autoDispose<Cached<ProgramData?>>((ref) {
 });
 
 /// 5 weeks back to 1 week ahead: feeds the streak, the week strip and the Workouts tab.
-final scheduleProvider = FutureProvider.autoDispose<Cached<List<ScheduleEntry>>>((ref) {
+final scheduleProvider =
+    FutureProvider.autoDispose<Cached<List<ScheduleEntry>>>((ref) {
   final today = dateOnly(DateTime.now());
   return ref.watch(clientRepoProvider).schedule(
         today.subtract(const Duration(days: 34)),

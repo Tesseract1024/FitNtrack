@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
+import { useState } from 'react';
 import { WeekPips } from '@/components/chart';
 import { Avatar, Chip, Empty, ErrorNote, LoadingRows, PageHeader, Plate, type Tone } from '@/components/ui';
 import { get } from '@/lib/api';
@@ -101,7 +102,15 @@ const ICON: Record<ActivityEvent['type'], Tone> = {
 export default function TodayPage() {
   const overview = useQuery({ queryKey: ['overview'], queryFn: () => get<Overview>('admin/dashboard/overview'), refetchInterval: 60_000 });
   const feed = useQuery({ queryKey: ['activity'], queryFn: () => get<ActivityEvent[]>('admin/dashboard/activity', { limit: 25 }), refetchInterval: 60_000 });
+  const [feedFilter, setFeedFilter] = useState<'all' | 'workout' | 'checkin' | 'log'>('all');
   const o = overview.data;
+
+  const filteredFeed = (feed.data ?? []).filter((e) => {
+    if (feedFilter === 'all') return true;
+    if (feedFilter === 'workout') return e.type === 'workout_completed';
+    if (feedFilter === 'checkin') return e.type === 'checkin_submitted';
+    return e.type === 'daily_log' || e.type === 'photo_uploaded';
+  });
 
   return (
     <>
@@ -218,20 +227,60 @@ export default function TodayPage() {
             <span className="inline-flex items-center gap-1.5"><Plate tone="yellow" className="!h-3" /> Check-in due or no log today</span>
             <span className="inline-flex items-center gap-1.5"><Plate tone="red" className="!h-3" /> Quiet for 3 days or more</span>
           </p>
+
+          <div className="mt-6 grid gap-3 sm:grid-cols-3">
+            <Link href="/tracker" className="panel block p-4 transition-colors hover:border-blue/40 hover:bg-surface">
+              <p className="text-xs font-bold uppercase tracking-wider text-ink-3">Analytics</p>
+              <p className="mt-1 font-bold text-ink">Client Tracker</p>
+              <p className="faint mt-0.5 text-xs">1RM trends, adherence &amp; plateaus</p>
+            </Link>
+            <Link href="/programs" className="panel block p-4 transition-colors hover:border-blue/40 hover:bg-surface">
+              <p className="text-xs font-bold uppercase tracking-wider text-ink-3">Programming</p>
+              <p className="mt-1 font-bold text-ink">Workout Programs</p>
+              <p className="faint mt-0.5 text-xs">Build splits &amp; assign templates</p>
+            </Link>
+            <Link href="/messages" className="panel block p-4 transition-colors hover:border-blue/40 hover:bg-surface">
+              <p className="text-xs font-bold uppercase tracking-wider text-ink-3">Coaching</p>
+              <p className="mt-1 font-bold text-ink">Client Messages</p>
+              <p className="faint mt-0.5 text-xs">Reply to logs &amp; check-ins</p>
+            </Link>
+          </div>
         </section>
 
         <section aria-labelledby="feed">
-          <h2 id="feed" className="section-title mb-3">Recent activity</h2>
-          <div className="panel p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 id="feed" className="section-title">Recent activity</h2>
+            <div className="flex flex-wrap gap-1" role="group" aria-label="Filter recent activity">
+              {([
+                { id: 'all', label: 'All' },
+                { id: 'workout', label: 'Workouts' },
+                { id: 'checkin', label: 'Check-ins' },
+                { id: 'log', label: 'Logs' },
+              ] as const).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={feedFilter === f.id}
+                  onClick={() => setFeedFilter(f.id)}
+                  className={`btn btn-sm !min-h-7 !px-2.5 !py-1 text-xs ${feedFilter === f.id ? 'btn-primary' : 'btn-quiet'}`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="panel max-h-[27rem] overflow-y-auto p-4">
             {feed.isLoading ? (
               <LoadingRows rows={6} />
             ) : feed.isError ? (
               <ErrorNote error={feed.error} retry={() => feed.refetch()} />
-            ) : feed.data && feed.data.length === 0 ? (
-              <p className="muted py-6 text-center text-sm">When clients train, check in or log, it shows up here.</p>
+            ) : filteredFeed.length === 0 ? (
+              <p className="muted py-6 text-center text-sm">
+                {feedFilter === 'all' ? 'When clients train, check in or log, it shows up here.' : 'No activity in this filter yet.'}
+              </p>
             ) : (
               <ol className="divide-y divide-rule">
-                {feed.data?.map((e, i) => (
+                {filteredFeed.map((e, i) => (
                   <li key={`${e.type}-${e.entityId}-${i}`} className="flex gap-3 py-3 first:pt-0 last:pb-0">
                     <Plate tone={ICON[e.type]} className="mt-0.5 !h-5" />
                     <div className="min-w-0 flex-1">

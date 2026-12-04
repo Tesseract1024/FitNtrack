@@ -23,7 +23,8 @@ const kDefaultWaterGoal = 3.0;
 double roundToStep(double v) => (v / kWaterStep).round() * kWaterStep;
 
 /// "2", "2.5" - no trailing ".0".
-String formatLiters(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+String formatLiters(double v) =>
+    v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
 
 class WaterState {
   const WaterState({
@@ -44,10 +45,11 @@ class WaterState {
   final bool loading, loaded, saving;
   final String? error;
 
-  double get progress => goal <= 0 ? 0 : (liters / goal).clamp(0.0, 1.0).toDouble();
+  double get progress =>
+      goal <= 0 ? 0 : (liters / goal).clamp(0.0, 1.0).toDouble();
   bool get reached => loaded && liters >= goal;
   double get remaining => math.max(0, goal - liters).toDouble();
-  bool get canAdd => loaded && liters + kWaterStep <= kWaterMax + 1e-9;
+  bool get canAdd => loaded && liters + kWaterStep <= goal + 1e-9;
   bool get canRemove => loaded && liters >= kWaterStep - 1e-9;
 
   WaterState copyWith({
@@ -70,7 +72,8 @@ class WaterState {
       );
 }
 
-final waterProvider = NotifierProvider<WaterController, WaterState>(WaterController.new);
+final waterProvider =
+    NotifierProvider<WaterController, WaterState>(WaterController.new);
 
 /// Today's water, stored in the daily log (`waterLiters`).
 ///
@@ -109,22 +112,31 @@ class WaterController extends Notifier<WaterState> {
     final prev = state;
     // Same day and already known: keep showing it (and keep the buttons on) while refreshing.
     final keep = prev.loaded && prev.day == day;
-    state = keep ? prev.copyWith(loading: true, clearError: true) : WaterState(day: day, goal: prev.goal);
+    state = keep
+        ? prev.copyWith(loading: true, clearError: true)
+        : WaterState(day: day, goal: prev.goal);
     final goal = await _readGoal();
     if (!ref.mounted || gen != _gen) return;
     try {
       final d = formatApiDate(day);
-      final r = await ref.read(apiProvider).get('/me/daily-logs', query: {'from': d, 'to': d});
+      final r = await ref
+          .read(apiProvider)
+          .get('/me/daily-logs', query: {'from': d, 'to': d});
       if (!ref.mounted || gen != _gen) return;
-      final log = jlist(r.data).where((l) => (js(l['logDate']) ?? '').startsWith(d)).firstOrNull;
+      final log = jlist(r.data)
+          .where((l) => (js(l['logDate']) ?? '').startsWith(d))
+          .firstOrNull;
       _saved = roundToStep(jd(log?['waterLiters']) ?? 0);
-      state = WaterState(day: day, liters: _saved, goal: goal, loading: false, loaded: true);
+      state = WaterState(
+          day: day, liters: _saved, goal: goal, loading: false, loaded: true);
     } catch (e) {
       if (!ref.mounted || gen != _gen) return;
       final msg = ApiException.wrap(e).message;
       state = keep
-          ? state.copyWith(goal: goal, loading: false, error: "Couldn't refresh. $msg")
-          : WaterState(day: day, goal: goal, loading: false, loaded: false, error: msg);
+          ? state.copyWith(
+              goal: goal, loading: false, error: "Couldn't refresh. $msg")
+          : WaterState(
+              day: day, goal: goal, loading: false, loaded: false, error: msg);
     }
   }
 
@@ -142,11 +154,14 @@ class WaterController extends Notifier<WaterState> {
       return;
     }
 
-    final next = roundToStep((s.liters + delta).clamp(0.0, kWaterMax).toDouble());
+    if (delta > 0 && s.liters >= s.goal - 1e-9) return;
+    final upper = delta > 0 ? s.goal : kWaterMax;
+    final next = roundToStep((s.liters + delta).clamp(0.0, upper).toDouble());
     if (next == s.liters) return;
     state = s.copyWith(liters: next, saving: true, clearError: true);
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 600), () => _save(next, s.day));
+    _debounce =
+        Timer(const Duration(milliseconds: 600), () => _save(next, s.day));
   }
 
   Future<void> _save(double value, DateTime day) async {

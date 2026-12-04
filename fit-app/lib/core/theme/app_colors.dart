@@ -5,37 +5,37 @@ import 'package:flutter/material.dart';
 class AppColors {
   const AppColors._();
 
-  // Ink and paper: a deep navy ink on cool white, like a printed training card.
-  static const ink = Color(0xFF0F1A2C);
-  static const paper = Color(0xFFF3F5F8);
+  // Ink and paper: deep obsidian ink on warm stone off-white (matches Fit N Track web).
+  static const ink = Color(0xFF111315);
+  static const paper = Color(0xFFF6F5F2);
   static const white = Color(0xFFFFFFFF);
-  // Cobalt is the one action colour. Everything else is status.
-  static const action = Color(0xFF2250D9);
-  static const green = Color(0xFF14804F);
-  static const amber = Color(0xFFE2A008);
-  static const red = Color(0xFFD03A2B);
-  static const coral = Color(0xFFEC6A3C);
+  // Signature athletic burnt orange action colour; everything else stays restrained.
+  static const action = Color(0xFFE04F26);
+  static const green = Color(0xFF16804A);
+  static const amber = Color(0xFFD97706);
+  static const red = Color(0xFFDC2626);
+  static const coral = Color(0xFFE04F26);
 
-  // Water: a clear sky blue, distinct from cobalt.
-  static const water = Color(0xFF1570EF);
-  static const waterSoft = Color(0xFF84C5FF);
+  // Water: refined deep ocean-teal & crisp ice-cyan highlight (not neon).
+  static const water = Color(0xFF0E7490);
+  static const waterSoft = Color(0xFF38BDF8);
 
   // Amber is too light for text on white; use this for amber *text*.
-  static const amberText = Color(0xFF8A5A00);
+  static const amberText = Color(0xFF92400E);
 
   // Dark mode.
-  static const darkBg = Color(0xFF0A1019);
-  static const darkSurface = Color(0xFF131B28);
-  static const darkSurfaceHigh = Color(0xFF1C2636);
-  static const darkText = Color(0xFFEEF2F7);
-  static const darkMuted = Color(0xFF9AA6B8);
-  static const darkAction = Color(0xFF7D9CFF);
-  static const darkGreen = Color(0xFF4CC58C);
-  static const darkAmber = Color(0xFFF5B83D);
-  static const darkRed = Color(0xFFFF7B6E);
-  static const darkCoral = Color(0xFFFF8E63);
-  static const darkWater = Color(0xFF5CB4FF);
-  static const darkWaterSoft = Color(0xFF235A9E);
+  static const darkBg = Color(0xFF0C0E10);
+  static const darkSurface = Color(0xFF15181C);
+  static const darkSurfaceHigh = Color(0xFF1F242A);
+  static const darkText = Color(0xFFF3F4F6);
+  static const darkMuted = Color(0xFF9CA3AF);
+  static const darkAction = Color(0xFFFF6B3D);
+  static const darkGreen = Color(0xFF34D399);
+  static const darkAmber = Color(0xFFFBBF24);
+  static const darkRed = Color(0xFFF87171);
+  static const darkCoral = Color(0xFFFF6B3D);
+  static const darkWater = Color(0xFF38BDF8);
+  static const darkWaterSoft = Color(0xFF0C4A6E);
 }
 
 /// Colours that depend on light/dark, read with `context.palette`.
@@ -71,10 +71,10 @@ class AppPalette {
   static const light = AppPalette(
     bg: AppColors.paper,
     surface: AppColors.white,
-    surfaceHigh: Color(0xFFEDF0F4),
+    surfaceHigh: Color(0xFFEFEDE8),
     text: AppColors.ink,
-    muted: Color(0xFF5F6B7D),
-    line: Color(0xFFE2E6EC),
+    muted: Color(0xFF6B7280),
+    line: Color(0xFFE5E3DD),
     action: AppColors.action,
     onAction: AppColors.white,
     good: AppColors.green,
@@ -93,7 +93,7 @@ class AppPalette {
     surfaceHigh: AppColors.darkSurfaceHigh,
     text: AppColors.darkText,
     muted: AppColors.darkMuted,
-    line: Color(0xFF253043),
+    line: Color(0xFF232830),
     action: AppColors.darkAction,
     onAction: AppColors.darkBg,
     good: AppColors.darkGreen,
@@ -108,6 +108,7 @@ class AppPalette {
 }
 
 extension PaletteX on BuildContext {
-  AppPalette get palette =>
-      Theme.of(this).brightness == Brightness.dark ? AppPalette.dark : AppPalette.light;
+  AppPalette get palette => Theme.of(this).brightness == Brightness.dark
+      ? AppPalette.dark
+      : AppPalette.light;
 }

@@ -13,7 +13,21 @@ import { MUSCLE_GROUPS, type Exercise, type ExerciseFile } from '@/lib/types';
 import { youtubeId } from '@/lib/youtube';
 
 type Mode = 'detailed' | 'file';
-const blank = { name: '', muscleGroup: 'OTHER', equipment: '', videoUrl: '', description: '', instructions: '', tags: '' };
+const CUSTOM_MUSCLE_PREFIX = 'muscle:';
+const blank = { name: '', muscleGroup: 'OTHER', customMuscleGroup: '', equipment: '', videoUrl: '', description: '', instructions: '', tags: '' };
+
+function customMuscleFromTags(tags: string[]): string {
+  const found = tags.find((t) => t.startsWith(CUSTOM_MUSCLE_PREFIX));
+  return found ? found.slice(CUSTOM_MUSCLE_PREFIX.length) : '';
+}
+
+function displayMuscleGroup(e: Pick<Exercise, 'muscleGroup' | 'tags'>): string {
+  if (e.muscleGroup === 'OTHER') {
+    const custom = customMuscleFromTags(e.tags);
+    if (custom) return custom;
+  }
+  return titleCase(e.muscleGroup);
+}
 
 function FileIcon({ kind }: { kind: 'pdf' | 'spreadsheet' }) {
   return (
@@ -115,7 +129,20 @@ function ExerciseSheet({ exercise, mode, open, onClose }: { exercise: Exercise |
 
   useEffect(() => {
     if (!open) return;
-    setF(exercise ? { name: exercise.name, muscleGroup: exercise.muscleGroup, equipment: exercise.equipment ?? '', videoUrl: exercise.videoUrl ?? '', description: exercise.description ?? '', instructions: exercise.instructions ?? '', tags: exercise.tags.join(', ') } : blank);
+    setF(
+      exercise
+        ? {
+            name: exercise.name,
+            muscleGroup: exercise.muscleGroup,
+            customMuscleGroup: customMuscleFromTags(exercise.tags),
+            equipment: exercise.equipment ?? '',
+            videoUrl: exercise.videoUrl ?? '',
+            description: exercise.description ?? '',
+            instructions: exercise.instructions ?? '',
+            tags: exercise.tags.filter((t) => !t.startsWith(CUSTOM_MUSCLE_PREFIX)).join(', '),
+          }
+        : blank,
+    );
     setAttachment(undefined);
   }, [open, exercise]);
 
@@ -127,10 +154,25 @@ function ExerciseSheet({ exercise, mode, open, onClose }: { exercise: Exercise |
 
   const save = useMutation({
     mutationFn: () => {
+      const userTags = f.tags
+        .split(',')
+        .map((t) => t.trim())
+        .filter((t) => t && !t.startsWith(CUSTOM_MUSCLE_PREFIX));
+      const customTag =
+        f.muscleGroup === 'OTHER' && f.customMuscleGroup.trim()
+          ? [`${CUSTOM_MUSCLE_PREFIX}${f.customMuscleGroup.trim().slice(0, 23)}`]
+          : [];
+      const mergedTags = [...customTag, ...userTags].slice(0, 10);
       const body = {
-        name: f.name.trim(), muscleGroup: f.muscleGroup,
-        equipment: f.equipment.trim() || undefined, description: f.description.trim() || undefined,
-        ...(mode === 'detailed' ? { instructions: f.instructions.trim() || undefined, videoUrl: f.videoUrl.trim() || undefined, tags: f.tags.split(',').map((t) => t.trim()).filter(Boolean).slice(0, 10) } : {}),
+        name: f.name.trim(),
+        muscleGroup: f.muscleGroup,
+        equipment: f.equipment.trim() || undefined,
+        description: f.description.trim() || undefined,
+        ...(mode === 'detailed'
+          ? { instructions: f.instructions.trim() || undefined, videoUrl: f.videoUrl.trim() || undefined, tags: mergedTags }
+          : customTag.length > 0 || (exercise && exercise.tags.some((t) => t.startsWith(CUSTOM_MUSCLE_PREFIX)))
+            ? { tags: mergedTags }
+            : {}),
         ...(attachment !== undefined ? { attachment } : {}),
       };
       return exercise ? patch(`admin/exercises/${exercise.id}`, body) : post('admin/exercises', body);
@@ -162,6 +204,11 @@ function ExerciseSheet({ exercise, mode, open, onClose }: { exercise: Exercise |
               <Field label="Main muscle group"><select className="input" value={f.muscleGroup} onChange={set('muscleGroup')}>{MUSCLE_GROUPS.map((m) => <option key={m} value={m}>{titleCase(m)}</option>)}</select></Field>
               <Field label="Equipment" hint="Optional"><input className="input" value={f.equipment} onChange={set('equipment')} /></Field>
             </div>
+            {f.muscleGroup === 'OTHER' ? (
+              <Field label="Custom muscle group" hint="Optional name shown for this exercise">
+                <input className="input" maxLength={23} placeholder="e.g. Hip flexors, Traps, Neck" value={f.customMuscleGroup} onChange={set('customMuscleGroup')} />
+              </Field>
+            ) : null}
             <Field label="Note for clients" hint="Optional, shown above the file"><input className="input" value={f.description} onChange={set('description')} /></Field>
           </div>
         ) : (
@@ -172,6 +219,11 @@ function ExerciseSheet({ exercise, mode, open, onClose }: { exercise: Exercise |
                 <Field label="Main muscle group"><select className="input" value={f.muscleGroup} onChange={set('muscleGroup')}>{MUSCLE_GROUPS.map((m) => <option key={m} value={m}>{titleCase(m)}</option>)}</select></Field>
                 <Field label="Equipment" hint="For example: barbell, dumbbells"><input className="input" value={f.equipment} onChange={set('equipment')} /></Field>
               </div>
+              {f.muscleGroup === 'OTHER' ? (
+                <Field label="Custom muscle group" hint="Write any muscle group name (up to 23 characters)">
+                  <input className="input" maxLength={23} placeholder="e.g. Hip flexors, Traps, Neck" value={f.customMuscleGroup} onChange={set('customMuscleGroup')} />
+                </Field>
+              ) : null}
               <Field label="YouTube link" error={badLink ? 'That does not look like a YouTube link.' : undefined} hint="Paste any YouTube link: watch, youtu.be or Shorts."><input className="input" inputMode="url" value={f.videoUrl} onChange={set('videoUrl')} placeholder="https://youtu.be/…" aria-invalid={badLink} /></Field>
               <Field label="Coaching cues" hint="What the client should focus on"><textarea className="input" value={f.instructions} onChange={set('instructions')} /></Field>
               <Field label="Short description"><input className="input" value={f.description} onChange={set('description')} /></Field>
@@ -288,7 +340,7 @@ export default function ExercisesPage() {
                     {e.archivedAt ? <span className="ml-2"><Chip>Archived</Chip></span> : null}
                     {e.attachment && e.youtubeVideoId ? <span className="faint ml-2 text-[0.78rem]">+ {e.attachment.kind === 'pdf' ? 'PDF' : 'spreadsheet'}</span> : null}
                   </td>
-                  <td>{titleCase(e.muscleGroup)}</td><td className="muted">{e.equipment ?? ''}</td>
+                  <td>{displayMuscleGroup(e)}</td><td className="muted">{e.equipment ?? ''}</td>
                   <td className="num whitespace-nowrap">
                     <div className="inline-flex items-center justify-end gap-2">
                       {e.archivedAt ? (

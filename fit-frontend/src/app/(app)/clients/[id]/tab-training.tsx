@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { AssignSheet } from '@/components/assign-sheet';
+import { ClientWorkoutCalendar } from '@/components/client-workout-calendar';
 import { ExerciseHistorySheet } from '@/components/exercise-history-sheet';
 import { useToast } from '@/components/toast';
 import { Chip, Empty, ErrorNote, Field, LoadingRows, Sheet } from '@/components/ui';
@@ -465,6 +466,8 @@ export function TrainingTab({
   const [historyExerciseId, setHistoryExerciseId] = useState<string | null>(null);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [logFilter, setLogFilter] = useState<'ALL' | 'COMPLETED' | 'IN_PROGRESS' | 'SKIPPED'>('ALL');
+  const [planView, setPlanView] = useState<'week' | 'calendar'>('week');
+  const [calendarDate, setCalendarDate] = useState(todayISO());
   const prog = useQuery({ queryKey: ['client-program', clientId], queryFn: () => get<ProgramRes | null>(`admin/clients/${clientId}/program`) });
   const sessions = useQuery({ queryKey: ['client-sessions', clientId], queryFn: () => get<SessionRow[]>(`admin/clients/${clientId}/sessions`, { from: addDaysISO(todayISO(), -60), to: todayISO() }) });
   const p = prog.data;
@@ -561,11 +564,31 @@ export function TrainingTab({
 
       <div className="grid gap-10 2xl:grid-cols-[minmax(0,1fr)_28rem]">
         <section>
-          <div className="mb-3 flex items-center justify-between gap-3">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <h2 className="section-title">{p ? p.program.name : 'Program'}</h2>
-            {!readOnly ? (
-              <button className="btn btn-quiet btn-sm" onClick={() => setAssigning(true)}>{p ? 'Change program' : 'Assign a program'}</button>
-            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              {p ? (
+                <div className="flex gap-1 rounded-[var(--radius-control)] border border-rule bg-surface p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setPlanView('week')}
+                    className={clsx('btn btn-sm !min-h-7 !px-2.5 !py-1 text-xs', planView === 'week' ? 'btn-primary' : 'btn-text')}
+                  >
+                    Week
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPlanView('calendar')}
+                    className={clsx('btn btn-sm !min-h-7 !px-2.5 !py-1 text-xs', planView === 'calendar' ? 'btn-primary' : 'btn-text')}
+                  >
+                    Month calendar
+                  </button>
+                </div>
+              ) : null}
+              {!readOnly ? (
+                <button className="btn btn-quiet btn-sm" onClick={() => setAssigning(true)}>{p ? 'Change program' : 'Assign a program'}</button>
+              ) : null}
+            </div>
           </div>
           {prog.isLoading ? <LoadingRows /> : prog.isError ? <ErrorNote error={prog.error} retry={() => prog.refetch()} /> : !p ? (
             <div className="panel">
@@ -600,7 +623,11 @@ export function TrainingTab({
                   </>
                 ) : null}
               </p>
-              <WeekPlan clientId={clientId} days={p.program.days} onHistory={setHistoryExerciseId} />
+              {planView === 'calendar' ? (
+                <ClientWorkoutCalendar clientId={clientId} selectedDate={calendarDate} onSelectDate={setCalendarDate} />
+              ) : (
+                <WeekPlan clientId={clientId} days={p.program.days} onHistory={setHistoryExerciseId} />
+              )}
             </>
           )}
         </section>

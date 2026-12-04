@@ -46,9 +46,8 @@ describe('ClientsService delete my account', () => {
     );
   });
 
-  it('needs the correct password and changes nothing otherwise', async () => {
+  it('needs exact DELETE confirmation and changes nothing otherwise', async () => {
     prisma.user.findFirst.mockResolvedValue(record);
-    passwords.verify.mockResolvedValue(false);
     await expect(service.deleteMyAccount(me, 'wrong', meta)).rejects.toThrow(BadRequestException);
     expect(prisma.user.update).not.toHaveBeenCalled();
     expect(tokens.revokeAllForUser).not.toHaveBeenCalled();
@@ -56,15 +55,13 @@ describe('ClientsService delete my account', () => {
 
   it('refuses the coach account', async () => {
     prisma.user.findFirst.mockResolvedValue({ ...record, role: Role.ADMIN });
-    passwords.verify.mockResolvedValue(true);
-    await expect(service.deleteMyAccount({ ...me, role: Role.ADMIN }, 'pw', meta)).rejects.toThrow(ForbiddenException);
+    await expect(service.deleteMyAccount({ ...me, role: Role.ADMIN }, 'DELETE', meta)).rejects.toThrow(ForbiddenException);
     expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
   it('soft-deletes exactly like Remove: hidden, signed out, username freed, nothing erased', async () => {
     prisma.user.findFirst.mockResolvedValue(record);
-    passwords.verify.mockResolvedValue(true);
-    await service.deleteMyAccount(me, 'pw', meta);
+    await service.deleteMyAccount(me, 'DELETE', meta);
 
     const call = (prisma.user.update.mock.calls[0] as [{ where: object; data: Record<string, unknown> }])[0];
     expect(call.where).toEqual({ id: 'c1' });

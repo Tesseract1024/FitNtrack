@@ -26,7 +26,8 @@ class LibraryScreen extends StatelessWidget {
       length: 2,
       child: SafeArea(
         bottom: false,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: Text('Library', style: AppText.display),
@@ -36,7 +37,8 @@ class LibraryScreen extends StatelessWidget {
             tabAlignment: TabAlignment.start,
             tabs: [Tab(text: 'Programs'), Tab(text: 'Exercises')],
           ),
-          const Expanded(child: TabBarView(children: [_Programs(), _Exercises()])),
+          const Expanded(
+              child: TabBarView(children: [_Programs(), _Exercises()])),
         ]),
       ),
     );
@@ -60,51 +62,65 @@ class _Programs extends ConsumerWidget {
         label: const Text('New program'),
       ),
       body: RefreshIndicator(
-      onRefresh: () async {
-        ref.invalidate(programsProvider);
-        try {
-          await ref.read(programsProvider('').future);
-        } catch (_) {}
-      },
-      child: programs.when(
-        loading: () => ListView(padding: const EdgeInsets.all(16), children: const [SkeletonBox(height: 72), SizedBox(height: 8), SkeletonBox(height: 72)]),
-        error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(programsProvider)),
-        data: (list) => ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(side, 12, side, 96),
-          children: [
-            if (list.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 24),
-                child: Text('No programs yet. Tap New program to build your first.',
-                    textAlign: TextAlign.center, style: AppText.body.copyWith(color: p.muted)),
-              ),
-            for (final pr in list)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: AppCard(
-                  onTap: () => context.push('/coach/library/programs/${pr.id}'),
-                  child: Row(children: [
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(pr.name, style: AppText.bodyStrong),
-                        Text(
-                          [
-                            plural(pr.days, 'day'),
-                            if (pr.durationWeeks != null) plural(pr.durationWeeks!, 'week'),
-                            'on ${plural(pr.assigned, 'client')}',
-                          ].join('  ·  '),
-                          style: AppText.caption.copyWith(color: p.muted, fontSize: 13),
-                        ),
-                      ]),
-                    ),
-                    Icon(Icons.chevron_right_rounded, color: p.muted),
-                  ]),
+        onRefresh: () async {
+          ref.invalidate(programsProvider);
+          try {
+            await ref.read(programsProvider('').future);
+          } catch (_) {}
+        },
+        child: programs.when(
+          loading: () => ListView(
+              padding: const EdgeInsets.all(16),
+              children: const [
+                SkeletonBox(height: 72),
+                SizedBox(height: 8),
+                SkeletonBox(height: 72)
+              ]),
+          error: (e, _) => ErrorView(
+              error: e, onRetry: () => ref.invalidate(programsProvider)),
+          data: (list) => ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(side, 12, side, 96),
+            children: [
+              if (list.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 24),
+                  child: Text(
+                      'No programs yet. Tap New program to build your first.',
+                      textAlign: TextAlign.center,
+                      style: AppText.body.copyWith(color: p.muted)),
                 ),
-              ),
-          ],
+              for (final pr in list)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: AppCard(
+                    onTap: () =>
+                        context.push('/coach/library/programs/${pr.id}'),
+                    child: Row(children: [
+                      Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(pr.name, style: AppText.bodyStrong),
+                              Text(
+                                [
+                                  plural(pr.days, 'day'),
+                                  if (pr.durationWeeks != null)
+                                    plural(pr.durationWeeks!, 'week'),
+                                  'on ${plural(pr.assigned, 'client')}',
+                                ].join('  ·  '),
+                                style: AppText.caption
+                                    .copyWith(color: p.muted, fontSize: 13),
+                              ),
+                            ]),
+                      ),
+                      Icon(Icons.chevron_right_rounded, color: p.muted),
+                    ]),
+                  ),
+                ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -126,7 +142,8 @@ class ProgramDetailScreen extends ConsumerWidget {
             IconButton(
               tooltip: 'Edit program',
               icon: const Icon(Icons.edit_outlined),
-              onPressed: () => context.push('/coach/library/programs/$programId/edit'),
+              onPressed: () =>
+                  context.push('/coach/library/programs/$programId/edit'),
             ),
         ],
       ),
@@ -136,7 +153,9 @@ class ProgramDetailScreen extends ConsumerWidget {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: FilledButton.icon(
-                  onPressed: () => showAssignSheet(context, programId: programId, programName: detail.asData!.value.summary.name),
+                  onPressed: () => showAssignSheet(context,
+                      programId: programId,
+                      programName: detail.asData!.value.summary.name),
                   icon: const Icon(Icons.person_add_alt_rounded),
                   label: const Text('Assign to a client'),
                 ),
@@ -144,49 +163,66 @@ class ProgramDetailScreen extends ConsumerWidget {
             ),
       body: detail.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(programDetailProvider(programId))),
-        data: (d) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
-          if (d.summary.goal != null) Text(d.summary.goal!, style: AppText.body.copyWith(color: p.muted)),
-          if ((d.description ?? '').isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(d.description!, style: AppText.body),
-          ],
-          const SizedBox(height: 12),
-          for (final day in d.days)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: AppCard(
-                padding: EdgeInsets.zero,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-                    child: Row(children: [
-                      Expanded(child: Text('Day ${day.dayNumber}: ${day.name}', style: AppText.bodyStrong)),
-                      if (day.isRestDay)
-                        const StatusChip('Rest', tone: ChipTone.good)
-                      else
-                        Text(plural(day.exercises.length, 'exercise'), style: AppText.caption.copyWith(color: p.muted, fontSize: 13)),
-                    ]),
+        error: (e, _) => ErrorView(
+            error: e,
+            onRetry: () => ref.invalidate(programDetailProvider(programId))),
+        data: (d) => ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              if (d.summary.goal != null)
+                Text(d.summary.goal!,
+                    style: AppText.body.copyWith(color: p.muted)),
+              if ((d.description ?? '').isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(d.description!, style: AppText.body),
+              ],
+              const SizedBox(height: 12),
+              for (final day in d.days)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: AppCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                            child: Row(children: [
+                              Expanded(
+                                  child: Text(
+                                      'Day ${day.dayNumber}: ${day.name}',
+                                      style: AppText.bodyStrong)),
+                              if (day.isRestDay)
+                                const StatusChip('Rest', tone: ChipTone.good)
+                              else
+                                Text(plural(day.exercises.length, 'exercise'),
+                                    style: AppText.caption.copyWith(
+                                        color: p.muted, fontSize: 13)),
+                            ]),
+                          ),
+                          for (final ex in day.exercises) ...[
+                            Divider(height: 1, color: p.line),
+                            Padding(
+                              padding:
+                                  const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                              child: Row(children: [
+                                ExerciseThumb(url: ex.thumbnailUrl, size: 40),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                    child: Text(ex.name,
+                                        style: AppText.body
+                                            .copyWith(fontSize: 15))),
+                                Text(
+                                  '${ex.sets} × ${ex.reps}${ex.weightKg == null ? '' : ' @ ${ex.weightKg} kg'}',
+                                  style: AppText.label.copyWith(fontSize: 13),
+                                ),
+                              ]),
+                            ),
+                          ],
+                        ]),
                   ),
-                  for (final ex in day.exercises) ...[
-                    Divider(height: 1, color: p.line),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                      child: Row(children: [
-                        ExerciseThumb(url: ex.thumbnailUrl, size: 40),
-                        const SizedBox(width: 12),
-                        Expanded(child: Text(ex.name, style: AppText.body.copyWith(fontSize: 15))),
-                        Text(
-                          '${ex.sets} × ${ex.reps}${ex.weightKg == null ? '' : ' @ ${ex.weightKg} kg'}',
-                          style: AppText.label.copyWith(fontSize: 13),
-                        ),
-                      ]),
-                    ),
-                  ],
-                ]),
-              ),
-            ),
-        ]),
+                ),
+            ]),
       ),
     );
   }
@@ -242,36 +278,62 @@ class _ExercisesState extends ConsumerState<_Exercises> {
                   if (mounted) setState(() => _q = v);
                 });
               },
-              decoration: const InputDecoration(hintText: 'Search exercises', prefixIcon: Icon(Icons.search_rounded)),
+              decoration: const InputDecoration(
+                  hintText: 'Search exercises',
+                  prefixIcon: Icon(Icons.search_rounded)),
             ),
             const SizedBox(height: 12),
             list.when(
-              loading: () => const Column(children: [SkeletonBox(height: 64), SizedBox(height: 8), SkeletonBox(height: 64)]),
-              error: (e, _) => SizedBox(height: 240, child: ErrorView(error: e, onRetry: () => ref.invalidate(exercisesProvider))),
+              loading: () => const Column(children: [
+                SkeletonBox(height: 64),
+                SizedBox(height: 8),
+                SkeletonBox(height: 64)
+              ]),
+              error: (e, _) => SizedBox(
+                  height: 240,
+                  child: ErrorView(
+                      error: e,
+                      onRetry: () => ref.invalidate(exercisesProvider))),
               data: (items) => items.isEmpty
                   ? Padding(
                       padding: const EdgeInsets.only(top: 24),
-                      child: Text(_q.isEmpty ? 'Your library is empty. Add the movements you program most.' : 'No exercises match.',
-                          textAlign: TextAlign.center, style: AppText.body.copyWith(color: p.muted)),
+                      child: Text(
+                          _q.isEmpty
+                              ? 'Your library is empty. Add the movements you program most.'
+                              : 'No exercises match.',
+                          textAlign: TextAlign.center,
+                          style: AppText.body.copyWith(color: p.muted)),
                     )
                   : Column(children: [
                       for (final ex in items)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: AppCard(
-                            onTap: () => showExerciseSheet(context, exercise: ex),
+                            onTap: () =>
+                                showExerciseSheet(context, exercise: ex),
                             padding: const EdgeInsets.all(10),
                             child: Row(children: [
-                              ExerciseThumb(url: ex.thumbnailUrl, size: 48, showPlay: ex.videoUrl != null),
+                              ExerciseThumb(
+                                  url: ex.thumbnailUrl,
+                                  size: 48,
+                                  showPlay: ex.videoUrl != null),
                               const SizedBox(width: 12),
                               Expanded(
-                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  Text(ex.name, style: AppText.bodyStrong),
-                                  Text(
-                                    [muscleLabel(ex.muscleGroup), if ((ex.equipment ?? '').isNotEmpty) ex.equipment!].join('  ·  '),
-                                    style: AppText.caption.copyWith(color: p.muted, fontSize: 13),
-                                  ),
-                                ]),
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(ex.name, style: AppText.bodyStrong),
+                                      Text(
+                                        [
+                                          muscleLabel(ex.muscleGroup),
+                                          if ((ex.equipment ?? '').isNotEmpty)
+                                            ex.equipment!
+                                        ].join('  ·  '),
+                                        style: AppText.caption.copyWith(
+                                            color: p.muted, fontSize: 13),
+                                      ),
+                                    ]),
                               ),
                               Icon(Icons.chevron_right_rounded, color: p.muted),
                             ]),
@@ -288,7 +350,9 @@ class _ExercisesState extends ConsumerState<_Exercises> {
 
 // -------------------------------------------------------- exercise editor --
 
-Future<void> showExerciseSheet(BuildContext context, {ExerciseItem? exercise}) => showModalBottomSheet<void>(
+Future<void> showExerciseSheet(BuildContext context,
+        {ExerciseItem? exercise}) =>
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -304,9 +368,12 @@ class _ExerciseSheet extends ConsumerStatefulWidget {
 
 class _ExerciseState extends ConsumerState<_ExerciseSheet> {
   late final _name = TextEditingController(text: widget.exercise?.name ?? '');
-  late final _equipment = TextEditingController(text: widget.exercise?.equipment ?? '');
-  late final _video = TextEditingController(text: widget.exercise?.videoUrl ?? '');
-  late final _description = TextEditingController(text: widget.exercise?.description ?? '');
+  late final _equipment =
+      TextEditingController(text: widget.exercise?.equipment ?? '');
+  late final _video =
+      TextEditingController(text: widget.exercise?.videoUrl ?? '');
+  late final _description =
+      TextEditingController(text: widget.exercise?.description ?? '');
   late String _muscle = widget.exercise?.muscleGroup ?? 'CHEST';
   bool _busy = false;
   String? _error;
@@ -334,9 +401,11 @@ class _ExerciseState extends ConsumerState<_ExerciseSheet> {
     final body = <String, Object>{
       'name': _name.text.trim(),
       'muscleGroup': _muscle,
-      if (_equipment.text.trim().isNotEmpty) 'equipment': _equipment.text.trim(),
+      if (_equipment.text.trim().isNotEmpty)
+        'equipment': _equipment.text.trim(),
       if (_video.text.trim().isNotEmpty) 'videoUrl': _video.text.trim(),
-      if (_description.text.trim().isNotEmpty) 'description': _description.text.trim(),
+      if (_description.text.trim().isNotEmpty)
+        'description': _description.text.trim(),
     };
     try {
       final api = ref.read(apiProvider);
@@ -350,7 +419,9 @@ class _ExerciseState extends ConsumerState<_ExerciseSheet> {
       Haptics.success();
       final m = ScaffoldMessenger.of(context);
       Navigator.of(context).pop();
-      m.showSnackBar(SnackBar(content: Text(widget.exercise == null ? 'Exercise added' : 'Exercise saved')));
+      m.showSnackBar(SnackBar(
+          content: Text(
+              widget.exercise == null ? 'Exercise added' : 'Exercise saved')));
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -365,7 +436,8 @@ class _ExerciseState extends ConsumerState<_ExerciseSheet> {
     final ok = await confirm(
       context,
       title: 'Archive ${ex.name}?',
-      body: 'It disappears from the library and the program picker. Programs that use it keep it.',
+      body:
+          'It disappears from the library and the program picker. Programs that use it keep it.',
       action: 'Archive',
       danger: true,
     );
@@ -392,83 +464,101 @@ class _ExerciseState extends ConsumerState<_ExerciseSheet> {
     final p = context.palette;
     final editing = widget.exercise != null;
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 24),
+      padding: EdgeInsets.fromLTRB(
+          16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 24),
       child: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(editing ? 'Edit exercise' : 'Add an exercise', style: AppText.title),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _name,
-            enabled: !_busy,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Name'),
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            // ignore: deprecated_member_use
-            value: _muscle,
-            decoration: const InputDecoration(labelText: 'Muscle group'),
-            items: [for (final m in muscleGroups) DropdownMenuItem(value: m, child: Text(muscleLabel(m)))],
-            onChanged: _busy ? null : (v) => setState(() => _muscle = v ?? _muscle),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _equipment,
-            enabled: !_busy,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Equipment (optional)', hintText: 'Barbell, dumbbells, cable...'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _video,
-            enabled: !_busy,
-            keyboardType: TextInputType.url,
-            autocorrect: false,
-            decoration: const InputDecoration(labelText: 'YouTube link (optional)', helperText: 'Clients see the demo inside their workout.'),
-          ),
-          if (editing && (widget.exercise!.videoUrl ?? '').isNotEmpty)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => playDemo(
-                  context,
-                  title: widget.exercise!.name,
-                  videoId: widget.exercise!.youtubeVideoId,
-                  url: widget.exercise!.videoUrl,
-                ),
-                icon: const Icon(Icons.play_circle_outline_rounded),
-                label: const Text('Watch the demo'),
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(editing ? 'Edit exercise' : 'Add an exercise',
+                  style: AppText.title),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _name,
+                enabled: !_busy,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Name'),
               ),
-            ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _description,
-            enabled: !_busy,
-            minLines: 2,
-            maxLines: 4,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Coaching cues (optional)'),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            Text(_error!, style: AppText.body.copyWith(color: p.bad)),
-          ],
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: _busy || _name.text.trim().isEmpty ? null : _save,
-            child: _busy
-                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
-                : Text(editing ? 'Save' : 'Add exercise'),
-          ),
-          if (editing) ...[
-            const SizedBox(height: 8),
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: p.bad),
-              onPressed: _busy ? null : _archive,
-              child: const Text('Archive exercise'),
-            ),
-          ],
-        ]),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                // ignore: deprecated_member_use
+                value: _muscle,
+                decoration: const InputDecoration(labelText: 'Muscle group'),
+                items: [
+                  for (final m in muscleGroups)
+                    DropdownMenuItem(value: m, child: Text(muscleLabel(m)))
+                ],
+                onChanged: _busy
+                    ? null
+                    : (v) => setState(() => _muscle = v ?? _muscle),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _equipment,
+                enabled: !_busy,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                    labelText: 'Equipment (optional)',
+                    hintText: 'Barbell, dumbbells, cable...'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _video,
+                enabled: !_busy,
+                keyboardType: TextInputType.url,
+                autocorrect: false,
+                decoration: const InputDecoration(
+                    labelText: 'YouTube link (optional)',
+                    helperText: 'Clients see the demo inside their workout.'),
+              ),
+              if (editing && (widget.exercise!.videoUrl ?? '').isNotEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => playDemo(
+                      context,
+                      title: widget.exercise!.name,
+                      videoId: widget.exercise!.youtubeVideoId,
+                      url: widget.exercise!.videoUrl,
+                    ),
+                    icon: const Icon(Icons.play_circle_outline_rounded),
+                    label: const Text('Watch the demo'),
+                  ),
+                ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _description,
+                enabled: !_busy,
+                minLines: 2,
+                maxLines: 4,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                    labelText: 'Coaching cues (optional)'),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(_error!, style: AppText.body.copyWith(color: p.bad)),
+              ],
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: _busy || _name.text.trim().isEmpty ? null : _save,
+                child: _busy
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.5))
+                    : Text(editing ? 'Save' : 'Add exercise'),
+              ),
+              if (editing) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  style: TextButton.styleFrom(foregroundColor: p.bad),
+                  onPressed: _busy ? null : _archive,
+                  child: const Text('Archive exercise'),
+                ),
+              ],
+            ]),
       ),
     );
   }

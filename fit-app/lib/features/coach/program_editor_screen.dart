@@ -78,7 +78,9 @@ class _Row {
       };
 
   String get summary {
-    final parts = <String>['$sets × ${reps.trim().isEmpty ? '?' : reps.trim()}'];
+    final parts = <String>[
+      '$sets × ${reps.trim().isEmpty ? '?' : reps.trim()}'
+    ];
     if (weightKg != null) parts.add('${_num(weightKg!)} kg');
     if (restSeconds != null) parts.add('${restSeconds}s rest');
     return parts.join('  ·  ');
@@ -95,10 +97,15 @@ class _Day {
   String? notes;
   final List<_Row> rows;
 
-  _Day copy() => _Day(name: '$name (copy)', isRest: isRest, notes: notes, rows: [for (final r in rows) r.copy()]);
+  _Day copy() => _Day(
+      name: '$name (copy)',
+      isRest: isRest,
+      notes: notes,
+      rows: [for (final r in rows) r.copy()]);
 }
 
-String _num(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+String _num(double v) =>
+    v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
 
 /// Create a program template, or edit a template or one client's plan.
 class ProgramEditorScreen extends ConsumerStatefulWidget {
@@ -110,7 +117,10 @@ class ProgramEditorScreen extends ConsumerStatefulWidget {
 }
 
 class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
-  final _name = TextEditingController(), _goal = TextEditingController(), _weeks = TextEditingController(), _desc = TextEditingController();
+  final _name = TextEditingController(),
+      _goal = TextEditingController(),
+      _weeks = TextEditingController(),
+      _desc = TextEditingController();
   final List<_Day> _days = [];
   ProgramDetail? _loaded;
   bool _ready = false, _dirty = false, _busy = false;
@@ -156,9 +166,11 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
     _goal.text = js(j['goal']) ?? '';
     _weeks.text = ji(j['durationWeeks'])?.toString() ?? '';
     _desc.text = js(j['description']) ?? '';
-    final days = [...jlist(j['days'])]..sort((a, b) => (ji(a['dayNumber']) ?? 0).compareTo(ji(b['dayNumber']) ?? 0));
+    final days = [...jlist(j['days'])]..sort(
+        (a, b) => (ji(a['dayNumber']) ?? 0).compareTo(ji(b['dayNumber']) ?? 0));
     for (final day in days) {
-      final ex = [...jlist(day['exercises'])]..sort((a, b) => (ji(a['sortOrder']) ?? 0).compareTo(ji(b['sortOrder']) ?? 0));
+      final ex = [...jlist(day['exercises'])]..sort((a, b) =>
+          (ji(a['sortOrder']) ?? 0).compareTo(ji(b['sortOrder']) ?? 0));
       _days.add(_Day(
         name: js(day['name']) ?? '',
         isRest: jb(day['isRestDay']),
@@ -166,7 +178,8 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
         rows: [
           for (final e in ex)
             _Row(
-              exerciseId: js(e['exerciseId']) ?? js(jmap(e['exercise'])?['id']) ?? '',
+              exerciseId:
+                  js(e['exerciseId']) ?? js(jmap(e['exercise'])?['id']) ?? '',
               name: js(jmap(e['exercise'])?['name']) ?? 'Exercise',
               muscle: js(jmap(e['exercise'])?['muscleGroup']),
               thumb: js(jmap(e['exercise'])?['thumbnailUrl']),
@@ -190,14 +203,17 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
     final p = <String>[];
     if (_name.text.trim().isEmpty) p.add('Give the program a name.');
     final w = _weeks.text.trim();
-    if (w.isNotEmpty && (int.tryParse(w) == null || int.parse(w) < 1 || int.parse(w) > 104)) p.add('Weeks must be between 1 and 104.');
+    if (w.isNotEmpty &&
+        (int.tryParse(w) == null || int.parse(w) < 1 || int.parse(w) > 104))
+      p.add('Weeks must be between 1 and 104.');
     if (_days.isEmpty) p.add('Add at least one day.');
     for (var i = 0; i < _days.length; i++) {
       final d = _days[i];
       if (d.name.trim().isEmpty) p.add('Day ${i + 1} needs a name.');
       if (!d.isRest) {
         for (final r in d.rows) {
-          if (r.reps.trim().isEmpty || r.sets < 1) p.add('${r.name} on day ${i + 1} needs sets and reps.');
+          if (r.reps.trim().isEmpty || r.sets < 1)
+            p.add('${r.name} on day ${i + 1} needs sets and reps.');
         }
       }
     }
@@ -210,8 +226,11 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
             'dayNumber': i + 1,
             'name': _days[i].name.trim(),
             'isRestDay': _days[i].isRest,
-            if ((_days[i].notes ?? '').trim().isNotEmpty) 'notes': _days[i].notes!.trim(),
-            'exercises': _days[i].isRest ? <Map<String, Object>>[] : [for (final r in _days[i].rows) r.toJson()],
+            if ((_days[i].notes ?? '').trim().isNotEmpty)
+              'notes': _days[i].notes!.trim(),
+            'exercises': _days[i].isRest
+                ? <Map<String, Object>>[]
+                : [for (final r in _days[i].rows) r.toJson()],
           },
       ];
 
@@ -226,7 +245,9 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
       _error = null;
     });
     final api = ref.read(apiProvider);
-    final name = _name.text.trim(), goal = _goal.text.trim(), desc = _desc.text.trim();
+    final name = _name.text.trim(),
+        goal = _goal.text.trim(),
+        desc = _desc.text.trim();
     final weeks = int.tryParse(_weeks.text.trim());
     try {
       String id;
@@ -255,7 +276,8 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
             if (weeks != null) 'durationWeeks': weeks,
           });
         }
-        final r = await api.put('/admin/programs/$id/days', body: {'days': _payloadDays()});
+        final r = await api
+            .put('/admin/programs/$id/days', body: {'days': _payloadDays()});
         version = ji(r.map['version']);
       }
 
@@ -282,12 +304,18 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
       }
       final loaded = _loaded!;
       if (!loaded.isTemplate) {
-        messenger.showSnackBar(SnackBar(content: Text('Plan saved. ${loaded.clientName ?? 'The client'} sees it now.')));
+        messenger.showSnackBar(SnackBar(
+            content: Text(
+                'Plan saved. ${loaded.clientName ?? 'The client'} sees it now.')));
         router.pop();
         return;
       }
-      messenger.showSnackBar(SnackBar(content: Text(version == null ? 'Program saved' : 'Saved as version $version')));
-      if (loaded.summary.assigned > 0) await _offerPush(id, loaded.summary.assigned);
+      messenger.showSnackBar(SnackBar(
+          content: Text(version == null
+              ? 'Program saved'
+              : 'Saved as version $version')));
+      if (loaded.summary.assigned > 0)
+        await _offerPush(id, loaded.summary.assigned);
       if (mounted) router.pop();
     } catch (e) {
       if (!mounted) return;
@@ -303,25 +331,30 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
     final ok = await confirm(
       context,
       title: 'Update clients on this program?',
-      body: '${plural(clients, 'client')} ${clients == 1 ? 'has' : 'have'} their own copy, which does not change until you update it. '
+      body:
+          '${plural(clients, 'client')} ${clients == 1 ? 'has' : 'have'} their own copy, which does not change until you update it. '
           'Plans you changed for one client are left as they are.',
       action: 'Update plans',
     );
     if (!ok || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final r = await ref.read(apiProvider).post('/admin/programs/$id/push', body: <String, Object>{});
+      final r = await ref
+          .read(apiProvider)
+          .post('/admin/programs/$id/push', body: <String, Object>{});
       final updated = jlist(r.map['updated']).length;
       final blocked = jlist(r.map['blocked']).length;
       ref.invalidate(clientOverviewProvider);
       messenger.showSnackBar(SnackBar(
         content: Text([
           'Updated ${plural(updated, 'plan')}',
-          if (blocked > 0) '${plural(blocked, 'tailored plan')} left unchanged (update on the website)',
+          if (blocked > 0)
+            '${plural(blocked, 'tailored plan')} left unchanged (update on the website)',
         ].join('. ')),
       ));
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(ApiException.wrap(e).message)));
+      messenger
+          .showSnackBar(SnackBar(content: Text(ApiException.wrap(e).message)));
     }
   }
 
@@ -329,17 +362,23 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
 
   Future<void> _addExercise(_Day day) async {
     if (day.rows.length >= _maxExercisesPerDay) {
-      setState(() => _error = 'A day can have at most $_maxExercisesPerDay exercises.');
+      setState(() =>
+          _error = 'A day can have at most $_maxExercisesPerDay exercises.');
       return;
     }
     final picked = await showModalBottomSheet<ExerciseItem>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => const FractionallySizedBox(heightFactor: 0.85, child: _ExercisePicker()),
+      builder: (_) => const FractionallySizedBox(
+          heightFactor: 0.85, child: _ExercisePicker()),
     );
     if (picked == null || !mounted) return;
-    final row = _Row(exerciseId: picked.id, name: picked.name, muscle: picked.muscleGroup, thumb: picked.thumbnailUrl);
+    final row = _Row(
+        exerciseId: picked.id,
+        name: picked.name,
+        muscle: picked.muscleGroup,
+        thumb: picked.thumbnailUrl);
     _change(() => day.rows.add(row));
     await _editRow(row);
   }
@@ -368,14 +407,20 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
     final d = _days[i];
     if (d.rows.isNotEmpty) {
       final ok = await confirm(context,
-          title: 'Remove day ${i + 1}?', body: 'Its ${plural(d.rows.length, 'exercise')} will be removed too.', action: 'Remove', danger: true);
+          title: 'Remove day ${i + 1}?',
+          body: 'Its ${plural(d.rows.length, 'exercise')} will be removed too.',
+          action: 'Remove',
+          danger: true);
       if (!ok) return;
     }
     _change(() => _days.removeAt(i));
   }
 
-  Future<bool> _confirmDiscard() =>
-      confirm(context, title: 'Discard changes?', body: 'Your changes to this program are not saved.', action: 'Discard', danger: true);
+  Future<bool> _confirmDiscard() => confirm(context,
+      title: 'Discard changes?',
+      body: 'Your changes to this program are not saved.',
+      action: 'Discard',
+      danger: true);
 
   @override
   Widget build(BuildContext context) {
@@ -386,7 +431,10 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
         appBar: AppBar(title: const Text('Edit program')),
         body: detail.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(programDetailProvider(widget.programId!))),
+          error: (e, _) => ErrorView(
+              error: e,
+              onRetry: () =>
+                  ref.invalidate(programDetailProvider(widget.programId!))),
           data: (d) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted && !_ready) setState(() => _load(d));
@@ -411,23 +459,34 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
         }
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(_isNew ? 'New program' : (plan ? 'Edit plan' : 'Edit program'))),
+        appBar: AppBar(
+            title: Text(_isNew
+                ? 'New program'
+                : (plan ? 'Edit plan' : 'Edit program'))),
         bottomNavigationBar: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(_error!, style: AppText.body.copyWith(color: p.bad, fontSize: 15)),
-                ),
-              FilledButton(
-                onPressed: _busy || (!_isNew && !_dirty) ? null : _save,
-                child: _busy
-                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
-                    : Text(_isNew ? 'Create program' : 'Save changes'),
-              ),
-            ]),
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(_error!,
+                          style: AppText.body
+                              .copyWith(color: p.bad, fontSize: 15)),
+                    ),
+                  FilledButton(
+                    onPressed: _busy || (!_isNew && !_dirty) ? null : _save,
+                    child: _busy
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2.5))
+                        : Text(_isNew ? 'Create program' : 'Save changes'),
+                  ),
+                ]),
           ),
         ),
         body: ListView(
@@ -437,14 +496,16 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
               NoticeBar(
                 icon: Icons.person_outline_rounded,
                 color: p.action,
-                text: "This is ${_loaded!.clientName ?? 'one client'}'s own plan. Changes apply only to them.",
+                text:
+                    "This is ${_loaded!.clientName ?? 'one client'}'s own plan. Changes apply only to them.",
               ),
               const SizedBox(height: 12),
             ] else if (!_isNew && (_loaded?.summary.assigned ?? 0) > 0) ...[
               NoticeBar(
                 icon: Icons.info_outline_rounded,
                 color: p.action,
-                text: 'Clients on this program keep their own copies. After saving you can choose to update them.',
+                text:
+                    'Clients on this program keep their own copies. After saving you can choose to update them.',
               ),
               const SizedBox(height: 12),
             ],
@@ -462,7 +523,8 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
                   controller: _goal,
                   enabled: !_busy,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(labelText: 'Goal (optional)'),
+                  decoration:
+                      const InputDecoration(labelText: 'Goal (optional)'),
                 ),
               ),
               const SizedBox(width: 12),
@@ -471,7 +533,10 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
                   controller: _weeks,
                   enabled: !_busy,
                   keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(3)],
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(3)
+                  ],
                   decoration: const InputDecoration(labelText: 'Weeks'),
                 ),
               ),
@@ -483,10 +548,12 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
               minLines: 1,
               maxLines: 4,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Description (optional)'),
+              decoration:
+                  const InputDecoration(labelText: 'Description (optional)'),
             ),
             const SizedBox(height: 20),
-            Text('Days run in order on the client\'s training weekdays.', style: AppText.caption.copyWith(color: p.muted, fontSize: 13)),
+            Text('Days run in order on the client\'s training weekdays.',
+                style: AppText.caption.copyWith(color: p.muted, fontSize: 13)),
             const SizedBox(height: 8),
             for (var i = 0; i < _days.length; i++) ...[
               _dayCard(i),
@@ -495,7 +562,8 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
             OutlinedButton.icon(
               onPressed: _busy || _days.length >= _maxDays
                   ? null
-                  : () => _change(() => _days.add(_Day(name: 'Day ${_days.length + 1}'))),
+                  : () => _change(
+                      () => _days.add(_Day(name: 'Day ${_days.length + 1}'))),
               icon: const Icon(Icons.add_rounded),
               label: const Text('Add a day'),
             ),
@@ -516,8 +584,11 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
           child: Row(children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(color: p.action.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(8)),
-              child: Text('Day ${i + 1}', style: AppText.label.copyWith(color: p.action, fontSize: 13)),
+              decoration: BoxDecoration(
+                  color: p.action.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(8)),
+              child: Text('Day ${i + 1}',
+                  style: AppText.label.copyWith(color: p.action, fontSize: 13)),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -554,17 +625,26 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
                   case 'down':
                     _moveDay(i, 1);
                   case 'copy':
-                    if (_days.length < _maxDays) _change(() => _days.insert(i + 1, d.copy()));
+                    if (_days.length < _maxDays)
+                      _change(() => _days.insert(i + 1, d.copy()));
                   case 'remove':
                     _removeDay(i);
                 }
               },
               itemBuilder: (_) => [
-                CheckedPopupMenuItem(value: 'rest', checked: d.isRest, child: const Text('Rest day')),
-                if (i > 0) const PopupMenuItem(value: 'up', child: Text('Move up')),
-                if (i < _days.length - 1) const PopupMenuItem(value: 'down', child: Text('Move down')),
-                if (_days.length < _maxDays) const PopupMenuItem(value: 'copy', child: Text('Duplicate')),
-                if (_days.length > 1) const PopupMenuItem(value: 'remove', child: Text('Remove day')),
+                CheckedPopupMenuItem(
+                    value: 'rest',
+                    checked: d.isRest,
+                    child: const Text('Rest day')),
+                if (i > 0)
+                  const PopupMenuItem(value: 'up', child: Text('Move up')),
+                if (i < _days.length - 1)
+                  const PopupMenuItem(value: 'down', child: Text('Move down')),
+                if (_days.length < _maxDays)
+                  const PopupMenuItem(value: 'copy', child: Text('Duplicate')),
+                if (_days.length > 1)
+                  const PopupMenuItem(
+                      value: 'remove', child: Text('Remove day')),
               ],
             ),
           ]),
@@ -589,10 +669,17 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
                   ExerciseThumb(url: d.rows[r].thumb, size: 40),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(d.rows[r].name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.bodyStrong.copyWith(fontSize: 15)),
-                      Text(d.rows[r].summary, style: AppText.caption.copyWith(color: p.muted, fontSize: 13)),
-                    ]),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(d.rows[r].name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.bodyStrong.copyWith(fontSize: 15)),
+                          Text(d.rows[r].summary,
+                              style: AppText.caption
+                                  .copyWith(color: p.muted, fontSize: 13)),
+                        ]),
                   ),
                   PopupMenuButton<String>(
                     tooltip: 'Exercise options',
@@ -610,10 +697,16 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
                       }
                     },
                     itemBuilder: (_) => [
-                      const PopupMenuItem(value: 'edit', child: Text('Sets, reps and rest')),
-                      if (r > 0) const PopupMenuItem(value: 'up', child: Text('Move up')),
-                      if (r < d.rows.length - 1) const PopupMenuItem(value: 'down', child: Text('Move down')),
-                      const PopupMenuItem(value: 'remove', child: Text('Remove')),
+                      const PopupMenuItem(
+                          value: 'edit', child: Text('Sets, reps and rest')),
+                      if (r > 0)
+                        const PopupMenuItem(
+                            value: 'up', child: Text('Move up')),
+                      if (r < d.rows.length - 1)
+                        const PopupMenuItem(
+                            value: 'down', child: Text('Move down')),
+                      const PopupMenuItem(
+                          value: 'remove', child: Text('Remove')),
                     ],
                   ),
                 ]),
@@ -644,7 +737,8 @@ class _TargetsSheet extends StatefulWidget {
 class _TargetsState extends State<_TargetsSheet> {
   late int _sets = widget.row.sets;
   late final _reps = TextEditingController(text: widget.row.reps);
-  late final _kg = TextEditingController(text: widget.row.weightKg == null ? '' : _num(widget.row.weightKg!));
+  late final _kg = TextEditingController(
+      text: widget.row.weightKg == null ? '' : _num(widget.row.weightKg!));
   late final _notes = TextEditingController(text: widget.row.notes ?? '');
   late int? _rest = widget.row.restSeconds;
   String? _error;
@@ -684,76 +778,105 @@ class _TargetsState extends State<_TargetsSheet> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final r = widget.row;
-    final kept = [if (r.rpe != null) 'RPE ${_num(r.rpe!)}', if ((r.tempo ?? '').isNotEmpty) 'tempo ${r.tempo}', if ((r.superset ?? '').isNotEmpty) 'superset ${r.superset}'];
+    final kept = [
+      if (r.rpe != null) 'RPE ${_num(r.rpe!)}',
+      if ((r.tempo ?? '').isNotEmpty) 'tempo ${r.tempo}',
+      if ((r.superset ?? '').isNotEmpty) 'superset ${r.superset}'
+    ];
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 24),
+      padding: EdgeInsets.fromLTRB(
+          16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 24),
       child: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(r.name, style: AppText.title),
-          const SizedBox(height: 16),
-          Row(children: [
-            Expanded(child: Text('Sets', style: AppText.label)),
-            IconButton.outlined(
-              tooltip: 'One set fewer',
-              onPressed: _sets > 1 ? () => setState(() => _sets--) : null,
-              icon: const Icon(Icons.remove_rounded),
-            ),
-            SizedBox(width: 48, child: Text('$_sets', textAlign: TextAlign.center, style: AppText.numberSmall)),
-            IconButton.outlined(
-              tooltip: 'One set more',
-              onPressed: _sets < _maxSets ? () => setState(() => _sets++) : null,
-              icon: const Icon(Icons.add_rounded),
-            ),
-          ]),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(
-              child: TextField(
-                controller: _reps,
-                inputFormatters: [LengthLimitingTextInputFormatter(30)],
-                decoration: const InputDecoration(labelText: 'Reps', hintText: '10 or 8-12'),
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(r.name, style: AppText.title),
+              const SizedBox(height: 16),
+              Row(children: [
+                Expanded(child: Text('Sets', style: AppText.label)),
+                IconButton.outlined(
+                  tooltip: 'One set fewer',
+                  onPressed: _sets > 1 ? () => setState(() => _sets--) : null,
+                  icon: const Icon(Icons.remove_rounded),
+                ),
+                SizedBox(
+                    width: 48,
+                    child: Text('$_sets',
+                        textAlign: TextAlign.center,
+                        style: AppText.numberSmall)),
+                IconButton.outlined(
+                  tooltip: 'One set more',
+                  onPressed:
+                      _sets < _maxSets ? () => setState(() => _sets++) : null,
+                  icon: const Icon(Icons.add_rounded),
+                ),
+              ]),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(
+                  child: TextField(
+                    controller: _reps,
+                    inputFormatters: [LengthLimitingTextInputFormatter(30)],
+                    decoration: const InputDecoration(
+                        labelText: 'Reps', hintText: '10 or 8-12'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _kg,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                        labelText: 'Weight kg (optional)'),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 16),
+              Text('Rest between sets', style: AppText.label),
+              const SizedBox(height: 8),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final o in _restOptions)
+                  ChoiceChip(
+                    label: Text(o == null
+                        ? 'None'
+                        : (o < 60
+                            ? '${o}s'
+                            : (o % 60 == 0
+                                ? '${o ~/ 60} min'
+                                : '${o ~/ 60}:${(o % 60).toString().padLeft(2, '0')}'))),
+                    selected: _rest == o,
+                    onSelected: (_) => setState(() => _rest = o),
+                  ),
+                if (_rest != null && !_restOptions.contains(_rest))
+                  ChoiceChip(
+                      label: Text('${_rest}s'),
+                      selected: true,
+                      onSelected: (_) {}),
+              ]),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _notes,
+                minLines: 1,
+                maxLines: 3,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                    labelText: 'Note for the client (optional)'),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TextField(
-                controller: _kg,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Weight kg (optional)'),
-              ),
-            ),
-          ]),
-          const SizedBox(height: 16),
-          Text('Rest between sets', style: AppText.label),
-          const SizedBox(height: 8),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final o in _restOptions)
-              ChoiceChip(
-                label: Text(o == null ? 'None' : (o < 60 ? '${o}s' : (o % 60 == 0 ? '${o ~/ 60} min' : '${o ~/ 60}:${(o % 60).toString().padLeft(2, '0')}'))),
-                selected: _rest == o,
-                onSelected: (_) => setState(() => _rest = o),
-              ),
-            if (_rest != null && !_restOptions.contains(_rest)) ChoiceChip(label: Text('${_rest}s'), selected: true, onSelected: (_) {}),
-          ]),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _notes,
-            minLines: 1,
-            maxLines: 3,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Note for the client (optional)'),
-          ),
-          if (kept.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text('Also kept from the website: ${kept.join(', ')}', style: AppText.caption.copyWith(color: p.muted, fontSize: 13)),
-          ],
-          if (_error != null) ...[
-            const SizedBox(height: 10),
-            Text(_error!, style: AppText.body.copyWith(color: p.bad)),
-          ],
-          const SizedBox(height: 16),
-          FilledButton(onPressed: _apply, child: const Text('Done')),
-        ]),
+              if (kept.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text('Also kept from the website: ${kept.join(', ')}',
+                    style:
+                        AppText.caption.copyWith(color: p.muted, fontSize: 13)),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 10),
+                Text(_error!, style: AppText.body.copyWith(color: p.bad)),
+              ],
+              const SizedBox(height: 16),
+              FilledButton(onPressed: _apply, child: const Text('Done')),
+            ]),
       ),
     );
   }
@@ -792,31 +915,48 @@ class _PickerState extends ConsumerState<_ExercisePicker> {
         TextField(
           autofocus: false,
           onChanged: (v) => setState(() => _q = v),
-          decoration: const InputDecoration(hintText: 'Search your library', prefixIcon: Icon(Icons.search_rounded)),
+          decoration: const InputDecoration(
+              hintText: 'Search your library',
+              prefixIcon: Icon(Icons.search_rounded)),
         ),
         const SizedBox(height: 8),
         Expanded(
           child: list.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(exercisesProvider)),
+            error: (e, _) => ErrorView(
+                error: e, onRetry: () => ref.invalidate(exercisesProvider)),
             data: (items) => items.isEmpty
                 ? Center(
-                    child: Text(_q.isEmpty ? 'Your library is empty. Tap New to add one.' : 'No exercises match.',
-                        textAlign: TextAlign.center, style: AppText.body.copyWith(color: p.muted)),
+                    child: Text(
+                        _q.isEmpty
+                            ? 'Your library is empty. Tap New to add one.'
+                            : 'No exercises match.',
+                        textAlign: TextAlign.center,
+                        style: AppText.body.copyWith(color: p.muted)),
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.only(bottom: 24),
                     itemCount: items.length,
-                    separatorBuilder: (_, __) => Divider(height: 1, color: p.line),
+                    separatorBuilder: (_, __) =>
+                        Divider(height: 1, color: p.line),
                     itemBuilder: (_, i) => ListTile(
                       contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                      leading: ExerciseThumb(url: items[i].thumbnailUrl, size: 44, showPlay: items[i].videoUrl != null),
+                      leading: ExerciseThumb(
+                          url: items[i].thumbnailUrl,
+                          size: 44,
+                          showPlay: items[i].videoUrl != null),
                       title: Text(items[i].name, style: AppText.bodyStrong),
                       subtitle: Text(
-                        [muscleLabel(items[i].muscleGroup), if ((items[i].equipment ?? '').isNotEmpty) items[i].equipment!].join('  ·  '),
-                        style: AppText.caption.copyWith(color: p.muted, fontSize: 13),
+                        [
+                          muscleLabel(items[i].muscleGroup),
+                          if ((items[i].equipment ?? '').isNotEmpty)
+                            items[i].equipment!
+                        ].join('  ·  '),
+                        style: AppText.caption
+                            .copyWith(color: p.muted, fontSize: 13),
                       ),
-                      trailing: Icon(Icons.add_circle_outline_rounded, color: p.action),
+                      trailing: Icon(Icons.add_circle_outline_rounded,
+                          color: p.action),
                       onTap: () => Navigator.of(context).pop(items[i]),
                     ),
                   ),

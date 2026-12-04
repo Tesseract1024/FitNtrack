@@ -27,17 +27,28 @@ class CheckinCard extends ConsumerWidget {
               child: AppCard(
                 onTap: () => context.push('/client/checkin', extra: d),
                 child: Row(children: [
-                  IconTile(icon: d.done ? Icons.task_alt_rounded : Icons.edit_note_rounded, color: d.done ? p.good : p.dueText, size: 44),
+                  IconTile(
+                      icon: d.done
+                          ? Icons.task_alt_rounded
+                          : Icons.edit_note_rounded,
+                      color: d.done ? p.good : p.dueText,
+                      size: 44),
                   const SizedBox(width: 14),
                   Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(d.name, style: AppText.bodyStrong),
-                      const SizedBox(height: 2),
-                      Text(
-                        d.done ? 'Submitted. Tap to update.' : 'Monthly check-in · Due this month',
-                        style: AppText.caption.copyWith(color: d.done ? p.muted : p.dueText, fontSize: 13.5),
-                      ),
-                    ]),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(d.name, style: AppText.bodyStrong),
+                          const SizedBox(height: 2),
+                          Text(
+                            d.done
+                                ? 'Submitted. Tap to update.'
+                                : 'Monthly check-in · Due this month',
+                            style: AppText.caption.copyWith(
+                                color: d.done ? p.muted : p.dueText,
+                                fontSize: 13.5),
+                          ),
+                        ]),
                   ),
                   Icon(Icons.chevron_right_rounded, color: p.muted),
                 ]),
@@ -62,7 +73,8 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
   final Map<String, TextEditingController> _text = {};
 
   /// Lets the question widgets record an answer without calling setState on another class.
-  void _answer(String questionId, Object value) => setState(() => _values[questionId] = value);
+  void _answer(String questionId, Object value) =>
+      setState(() => _values[questionId] = value);
   final _notes = TextEditingController();
   bool _saving = false;
   String? _error;
@@ -81,7 +93,12 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
     for (final q in widget.due.questions) {
       if (q.type == QuestionType.number || q.type == QuestionType.text) {
         final v = _values[q.id];
-        _text[q.id] = TextEditingController(text: v == null ? '' : (v is double && v == v.roundToDouble() ? v.toInt().toString() : '$v'));
+        _text[q.id] = TextEditingController(
+            text: v == null
+                ? ''
+                : (v is double && v == v.roundToDouble()
+                    ? v.toInt().toString()
+                    : '$v'));
       }
     }
   }
@@ -115,7 +132,9 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
         _values[q.id] = t;
       }
     }
-    final missing = widget.due.questions.where((q) => q.isRequired && _values[q.id] == null).toList();
+    final missing = widget.due.questions
+        .where((q) => q.isRequired && _values[q.id] == null)
+        .toList();
     if (missing.isNotEmpty) {
       setState(() => _error = 'Please answer: ${missing.first.label}');
       return;
@@ -125,11 +144,13 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
       _error = null;
     });
     try {
-      await submitCheckin(ref, due: widget.due, values: _values, notes: _notes.text);
+      await submitCheckin(ref,
+          due: widget.due, values: _values, notes: _notes.text);
       if (!mounted) return;
       Haptics.success();
       context.pop();
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Check-in sent to your coach.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Check-in sent to your coach.')));
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -154,18 +175,28 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
           ],
           if (d.submission?.coachReply != null) ...[
             AppCard(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Coach reply', style: AppText.label.copyWith(color: p.muted)),
-                const SizedBox(height: 4),
-                Text(d.submission!.coachReply!, style: AppText.body),
-              ]),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Coach reply',
+                        style: AppText.label.copyWith(color: p.muted)),
+                    const SizedBox(height: 4),
+                    Text(d.submission!.coachReply!, style: AppText.body),
+                  ]),
             ),
             const SizedBox(height: 16),
           ],
-          for (final q in d.questions) ...[_QuestionField(q: q, state: this), const SizedBox(height: 20)],
+          for (final q in d.questions) ...[
+            _QuestionField(q: q, state: this),
+            const SizedBox(height: 20)
+          ],
           Text('Notes for your coach (optional)', style: AppText.label),
           const SizedBox(height: 8),
-          TextField(controller: _notes, maxLines: 3, maxLength: 2000, textCapitalization: TextCapitalization.sentences),
+          TextField(
+              controller: _notes,
+              maxLines: 3,
+              maxLength: 2000,
+              textCapitalization: TextCapitalization.sentences),
           if (_error != null) ...[
             const SizedBox(height: 8),
             Text(_error!, style: AppText.body.copyWith(color: p.bad)),
@@ -174,7 +205,10 @@ class _CheckinScreenState extends ConsumerState<CheckinScreen> {
           FilledButton(
             onPressed: _saving ? null : _submit,
             child: _saving
-                ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
+                ? const SizedBox(
+                    height: 22,
+                    width: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2.5))
                 : Text(d.done ? 'Update check-in' : 'Send check-in'),
           ),
         ],
@@ -201,7 +235,10 @@ class _QuestionField extends StatelessWidget {
           decoration: InputDecoration(suffixText: q.unit),
         );
       case QuestionType.text:
-        input = TextField(controller: state._text[q.id], maxLines: 3, textCapitalization: TextCapitalization.sentences);
+        input = TextField(
+            controller: state._text[q.id],
+            maxLines: 3,
+            textCapitalization: TextCapitalization.sentences);
       case QuestionType.scale:
         input = Wrap(spacing: 6, runSpacing: 6, children: [
           for (var i = 1; i <= 5; i++)
@@ -246,7 +283,8 @@ class _QuestionField extends StatelessWidget {
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(label, style: AppText.bodyStrong),
-      if (q.helpText != null && q.helpText!.isNotEmpty) Text(q.helpText!, style: AppText.caption.copyWith(color: p.muted)),
+      if (q.helpText != null && q.helpText!.isNotEmpty)
+        Text(q.helpText!, style: AppText.caption.copyWith(color: p.muted)),
       const SizedBox(height: 8),
       input,
     ]);

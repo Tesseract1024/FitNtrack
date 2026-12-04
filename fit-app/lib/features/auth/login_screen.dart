@@ -78,12 +78,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     Row(children: [
                       const PlateLogo(size: 34),
                       const SizedBox(width: 10),
-                      Text('Fit N Track', style: AppText.subtitle.copyWith(fontSize: 19)),
+                      Text('Fit N Track',
+                          style: AppText.subtitle.copyWith(fontSize: 19)),
                     ]),
                     const SizedBox(height: 44),
-                    Text('Welcome back', style: AppText.display.copyWith(fontSize: 34)),
+                    Text('Welcome back',
+                        style: AppText.display.copyWith(fontSize: 34)),
                     const SizedBox(height: 8),
-                    Text('Sign in to see your workouts, log your day and talk to your coach.',
+                    Text(
+                        'Sign in to see your workouts, log your day and talk to your coach.',
                         style: AppText.body.copyWith(color: p.muted)),
                     const SizedBox(height: 32),
                     if (notice != null) ...[
@@ -93,7 +96,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     TextField(
                       controller: _id,
                       enabled: !_busy,
-                      autofillHints: const [AutofillHints.username, AutofillHints.email],
+                      autofillHints: const [
+                        AutofillHints.username,
+                        AutofillHints.email
+                      ],
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                       autocorrect: false,
@@ -115,7 +121,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         prefixIcon: const Icon(Icons.lock_outline_rounded),
                         suffixIcon: IconButton(
                           tooltip: _hide ? 'Show password' : 'Hide password',
-                          icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                          icon: Icon(_hide
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined),
                           onPressed: () => setState(() => _hide = !_hide),
                         ),
                       ),
@@ -139,7 +147,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ? SizedBox(
                               width: 22,
                               height: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2.5, color: p.muted),
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2.5, color: p.muted),
                             )
                           : const Text('Sign in'),
                     ),
@@ -148,7 +157,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       'New here? Your coach gives you your username and password. '
                       'You can change both in Profile after signing in.',
                       textAlign: TextAlign.center,
-                      style: AppText.caption.copyWith(color: p.muted, fontSize: 14),
+                      style: AppText.caption
+                          .copyWith(color: p.muted, fontSize: 14),
                     ),
                   ],
                 ),
@@ -174,7 +184,9 @@ class _Banner extends StatelessWidget {
         color: color.withValues(alpha: 0.09),
         borderRadius: BorderRadius.circular(14),
       ),
-      child: Text(text, style: AppText.body.copyWith(color: context.palette.text, fontSize: 15)),
+      child: Text(text,
+          style:
+              AppText.body.copyWith(color: context.palette.text, fontSize: 15)),
     );
   }
 }
@@ -330,7 +342,8 @@ class _ForgotPasswordSheetState extends State<_ForgotPasswordSheet> {
                       ? SizedBox(
                           width: 20,
                           height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2.5, color: p.muted),
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2.5, color: p.muted),
                         )
                       : const Text('Send reset link'),
                 ),
@@ -365,7 +378,9 @@ class _ForgotPasswordSheetState extends State<_ForgotPasswordSheet> {
                   prefixIcon: const Icon(Icons.lock_outline_rounded),
                   suffixIcon: IconButton(
                     tooltip: _hidePw ? 'Show password' : 'Hide password',
-                    icon: Icon(_hidePw ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                    icon: Icon(_hidePw
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined),
                     onPressed: () => setState(() => _hidePw = !_hidePw),
                   ),
                 ),
@@ -391,7 +406,8 @@ class _ForgotPasswordSheetState extends State<_ForgotPasswordSheet> {
                     ? SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2.5, color: p.muted),
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2.5, color: p.muted),
                       )
                     : const Text('Reset password'),
               ),

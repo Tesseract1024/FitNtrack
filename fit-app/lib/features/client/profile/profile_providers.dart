@@ -43,7 +43,8 @@ String? usernameProblem(String u) {
   if (u.isEmpty) return 'Enter a username.';
   if (u.length < 3) return 'Use at least 3 characters.';
   if (u.length > 30) return 'Use at most 30 characters.';
-  if (!usernamePattern.hasMatch(u)) return 'Use letters, numbers, dot, underscore or hyphen. Start with a letter or number.';
+  if (!usernamePattern.hasMatch(u))
+    return 'Use letters, numbers, dot, underscore or hyphen. Start with a letter or number.';
   if (!RegExp('[a-z]').hasMatch(u)) return 'Include at least one letter.';
   return null;
 }

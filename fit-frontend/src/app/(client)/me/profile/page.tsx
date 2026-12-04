@@ -139,11 +139,11 @@ export default function ClientProfilePage() {
 
   // Delete account (clients only, not impersonating)
   const [delOpen, setDelOpen] = useState(false);
-  const [delPwd, setDelPwd] = useState('');
+  const [delConfirm, setDelConfirm] = useState('');
   const [delErr, setDelErr] = useState<string | null>(null);
 
   const delAcc = useMutation({
-    mutationFn: () => post('me/account/delete', { password: delPwd }),
+    mutationFn: () => post('me/account/delete', { confirmation: delConfirm.trim() }),
     onSuccess: async () => {
       await fetch('/api/auth/logout', { method: 'POST' });
       await clearAppCaches();
@@ -383,7 +383,7 @@ export default function ClientProfilePage() {
                     <h2 className="text-sm font-bold text-red">Delete my account</h2>
                     <p className="text-xs text-ink-2">Signs you out and closes your login. Your coach retains training history.</p>
                   </div>
-                  <button type="button" onClick={() => { setDelErr(null); setDelPwd(''); setDelOpen(true); }} className="btn btn-danger btn-sm">
+                  <button type="button" onClick={() => { setDelErr(null); setDelConfirm(''); setDelOpen(true); }} className="btn btn-danger btn-sm">
                     Delete account
                   </button>
                 </div>
@@ -395,12 +395,20 @@ export default function ClientProfilePage() {
 
       <ConfirmSheet
         open={delOpen}
-        onClose={() => setDelOpen(false)}
+        onClose={() => {
+          setDelOpen(false);
+          setDelConfirm('');
+          setDelErr(null);
+        }}
         title="Delete your account?"
         confirmLabel="Delete my account"
         danger
         busy={delAcc.isPending}
         onConfirm={() => {
+          if (delConfirm.trim() !== 'DELETE') {
+            setDelErr('Type DELETE to confirm');
+            return;
+          }
           setDelErr(null);
           delAcc.mutate();
         }}
@@ -409,8 +417,16 @@ export default function ClientProfilePage() {
             <p className="text-sm">
               Your account will be closed and you will be signed out immediately. Your coach keeps your training history and can restore your account later if needed.
             </p>
-            <Field label="Confirm with your password" error={delErr ?? undefined}>
-              <input className="input" type="password" value={delPwd} onChange={(e) => setDelPwd(e.target.value)} />
+            <Field label="Type DELETE to confirm" error={delErr ?? undefined}>
+              <input
+                className="input"
+                type="text"
+                placeholder="DELETE"
+                autoCapitalize="characters"
+                autoComplete="off"
+                value={delConfirm}
+                onChange={(e) => setDelConfirm(e.target.value)}
+              />
             </Field>
           </div>
         }

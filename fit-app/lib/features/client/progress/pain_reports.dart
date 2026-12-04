@@ -42,14 +42,19 @@ class PainReportItem {
         status: js(j['status']) ?? 'ACTIVE',
         notes: js(j['notes']),
         coachResponse: js(j['coachResponse']),
-        reportedDate: j['reportedDate'] is String ? DateTime.tryParse(j['reportedDate'] as String) : null,
+        reportedDate: j['reportedDate'] is String
+            ? DateTime.tryParse(j['reportedDate'] as String)
+            : null,
         exerciseName: js(jmap(j['exercise'])?['name']),
       );
 }
 
-final myPainReportsProvider = FutureProvider.autoDispose<List<PainReportItem>>((ref) async {
+final myPainReportsProvider =
+    FutureProvider.autoDispose<List<PainReportItem>>((ref) async {
   ref.watch(sessionProvider.select((s) => s.user?.id));
-  final r = await ref.watch(apiProvider).get('/me/pain-reports', query: {'pageSize': 30});
+  final r = await ref
+      .watch(apiProvider)
+      .get('/me/pain-reports', query: {'pageSize': 30});
   return jlist(r.data).map(PainReportItem.fromJson).toList();
 });
 
@@ -142,7 +147,8 @@ class _PainReportSheetState extends ConsumerState<_PainReportSheet> {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.viewInsetsOf(context).bottom + 20),
+      padding: EdgeInsets.fromLTRB(
+          16, 0, 16, MediaQuery.viewInsetsOf(context).bottom + 20),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -151,7 +157,8 @@ class _PainReportSheetState extends ConsumerState<_PainReportSheet> {
             Text('Report discomfort', style: AppText.title),
             if (widget.exerciseName != null) ...[
               const SizedBox(height: 4),
-              Text('Exercise: ${widget.exerciseName}', style: AppText.caption.copyWith(color: p.muted)),
+              Text('Exercise: ${widget.exerciseName}',
+                  style: AppText.caption.copyWith(color: p.muted)),
             ],
             const SizedBox(height: 14),
             TextField(
@@ -218,14 +225,18 @@ class ClientPainReportsSection extends ConsumerWidget {
   const ClientPainReportsSection({super.key, required this.canWrite});
   final bool canWrite;
 
-  Future<void> _resolve(BuildContext context, WidgetRef ref, PainReportItem item) async {
+  Future<void> _resolve(
+      BuildContext context, WidgetRef ref, PainReportItem item) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(apiProvider).post('/me/pain-reports/${item.id}/resolve', body: <String, Object>{});
+      await ref.read(apiProvider).post('/me/pain-reports/${item.id}/resolve',
+          body: <String, Object>{});
       ref.invalidate(myPainReportsProvider);
-      messenger.showSnackBar(const SnackBar(content: Text('Marked as resolved')));
+      messenger
+          .showSnackBar(const SnackBar(content: Text('Marked as resolved')));
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(ApiException.wrap(e).message)));
+      messenger
+          .showSnackBar(SnackBar(content: Text(ApiException.wrap(e).message)));
     }
   }
 
@@ -251,9 +262,11 @@ class ClientPainReportsSection extends ConsumerWidget {
         const SizedBox(height: 8),
         reports.when(
           loading: () => const SkeletonBox(height: 80),
-          error: (e, _) => ErrorView(error: e, onRetry: () => ref.invalidate(myPainReportsProvider)),
+          error: (e, _) => ErrorView(
+              error: e, onRetry: () => ref.invalidate(myPainReportsProvider)),
           data: (list) => list.isEmpty
-              ? Text('No pain or discomfort reports.', style: AppText.body.copyWith(color: p.muted))
+              ? Text('No pain or discomfort reports.',
+                  style: AppText.body.copyWith(color: p.muted))
               : Column(
                   children: [
                     for (final item in list.take(6))
@@ -265,10 +278,16 @@ class ClientPainReportsSection extends ConsumerWidget {
                             children: [
                               Row(
                                 children: [
-                                  Expanded(child: Text(item.bodyArea, style: AppText.bodyStrong)),
+                                  Expanded(
+                                      child: Text(item.bodyArea,
+                                          style: AppText.bodyStrong)),
                                   StatusChip(
-                                    item.isActive ? 'Active · ${item.severity}/10' : 'Resolved',
-                                    tone: item.isActive ? ChipTone.bad : ChipTone.good,
+                                    item.isActive
+                                        ? 'Active · ${item.severity}/10'
+                                        : 'Resolved',
+                                    tone: item.isActive
+                                        ? ChipTone.bad
+                                        : ChipTone.good,
                                   ),
                                 ],
                               ),
@@ -276,13 +295,15 @@ class ClientPainReportsSection extends ConsumerWidget {
                               Text(
                                 [
                                   _timingLabel(item.timing),
-                                  if (item.exerciseName != null) item.exerciseName!,
+                                  if (item.exerciseName != null)
+                                    item.exerciseName!,
                                 ].join('  ·  '),
                                 style: AppText.caption.copyWith(color: p.muted),
                               ),
                               if ((item.notes ?? '').isNotEmpty) ...[
                                 const SizedBox(height: 6),
-                                Text(item.notes!, style: AppText.body.copyWith(fontSize: 14)),
+                                Text(item.notes!,
+                                    style: AppText.body.copyWith(fontSize: 14)),
                               ],
                               if ((item.coachResponse ?? '').isNotEmpty) ...[
                                 const SizedBox(height: 8),
@@ -295,7 +316,8 @@ class ClientPainReportsSection extends ConsumerWidget {
                                   ),
                                   child: Text(
                                     'Coach: ${item.coachResponse!}',
-                                    style: AppText.caption.copyWith(color: p.text),
+                                    style:
+                                        AppText.caption.copyWith(color: p.text),
                                   ),
                                 ),
                               ],
@@ -304,7 +326,8 @@ class ClientPainReportsSection extends ConsumerWidget {
                                 Align(
                                   alignment: Alignment.centerRight,
                                   child: TextButton(
-                                    onPressed: () => _resolve(context, ref, item),
+                                    onPressed: () =>
+                                        _resolve(context, ref, item),
                                     child: const Text('Mark resolved'),
                                   ),
                                 ),

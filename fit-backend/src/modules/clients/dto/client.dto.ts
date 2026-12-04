@@ -194,13 +194,13 @@ export class UpdateMyProfileDto extends OmitType(PartialType(ClientProfileDto), 
   timezone?: string;
 }
 
-/** Confirms "Delete my account" with the current password. */
+/** Confirms "Delete my account" by typing DELETE. */
 export class DeleteMyAccountDto {
-  @ApiProperty({ description: 'Current password, to confirm' })
+  @ApiProperty({ description: 'Must be "DELETE" to confirm account deletion', example: 'DELETE' })
   @IsString()
-  @IsNotEmpty({ message: 'Enter your password to confirm' })
-  @MaxLength(128)
-  password!: string;
+  @IsNotEmpty({ message: 'Type DELETE to confirm' })
+  @MaxLength(32)
+  confirmation!: string;
 }
 
 export class ListClientsQueryDto extends PaginationQueryDto {

@@ -61,7 +61,9 @@ function Inner() {
   const qc = useQueryClient();
   const toast = useToast();
   const tab = (sp.get('tab') as TabId) || 'overview';
-  const [confirm, setConfirm] = useState<null | 'suspend' | 'remove' | 'reset' | 'restore'>(null);
+  const [confirm, setConfirm] = useState<null | 'suspend' | 'remove' | 'permanent' | 'reset' | 'restore'>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exporting, setExporting] = useState<null | 'pdf' | 'xlsx' | 'docx' | 'csv'>(null);
   const [login, setLogin] = useState<{ details: LoginDetails; intro: string } | null>(null);
   const [settingUp, setSettingUp] = useState(false);
 
@@ -80,11 +82,12 @@ function Inner() {
   };
 
   const act = useMutation({
-    mutationFn: async (what: 'suspend' | 'reactivate' | 'remove' | 'reset' | 'restore') => {
+    mutationFn: async (what: 'suspend' | 'reactivate' | 'remove' | 'permanent' | 'reset' | 'restore') => {
       switch (what) {
         case 'suspend': return post(`admin/clients/${id}/suspend`);
         case 'reactivate': return post(`admin/clients/${id}/reactivate`);
         case 'remove': return del(`admin/clients/${id}`);
+        case 'permanent': return del(`admin/clients/${id}/permanent`);
         case 'reset': return post<LoginDetails>(`admin/clients/${id}/reset-password`, {});
         case 'restore': return post<RestoreClientResult>(`admin/clients/${id}/restore`, {});
       }
@@ -122,6 +125,7 @@ function Inner() {
       refresh();
       setConfirm(null);
       if (what === 'remove') { toast.ok('Client removed'); router.replace('/clients'); }
+      else if (what === 'permanent') { toast.ok('Client permanently deleted from database'); router.replace('/clients'); }
       else if (what === 'suspend') toast.ok('Client suspended. They are signed out of the app.');
       else if (what === 'reactivate') toast.ok('Client reactivated');
       else if (what === 'reset') {
@@ -148,6 +152,35 @@ function Inner() {
     },
     onError: toast.error,
   });
+
+  async function downloadExport(format: 'pdf' | 'xlsx' | 'docx' | 'csv') {
+    setExporting(format);
+    try {
+      const res = await fetch(`/api/bff/admin/clients/${id}/export?format=${format}`);
+      if (!res.ok) {
+        const json = await res.json().catch(() => null);
+        throw new Error(json?.message || 'Could not export client data');
+      }
+      const blob = await res.blob();
+      const disp = res.headers.get('content-disposition') ?? '';
+      const match = disp.match(/filename="([^"]+)"/);
+      const filename = match?.[1] ?? `client-data.${format}`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setExportOpen(false);
+      toast.ok(`Downloaded ${filename}`);
+    } catch (err) {
+      toast.error(err);
+    } finally {
+      setExporting(null);
+    }
+  }
 
   if (overview.isError) return <><Link href="/clients" className="btn btn-text mb-4 -ml-2">All clients</Link><ErrorNote error={overview.error} retry={() => overview.refetch()} /></>;
 
@@ -189,9 +222,15 @@ function Inner() {
           }
           actions={
             isDeleted ? (
-              <button className="btn btn-primary" disabled={act.isPending} onClick={() => setConfirm('restore')}>
-                Restore Account
-              </button>
+              <>
+                <button className="btn btn-quiet" onClick={() => setExportOpen(true)}>Download data</button>
+                <button className="btn btn-primary" disabled={act.isPending} onClick={() => setConfirm('restore')}>
+                  Restore Account
+                </button>
+                <button className="btn btn-danger" disabled={act.isPending} onClick={() => setConfirm('permanent')}>
+                  Permanently delete
+                </button>
+              </>
             ) : (
               <>
                 {c.status === 'INVITED' ? <button className="btn btn-primary" onClick={() => setSettingUp(true)}>Set up login</button> : null}
@@ -202,10 +241,12 @@ function Inner() {
                   </button>
                 ) : null}
                 <Link href={`/tracker?client=${c.id}`} className="btn btn-quiet">Tracker</Link>
+                <button className="btn btn-quiet" onClick={() => setExportOpen(true)}>Download data</button>
                 {c.status === 'ACTIVE' ? <button className="btn btn-quiet" onClick={() => setConfirm('reset')}>Reset password</button> : null}
                 {c.status === 'ACTIVE' ? <button className="btn btn-quiet" onClick={() => setConfirm('suspend')}>Suspend</button> : null}
                 {c.status === 'SUSPENDED' ? <button className="btn btn-primary" disabled={act.isPending} onClick={() => act.mutate('reactivate')}>Reactivate</button> : null}
-                <button className="btn btn-danger" onClick={() => setConfirm('remove')}>Remove</button>
+                <button className="btn btn-quiet text-red" onClick={() => setConfirm('remove')}>Remove</button>
+                <button className="btn btn-danger" onClick={() => setConfirm('permanent')}>Permanently delete</button>
               </>
             )
           }
@@ -251,7 +292,45 @@ function Inner() {
       <ConfirmSheet open={confirm === 'reset'} onClose={() => setConfirm(null)} title="Reset password?" confirmLabel="Reset password" busy={act.isPending} onConfirm={() => act.mutate('reset')}
         body={`The client is signed out on every device and their password goes back to: ${defaultPassword(c?.username ?? 'username')}`} />
       <ConfirmSheet open={confirm === 'remove'} onClose={() => setConfirm(null)} title={`Remove ${c?.fullName ?? 'this client'}?`} danger confirmLabel="Remove client" busy={act.isPending} onConfirm={() => act.mutate('remove')}
-        body="They can no longer sign in and disappear from your lists. Their logged history is kept in the database." />
+        body="They can no longer sign in and disappear from your active list. Their logged history is kept in Deleted Accounts so you can restore them later." />
+      <ConfirmSheet
+        open={confirm === 'permanent'}
+        onClose={() => { if (!act.isPending) setConfirm(null); }}
+        title={`Permanently delete ${c?.fullName ?? 'this client'} from database?`}
+        danger
+        confirmLabel="Delete permanently"
+        busy={act.isPending}
+        onConfirm={() => act.mutate('permanent')}
+        body="This permanently erases the client account and all of their workouts, check-ins, measurements, daily logs, pain reports, photos, notes, and messages from the database. This cannot be undone."
+      />
+      <Sheet open={exportOpen} onClose={() => { if (!exporting) setExportOpen(false); }} title={`Download ${c?.fullName ?? 'client'}'s data`}>
+        <div className="space-y-4">
+          <p className="muted text-sm">
+            Export profile, workouts, measurements, daily logs, check-ins, pain reports, and coach notes.
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            {([
+              { id: 'pdf', label: 'PDF Report (.pdf)', desc: 'Formatted summary document' },
+              { id: 'xlsx', label: 'Excel (.xlsx)', desc: 'Multi-sheet workbook' },
+              { id: 'docx', label: 'Word (.docx)', desc: 'Editable Word tables' },
+              { id: 'csv', label: 'CSV (.csv)', desc: 'Universal spreadsheet text' },
+            ] as const).map((fmt) => (
+              <button
+                key={fmt.id}
+                type="button"
+                disabled={exporting !== null}
+                onClick={() => downloadExport(fmt.id)}
+                className="flex flex-col items-start rounded-[var(--radius-control)] border border-rule-strong bg-paper px-4 py-3 text-left transition-colors hover:border-blue hover:bg-blue-tint/40 disabled:opacity-60"
+              >
+                <span className="text-sm font-bold text-ink">
+                  {exporting === fmt.id ? 'Preparing…' : fmt.label}
+                </span>
+                <span className="faint mt-0.5 text-xs">{fmt.desc}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </Sheet>
       <ConfirmSheet
         open={confirm === 'restore'}
         onClose={() => { if (!act.isPending) setConfirm(null); }}

@@ -25,52 +25,81 @@ class CoachShell extends ConsumerWidget {
       every: const Duration(seconds: 30),
       onTick: () => ref.invalidate(coachUnreadMessagesProvider),
       child: Scaffold(
-      body: Column(children: [
-        if (notice != null)
-          Material(
-            color: p.action.withValues(alpha: 0.10),
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-                child: Row(children: [
-                  Icon(Icons.info_outline_rounded, color: p.action),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(notice, style: AppText.body.copyWith(fontSize: 15))),
-                  TextButton(onPressed: () => ref.read(sessionProvider.notifier).clearNotice(), child: const Text('OK')),
-                ]),
+        body: Column(children: [
+          if (notice != null)
+            Material(
+              color: p.action.withValues(alpha: 0.10),
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                  child: Row(children: [
+                    Icon(Icons.info_outline_rounded, color: p.action),
+                    const SizedBox(width: 10),
+                    Expanded(
+                        child: Text(notice,
+                            style: AppText.body.copyWith(fontSize: 15))),
+                    TextButton(
+                        onPressed: () =>
+                            ref.read(sessionProvider.notifier).clearNotice(),
+                        child: const Text('OK')),
+                  ]),
+                ),
               ),
             ),
+          Expanded(
+            child: notice == null
+                ? shell
+                : MediaQuery.removePadding(
+                    context: context, removeTop: true, child: shell),
           ),
-        Expanded(
-          child: notice == null ? shell : MediaQuery.removePadding(context: context, removeTop: true, child: shell),
-        ),
-      ]),
-      bottomNavigationBar: NavBarFrame(
+        ]),
+        bottomNavigationBar: NavBarFrame(
           child: NavigationBar(
-        selectedIndex: shell.currentIndex,
-        onDestinationSelected: (i) {
-          Haptics.tap();
-          shell.goBranch(i, initialLocation: i == shell.currentIndex);
-        },
-        destinations: [
-          const NavigationDestination(icon: Icon(Icons.space_dashboard_outlined), selectedIcon: Icon(Icons.space_dashboard_rounded), label: 'Today'),
-          const NavigationDestination(icon: Icon(Icons.people_outline_rounded), selectedIcon: Icon(Icons.people_rounded), label: 'Clients'),
-          NavigationDestination(
-            icon: Badge(isLabelVisible: toReview > 0, label: Text('$toReview'), child: const Icon(Icons.fact_check_outlined)),
-            selectedIcon: Badge(isLabelVisible: toReview > 0, label: Text('$toReview'), child: const Icon(Icons.fact_check_rounded)),
-            label: 'Check-ins',
+            selectedIndex: shell.currentIndex,
+            onDestinationSelected: (i) {
+              Haptics.tap();
+              shell.goBranch(i, initialLocation: i == shell.currentIndex);
+            },
+            destinations: [
+              const NavigationDestination(
+                  icon: Icon(Icons.space_dashboard_outlined),
+                  selectedIcon: Icon(Icons.space_dashboard_rounded),
+                  label: 'Today'),
+              const NavigationDestination(
+                  icon: Icon(Icons.people_outline_rounded),
+                  selectedIcon: Icon(Icons.people_rounded),
+                  label: 'Clients'),
+              NavigationDestination(
+                icon: Badge(
+                    isLabelVisible: toReview > 0,
+                    label: Text('$toReview'),
+                    child: const Icon(Icons.fact_check_outlined)),
+                selectedIcon: Badge(
+                    isLabelVisible: toReview > 0,
+                    label: Text('$toReview'),
+                    child: const Icon(Icons.fact_check_rounded)),
+                label: 'Check-ins',
+              ),
+              NavigationDestination(
+                icon: Badge(
+                    isLabelVisible: unread > 0,
+                    label: Text(unread > 99 ? '99+' : '$unread'),
+                    child: const Icon(Icons.chat_bubble_outline_rounded)),
+                selectedIcon: Badge(
+                    isLabelVisible: unread > 0,
+                    label: Text(unread > 99 ? '99+' : '$unread'),
+                    child: const Icon(Icons.chat_bubble_rounded)),
+                label: 'Messages',
+              ),
+              const NavigationDestination(
+                  icon: Icon(Icons.menu_book_outlined),
+                  selectedIcon: Icon(Icons.menu_book_rounded),
+                  label: 'Library'),
+            ],
           ),
-          NavigationDestination(
-            icon: Badge(isLabelVisible: unread > 0, label: Text(unread > 99 ? '99+' : '$unread'), child: const Icon(Icons.chat_bubble_outline_rounded)),
-            selectedIcon: Badge(isLabelVisible: unread > 0, label: Text(unread > 99 ? '99+' : '$unread'), child: const Icon(Icons.chat_bubble_rounded)),
-            label: 'Messages',
-          ),
-          const NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book_rounded), label: 'Library'),
-        ],
+        ),
       ),
-      ),
-    ),
     );
   }
 }

@@ -10,11 +10,13 @@ void main() {
   final today = DateTime(2026, 11, 20);
 
   test('statusFor: completed, due, missed, future, rest', () {
-    expect(statusFor(e(today, s: SessionStatus.completed), today), PlateStatus.onTrack);
+    expect(statusFor(e(today, s: SessionStatus.completed), today),
+        PlateStatus.onTrack);
     expect(statusFor(e(today), today), PlateStatus.due);
     expect(statusFor(e(DateTime(2026, 11, 18)), today), PlateStatus.attention);
     expect(statusFor(e(DateTime(2026, 11, 22)), today), PlateStatus.none);
-    expect(statusFor(e(DateTime(2026, 11, 18), training: false), today), PlateStatus.none);
+    expect(statusFor(e(DateTime(2026, 11, 18), training: false), today),
+        PlateStatus.none);
   });
 
   test('weekOf returns Monday to Sunday', () {

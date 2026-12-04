@@ -9,44 +9,55 @@ class AppText {
 
   static const family = 'Archivo';
 
-  static TextStyle _s(double size, double weight, {double width = 100, double? height, double? spacing}) =>
+  static TextStyle _s(double size, double weight,
+          {double width = 100, double? height, double? spacing}) =>
       TextStyle(
         fontFamily: family,
         fontSize: size,
         height: height,
         letterSpacing: spacing,
         fontWeight: FontWeight.values[((weight / 100).round() - 1).clamp(0, 8)],
-        fontVariations: [FontVariation('wght', weight), FontVariation('wdth', width)],
+        fontVariations: [
+          FontVariation('wght', weight),
+          FontVariation('wdth', width)
+        ],
       );
 
   /// Screen titles ("Workouts", "Progress").
-  static TextStyle get display => _s(31, 760, width: 84, height: 1.1, spacing: -0.6);
-  static TextStyle get title => _s(22, 720, width: 86, height: 1.2, spacing: -0.3);
-  static TextStyle get subtitle => _s(17.5, 660, width: 92, height: 1.25, spacing: -0.1);
-  static TextStyle get body => _s(15.5, 420, height: 1.42);
-  static TextStyle get bodyStrong => _s(15.5, 620, height: 1.38);
-  static TextStyle get caption => _s(13, 470, height: 1.35);
-  static TextStyle get label => _s(14, 620, width: 96);
+  static TextStyle get display =>
+      _s(23, 720, width: 100, height: 1.15, spacing: -0.4);
+  static TextStyle get title =>
+      _s(18, 680, width: 100, height: 1.2, spacing: -0.2);
+  static TextStyle get subtitle =>
+      _s(15, 640, width: 100, height: 1.25, spacing: -0.1);
+  static TextStyle get body => _s(14, 430, height: 1.40);
+  static TextStyle get bodyStrong => _s(14, 620, height: 1.35);
+  static TextStyle get caption => _s(12, 480, height: 1.35);
+  static TextStyle get label => _s(13, 620, width: 100);
 
   /// Big numbers for workout logging and stats.
-  static TextStyle get number => _s(46, 780, width: 72, height: 1.0, spacing: -1);
-  static TextStyle get numberSmall => _s(26, 740, width: 78, height: 1.0, spacing: -0.4);
+  static TextStyle get number =>
+      _s(32, 740, width: 100, height: 1.0, spacing: -0.8);
+  static TextStyle get numberSmall =>
+      _s(20, 700, width: 100, height: 1.0, spacing: -0.3);
 }
 
 /// Shared geometry so every screen lines up.
 class AppRadius {
   const AppRadius._();
-  static const card = 20.0;
-  static const control = 14.0;
-  static const small = 10.0;
+  static const card = 16.0;
+  static const control = 12.0;
+  static const small = 8.0;
 }
 
 /// Soft, low shadow for cards on the light theme (dark theme uses borders).
 List<BoxShadow> cardShadow(AppPalette p) => p.brightness == Brightness.dark
     ? const []
     : const [
-        BoxShadow(color: Color(0x0A0F1A2C), blurRadius: 2, offset: Offset(0, 1)),
-        BoxShadow(color: Color(0x0F0F1A2C), blurRadius: 16, offset: Offset(0, 6)),
+        BoxShadow(
+            color: Color(0x060F172A), blurRadius: 2, offset: Offset(0, 1)),
+        BoxShadow(
+            color: Color(0x080F172A), blurRadius: 10, offset: Offset(0, 3)),
       ];
 
 class AppTheme {
@@ -95,12 +106,14 @@ class AppTheme {
       labelSmall: AppText.caption,
     ).apply(bodyColor: p.text, displayColor: p.text);
 
-    final controlShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control));
+    final controlShape = RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.control));
     OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.control),
           borderSide: BorderSide(color: c, width: w),
         );
-    final buttonText = AppText.label.copyWith(fontSize: 16, fontWeight: FontWeight.w700);
+    final buttonText =
+        AppText.label.copyWith(fontSize: 14, fontWeight: FontWeight.w700);
 
     return ThemeData(
       useMaterial3: true,
@@ -132,13 +145,14 @@ class AppTheme {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.card),
-          side: isDark ? BorderSide(color: p.line) : BorderSide.none,
+          side: BorderSide(
+              color: isDark ? p.line : p.line.withValues(alpha: 0.75)),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(64, 54),
-          padding: const EdgeInsets.symmetric(horizontal: 22),
+          minimumSize: const Size(64, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           shape: controlShape,
           textStyle: buttonText,
           backgroundColor: p.action,
@@ -150,8 +164,8 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(64, 54),
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          minimumSize: const Size(64, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           shape: controlShape,
           side: BorderSide(color: p.line, width: 1.2),
           backgroundColor: p.surface,
@@ -164,7 +178,8 @@ class AppTheme {
           minimumSize: const Size(48, 46),
           foregroundColor: p.action,
           shape: controlShape,
-          textStyle: AppText.label.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+          textStyle:
+              AppText.label.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
@@ -180,7 +195,8 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: isDark ? p.surfaceHigh : p.surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
         border: border(p.line, 1.2),
         enabledBorder: border(p.line, 1.2),
         focusedBorder: border(p.action, 1.8),
@@ -216,15 +232,18 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: p.surface,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.card)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.card)),
         titleTextStyle: AppText.title.copyWith(color: p.text, fontSize: 20),
         contentTextStyle: AppText.body.copyWith(color: p.text),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: isDark ? AppColors.darkSurfaceHigh : AppColors.ink,
-        contentTextStyle: AppText.body.copyWith(color: AppColors.white, fontSize: 15),
-        actionTextColor: isDark ? AppColors.darkAction : const Color(0xFFA9BEFF),
+        contentTextStyle:
+            AppText.body.copyWith(color: AppColors.white, fontSize: 15),
+        actionTextColor:
+            isDark ? AppColors.darkAction : const Color(0xFFA9BEFF),
         shape: controlShape,
         elevation: 0,
       ),
@@ -233,29 +252,33 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         shadowColor: Colors.transparent,
         elevation: 0,
-        height: 68,
-        indicatorColor: p.action.withValues(alpha: isDark ? 0.22 : 0.10),
+        height: 60,
+        indicatorColor: Colors.transparent,
         indicatorShape: const StadiumBorder(),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
-            size: 24,
+            size: 22,
             color: states.contains(WidgetState.selected) ? p.action : p.muted,
           ),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => AppText.caption.copyWith(
-            fontSize: 12,
+            fontSize: 11,
             color: states.contains(WidgetState.selected) ? p.text : p.muted,
-            fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
           ),
         ),
       ),
       tabBarTheme: TabBarThemeData(
         labelColor: p.text,
         unselectedLabelColor: p.muted,
-        labelStyle: AppText.label.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
-        unselectedLabelStyle: AppText.label.copyWith(fontSize: 15, fontWeight: FontWeight.w500),
+        labelStyle:
+            AppText.label.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+        unselectedLabelStyle:
+            AppText.label.copyWith(fontSize: 15, fontWeight: FontWeight.w500),
         indicatorColor: p.action,
         indicatorSize: TabBarIndicatorSize.label,
         dividerColor: p.line,
@@ -265,16 +288,21 @@ class AppTheme {
         iconColor: p.muted,
         textColor: p.text,
         titleTextStyle: AppText.bodyStrong.copyWith(color: p.text),
-        subtitleTextStyle: AppText.caption.copyWith(color: p.muted, fontSize: 13.5),
+        subtitleTextStyle:
+            AppText.caption.copyWith(color: p.muted, fontSize: 13.5),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.control)),
       ),
       dividerTheme: DividerThemeData(color: p.line, thickness: 1, space: 1),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? AppColors.white : (isDark ? p.muted : AppColors.white),
+          (s) => s.contains(WidgetState.selected)
+              ? AppColors.white
+              : (isDark ? p.muted : AppColors.white),
         ),
-        trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.action : p.line),
+        trackColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? p.action : p.line),
         trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
       checkboxTheme: CheckboxThemeData(
@@ -289,13 +317,15 @@ class AppTheme {
       badgeTheme: BadgeThemeData(
         backgroundColor: p.bad,
         textColor: AppColors.white,
-        textStyle: AppText.caption.copyWith(fontSize: 11, fontWeight: FontWeight.w700),
+        textStyle:
+            AppText.caption.copyWith(fontSize: 11, fontWeight: FontWeight.w700),
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: p.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 6,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.control)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.control)),
         textStyle: AppText.body.copyWith(color: p.text),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
@@ -304,9 +334,12 @@ class AppTheme {
           side: WidgetStatePropertyAll(BorderSide(color: p.line)),
           textStyle: WidgetStatePropertyAll(AppText.label),
           backgroundColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected) ? p.action.withValues(alpha: 0.12) : p.surface,
+            (s) => s.contains(WidgetState.selected)
+                ? p.action.withValues(alpha: 0.12)
+                : p.surface,
           ),
-          foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.action : p.text),
+          foregroundColor: WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.selected) ? p.action : p.text),
         ),
       ),
     );

@@ -15,11 +15,33 @@ import '../steps/steps_controller.dart';
 import '../water/water_controller.dart';
 import 'calendar_data.dart';
 
-const _monthsLong = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const _weekdaysLong = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const _monthsLong = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December'
+];
+const _weekdaysLong = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday'
+];
 const _letters = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-String _kg(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+String _kg(double v) =>
+    v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
 
 /// Colour and words for a day's training, shared by the grid, legend and day panel.
 extension on DayWorkout {
@@ -51,10 +73,33 @@ class CalendarScreen extends ConsumerStatefulWidget {
   ConsumerState<CalendarScreen> createState() => _CalendarScreenState();
 }
 
+enum _CalendarFilter { all, done, planned, missed, skipped, rest }
+
+extension on _CalendarFilter {
+  String get label => switch (this) {
+        _CalendarFilter.all => 'All',
+        _CalendarFilter.done => 'Done',
+        _CalendarFilter.planned => 'Planned',
+        _CalendarFilter.missed => 'Missed',
+        _CalendarFilter.skipped => 'Skipped',
+        _CalendarFilter.rest => 'Rest',
+      };
+
+  bool matches(DayWorkout w) => switch (this) {
+        _CalendarFilter.all => true,
+        _CalendarFilter.done => w == DayWorkout.done || w == DayWorkout.extra,
+        _CalendarFilter.planned => w == DayWorkout.planned || w == DayWorkout.today,
+        _CalendarFilter.missed => w == DayWorkout.missed,
+        _CalendarFilter.skipped => w == DayWorkout.skipped,
+        _CalendarFilter.rest => w == DayWorkout.rest,
+      };
+}
+
 class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   late DateTime _selected = dateOnly(DateTime.now());
   late DateTime _month = DateTime(_selected.year, _selected.month);
   int _dir = 0; // -1 back, 1 forward: which way the month slides
+  _CalendarFilter _filter = _CalendarFilter.all;
 
   DateTime get _today => dateOnly(DateTime.now());
   DateTime get _maxMonth => DateTime(_today.year, _today.month + 2);
@@ -67,7 +112,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       _dir = delta;
       _month = next;
       // Keep the selection inside the visible month.
-      final sameMonthToday = next.year == _today.year && next.month == _today.month;
+      final sameMonthToday =
+          next.year == _today.year && next.month == _today.month;
       _selected = sameMonthToday ? _today : DateTime(next.year, next.month, 1);
     });
     ref.read(stepsProvider.notifier).ensureLoadedFrom(gridRange(next).$1);
@@ -106,54 +152,89 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       child: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(calendarMonthProvider(_month));
-          await ref.read(calendarMonthProvider(_month).future).catchError((_) => CalendarMonth(month: _month, days: const {}, exerciseNames: const {}));
+          await ref.read(calendarMonthProvider(_month).future).catchError((_) =>
+              CalendarMonth(
+                  month: _month, days: const {}, exerciseNames: const {}));
         },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(side, 16, side, 32),
+          padding: EdgeInsets.fromLTRB(side, 12, side, 28),
           children: [
             ScreenTitle(
               'Calendar',
-              subtitle: 'Everything you did, day by day',
+              subtitle: 'Workouts, habits & check-ins',
               trailing: onToday
                   ? null
-                  : TextButton.icon(
+                  : TextButton(
                       onPressed: _goToday,
-                      icon: const Icon(Icons.today_rounded, size: 18),
-                      label: const Text('Today'),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 34),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        backgroundColor: p.surfaceHigh,
+                        foregroundColor: p.text,
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Text('Today',
+                          style: AppText.caption.copyWith(
+                              fontWeight: FontWeight.w700, color: p.text)),
                     ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            if (data.asData != null) ...[
+              _FilterStrip(
+                month: _month,
+                data: data.asData!.value,
+                selected: _filter,
+                onSelect: (f) {
+                  Haptics.tap();
+                  setState(() => _filter = f);
+                },
+              ),
+              const SizedBox(height: 10),
+            ],
             AppCard(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
+              padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
               child: Column(children: [
                 Row(children: [
-                  IconButton(tooltip: 'Previous month', onPressed: () => _goMonth(-1), icon: const Icon(Icons.chevron_left_rounded)),
+                  IconButton(
+                      tooltip: 'Previous month',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _goMonth(-1),
+                      icon: const Icon(Icons.chevron_left_rounded, size: 22)),
                   Expanded(
                     child: Center(
-                      child: Text('${_monthsLong[_month.month - 1]} ${_month.year}', style: AppText.subtitle),
+                      child: Text(
+                          '${_monthsLong[_month.month - 1]} ${_month.year}',
+                          style: AppText.subtitle.copyWith(fontWeight: FontWeight.w700)),
                     ),
                   ),
                   IconButton(
                     tooltip: 'Next month',
-                    onPressed: DateTime(_month.year, _month.month + 1).isAfter(_maxMonth) ? null : () => _goMonth(1),
-                    icon: const Icon(Icons.chevron_right_rounded),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: DateTime(_month.year, _month.month + 1)
+                            .isAfter(_maxMonth)
+                        ? null
+                        : () => _goMonth(1),
+                    icon: const Icon(Icons.chevron_right_rounded, size: 22),
                   ),
                 ]),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Row(children: [
                   for (var i = 0; i < 7; i++)
                     Expanded(
                       child: Center(
                         child: Text(_letters[i],
                             style: AppText.caption.copyWith(
-                              color: i >= 5 ? p.muted.withValues(alpha: 0.8) : p.muted,
+                              fontSize: 11,
+                              color: i >= 5
+                                  ? p.muted.withValues(alpha: 0.75)
+                                  : p.muted,
                               fontWeight: FontWeight.w600,
                             )),
                       ),
                     ),
                 ]),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 GestureDetector(
                   behavior: HitTestBehavior.translucent,
                   onHorizontalDragEnd: (d) {
@@ -162,14 +243,19 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     if (v > 250) _goMonth(-1);
                   },
                   child: AnimatedSwitcher(
-                    duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 240),
+                    duration: reduceMotion(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 240),
                     transitionBuilder: (child, anim) {
                       final incoming = child.key == ValueKey(_month);
-                      final dx = (incoming ? 0.12 : -0.12) * (_dir == 0 ? 1 : _dir);
+                      final dx =
+                          (incoming ? 0.12 : -0.12) * (_dir == 0 ? 1 : _dir);
                       return FadeTransition(
                         opacity: anim,
                         child: SlideTransition(
-                          position: Tween(begin: Offset(dx, 0), end: Offset.zero).animate(anim),
+                          position:
+                              Tween(begin: Offset(dx, 0), end: Offset.zero)
+                                  .animate(anim),
                           child: child,
                         ),
                       );
@@ -181,25 +267,33 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       loading: data.isLoading,
                       selected: _selected,
                       today: _today,
+                      filter: _filter,
                       onSelect: _select,
                     ),
                   ),
                 ),
+                const SizedBox(height: 8),
+                Divider(height: 1, color: p.line.withValues(alpha: 0.7)),
+                const SizedBox(height: 8),
+                const _Legend(),
               ]),
             ),
-            const SizedBox(height: 12),
-            const _Legend(),
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
             if (data.hasError && data.asData == null)
               AppCard(
                 child: SizedBox(
                   height: 180,
-                  child: ErrorView(error: data.error!, onRetry: () => ref.invalidate(calendarMonthProvider(_month))),
+                  child: ErrorView(
+                      error: data.error!,
+                      onRetry: () =>
+                          ref.invalidate(calendarMonthProvider(_month))),
                 ),
               )
             else ...[
               AnimatedSwitcher(
-                duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 200),
+                duration: reduceMotion(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 200),
                 child: _DayPanel(
                   key: ValueKey(_selected),
                   date: _selected,
@@ -224,6 +318,85 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
 // -------------------------------------------------------------------- grid
 
+class _FilterStrip extends StatelessWidget {
+  const _FilterStrip({
+    required this.month,
+    required this.data,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final DateTime month;
+  final CalendarMonth data;
+  final _CalendarFilter selected;
+  final ValueChanged<_CalendarFilter> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final daysInMonth = DateUtils.getDaysInMonth(month.year, month.month);
+    int countFor(_CalendarFilter f) {
+      if (f == _CalendarFilter.all) return daysInMonth;
+      var c = 0;
+      for (var day = 1; day <= daysInMonth; day++) {
+        final d = DateTime(month.year, month.month, day);
+        final w = data.on(d)?.workout ?? DayWorkout.rest;
+        if (f.matches(w)) c++;
+      }
+      return c;
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(children: [
+        for (final f in _CalendarFilter.values) ...[
+          if (f != _CalendarFilter.all) const SizedBox(width: 6),
+          Builder(builder: (_) {
+            final active = f == selected;
+            final count = countFor(f);
+            return Material(
+              color: active ? p.text : p.surface,
+              borderRadius: BorderRadius.circular(20),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => onSelect(f),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: active ? p.text : p.line),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(
+                      f.label,
+                      style: AppText.caption.copyWith(
+                        color: active ? p.surface : p.text,
+                        fontWeight: active ? FontWeight.w700 : FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      '$count',
+                      style: AppText.caption.copyWith(
+                        color: active
+                            ? p.surface.withValues(alpha: 0.7)
+                            : p.muted,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+            );
+          }),
+        ],
+      ]),
+    );
+  }
+}
+
 class _MonthGrid extends ConsumerWidget {
   const _MonthGrid({
     super.key,
@@ -232,12 +405,14 @@ class _MonthGrid extends ConsumerWidget {
     required this.loading,
     required this.selected,
     required this.today,
+    required this.filter,
     required this.onSelect,
   });
   final DateTime month;
   final CalendarMonth? data;
   final bool loading;
   final DateTime selected, today;
+  final _CalendarFilter filter;
   final ValueChanged<DateTime> onSelect;
 
   @override
@@ -254,15 +429,24 @@ class _MonthGrid extends ConsumerWidget {
             Expanded(
               child: Builder(builder: (_) {
                 final d = DateTime(from.year, from.month, from.day + w * 7 + i);
+                final dayData = data?.on(d);
+                final workout = dayData?.workout ?? DayWorkout.rest;
+                final matchesFilter = filter == _CalendarFilter.all ||
+                    (d.month == month.month && filter.matches(workout));
                 return _DayCell(
                   date: d,
                   inMonth: d.month == month.month,
                   isToday: d == today,
                   isSelected: d == selected,
-                  day: data?.on(d),
+                  matchesFilter: matchesFilter,
+                  day: dayData,
                   loading: loading && data == null,
-                  stepsGoalMet: _stepsFor(d, data?.on(d), steps) >= steps.goal && steps.goal > 0,
-                  waterGoalMet: (data?.on(d)?.log?.waterLiters ?? 0) >= waterGoal && waterGoal > 0,
+                  stepsGoalMet:
+                      _stepsFor(d, dayData, steps) >= steps.goal &&
+                          steps.goal > 0,
+                  waterGoalMet:
+                      (dayData?.log?.waterLiters ?? 0) >= waterGoal &&
+                          waterGoal > 0,
                   onTap: () => onSelect(d),
                 );
               }),
@@ -285,6 +469,7 @@ class _DayCell extends StatelessWidget {
     required this.inMonth,
     required this.isToday,
     required this.isSelected,
+    required this.matchesFilter,
     required this.day,
     required this.loading,
     required this.stepsGoalMet,
@@ -292,7 +477,7 @@ class _DayCell extends StatelessWidget {
     required this.onTap,
   });
   final DateTime date;
-  final bool inMonth, isToday, isSelected, loading, stepsGoalMet, waterGoalMet;
+  final bool inMonth, isToday, isSelected, matchesFilter, loading, stepsGoalMet, waterGoalMet;
   final CalendarDay? day;
   final VoidCallback onTap;
 
@@ -305,26 +490,27 @@ class _DayCell extends StatelessWidget {
 
     // Workout marker under the number: filled for what happened, outlined for what's planned.
     Widget marker() {
-      if (loading) return const SizedBox(height: 5);
-      if (w == DayWorkout.rest) return const SizedBox(height: 5, width: 18);
+      if (loading) return const SizedBox(height: 4);
+      if (w == DayWorkout.rest) return const SizedBox(height: 4, width: 16);
       final c = w.color(p);
       final outlined = w == DayWorkout.planned || w == DayWorkout.today;
       return Container(
-        width: 18,
-        height: 5,
+        width: 16,
+        height: 4,
         decoration: BoxDecoration(
           color: outlined ? Colors.transparent : c,
-          borderRadius: BorderRadius.circular(3),
-          border: outlined ? Border.all(color: c, width: 1.4) : null,
+          borderRadius: BorderRadius.circular(2),
+          border: outlined ? Border.all(color: c, width: 1.2) : null,
         ),
       );
     }
 
     Widget dot(bool on, Color c) => Container(
-          width: 5,
-          height: 5,
+          width: 4,
+          height: 4,
           margin: const EdgeInsets.symmetric(horizontal: 1.5),
-          decoration: BoxDecoration(color: on ? c : Colors.transparent, shape: BoxShape.circle),
+          decoration: BoxDecoration(
+              color: on ? c : Colors.transparent, shape: BoxShape.circle),
         );
 
     final label = [
@@ -335,6 +521,8 @@ class _DayCell extends StatelessWidget {
       if (waterGoalMet) 'water goal reached',
     ].join(', ');
 
+    final cellOpacity = dim ? 0.30 : (matchesFilter ? 1.0 : 0.22);
+
     return Semantics(
       button: true,
       selected: isSelected,
@@ -342,36 +530,45 @@ class _DayCell extends StatelessWidget {
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(11),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          height: 62,
+          height: 52,
           margin: const EdgeInsets.all(2),
           decoration: BoxDecoration(
-            color: isSelected ? p.action.withValues(alpha: p.brightness == Brightness.dark ? 0.22 : 0.09) : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: isSelected ? p.action : Colors.transparent, width: 1.5),
+            color: isSelected
+                ? p.text.withValues(
+                    alpha: p.brightness == Brightness.dark ? 0.14 : 0.06)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(
+                color: isSelected ? p.text : Colors.transparent, width: 1.4),
           ),
           child: Opacity(
-            opacity: dim ? 0.38 : 1,
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            opacity: cellOpacity,
+            child:
+                Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               Container(
-                width: 30,
-                height: 30,
+                width: 26,
+                height: 26,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: isToday ? p.text : Colors.transparent, shape: BoxShape.circle),
+                decoration: BoxDecoration(
+                    color: isToday ? p.action : Colors.transparent,
+                    shape: BoxShape.circle),
                 child: Text(
                   '${date.day}',
                   style: AppText.label.copyWith(
-                    fontSize: 14.5,
-                    color: isToday ? p.bg : p.text,
-                    fontWeight: isToday || isSelected ? FontWeight.w800 : FontWeight.w600,
+                    fontSize: 13.5,
+                    color: isToday ? p.onAction : p.text,
+                    fontWeight: isToday || isSelected
+                        ? FontWeight.w800
+                        : FontWeight.w600,
                   ),
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 3),
               marker(),
-              const SizedBox(height: 4),
+              const SizedBox(height: 3),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 dot(hasCheckin, p.celebrate),
                 dot(stepsGoalMet, p.good),
@@ -391,31 +588,36 @@ class _Legend extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     Widget bar(Color c, {bool outlined = false}) => Container(
-          width: 16,
-          height: 5,
+          width: 14,
+          height: 4,
           decoration: BoxDecoration(
             color: outlined ? Colors.transparent : c,
-            borderRadius: BorderRadius.circular(3),
-            border: outlined ? Border.all(color: c, width: 1.4) : null,
+            borderRadius: BorderRadius.circular(2),
+            border: outlined ? Border.all(color: c, width: 1.2) : null,
           ),
         );
-    Widget dot(Color c) => Container(width: 7, height: 7, decoration: BoxDecoration(color: c, shape: BoxShape.circle));
-    Widget item(Widget mark, String text) => Row(mainAxisSize: MainAxisSize.min, children: [
+    Widget dot(Color c) => Container(
+        width: 6,
+        height: 6,
+        decoration: BoxDecoration(color: c, shape: BoxShape.circle));
+    Widget item(Widget mark, String text) =>
+        Row(mainAxisSize: MainAxisSize.min, children: [
           mark,
-          const SizedBox(width: 6),
-          Text(text, style: AppText.caption.copyWith(color: p.muted, fontSize: 12.5)),
+          const SizedBox(width: 5),
+          Text(text,
+              style: AppText.caption.copyWith(color: p.muted, fontSize: 11)),
         ]);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Wrap(spacing: 14, runSpacing: 8, children: [
+      child: Wrap(spacing: 12, runSpacing: 6, alignment: WrapAlignment.center, children: [
         item(bar(p.good), 'Done'),
         item(bar(p.bad), 'Missed'),
         item(bar(p.due), 'Skipped'),
         item(bar(p.action), 'Extra'),
         item(bar(p.muted, outlined: true), 'Planned'),
         item(dot(p.celebrate), 'Check-in'),
-        item(dot(p.good), 'Step goal'),
-        item(dot(p.water), 'Water goal'),
+        item(dot(p.good), 'Steps'),
+        item(dot(p.water), 'Water'),
       ]),
     );
   }
@@ -474,7 +676,8 @@ class _DayPanel extends ConsumerWidget {
           const SizedBox(width: 10),
           Padding(
             padding: const EdgeInsets.only(bottom: 3),
-            child: Text(sub, style: AppText.body.copyWith(color: p.muted, fontSize: 14.5)),
+            child: Text(sub,
+                style: AppText.body.copyWith(color: p.muted, fontSize: 14.5)),
           ),
         ]),
       ),
@@ -488,7 +691,9 @@ class _DayPanel extends ConsumerWidget {
               color: p.good,
               label: 'Steps',
               value: stepCount > 0 ? groupThousands(stepCount) : null,
-              note: stepCount > 0 && steps.goal > 0 ? '${(stepCount * 100 / steps.goal).round()}% of goal' : null,
+              note: stepCount > 0 && steps.goal > 0
+                  ? '${(stepCount * 100 / steps.goal).round()}% of goal'
+                  : null,
               reached: stepCount >= steps.goal && steps.goal > 0,
             ),
           ),
@@ -498,8 +703,12 @@ class _DayPanel extends ConsumerWidget {
               icon: Icons.water_drop_rounded,
               color: p.water,
               label: 'Water',
-              value: (log?.waterLiters ?? 0) > 0 ? '${formatLiters(log!.waterLiters!)} L' : null,
-              note: (log?.waterLiters ?? 0) > 0 ? 'of ${formatLiters(waterGoal)} L' : null,
+              value: (log?.waterLiters ?? 0) > 0
+                  ? '${formatLiters(log!.waterLiters!)} L'
+                  : null,
+              note: (log?.waterLiters ?? 0) > 0
+                  ? 'of ${formatLiters(waterGoal)} L'
+                  : null,
               reached: (log?.waterLiters ?? 0) >= waterGoal && waterGoal > 0,
             ),
           ),
@@ -511,7 +720,8 @@ class _DayPanel extends ConsumerWidget {
               icon: Icons.bedtime_rounded,
               color: p.action,
               label: 'Sleep',
-              value: log?.sleepHours != null ? '${_kg(log!.sleepHours!)} h' : null,
+              value:
+                  log?.sleepHours != null ? '${_kg(log!.sleepHours!)} h' : null,
               reached: (log?.sleepHours ?? 0) >= 7,
             ),
           ),
@@ -525,7 +735,10 @@ class _DayPanel extends ConsumerWidget {
             ),
           ),
         ]),
-        if (log != null && (log.energy != null || log.mood != null || log.soreness != null)) ...[
+        if (log != null &&
+            (log.energy != null ||
+                log.mood != null ||
+                log.soreness != null)) ...[
           const SizedBox(height: 12),
           _FeelingCard(log: log),
         ],
@@ -539,7 +752,11 @@ class _DayPanel extends ConsumerWidget {
 }
 
 class _WorkoutBlock extends ConsumerWidget {
-  const _WorkoutBlock({required this.day, required this.date, required this.today, required this.names});
+  const _WorkoutBlock(
+      {required this.day,
+      required this.date,
+      required this.today,
+      required this.names});
   final CalendarDay? day;
   final DateTime date, today;
   final Map<String, String> names;
@@ -558,19 +775,40 @@ class _WorkoutBlock extends ConsumerWidget {
           [
             if (s?.durationSec != null) '${(s!.durationSec! / 60).round()} min',
             '${_workSets(s).length} sets',
-            if (_volume(s) > 0) '${groupThousands(_volume(s).round())} kg lifted',
+            if (_volume(s) > 0)
+              '${groupThousands(_volume(s).round())} kg lifted',
             if (s?.rating != null) 'felt ${s!.rating}/5',
           ].join(', '),
         ),
-      DayWorkout.skipped => (Icons.remove_rounded, s?.title ?? 'Workout', 'Skipped${(s?.notes ?? '').trim().isEmpty ? '' : ': ${s!.notes!.trim()}'}'),
-      DayWorkout.missed => (Icons.close_rounded, day?.plannedName ?? 'Workout', 'Planned, but nothing was logged.'),
+      DayWorkout.skipped => (
+          Icons.remove_rounded,
+          s?.title ?? 'Workout',
+          'Skipped${(s?.notes ?? '').trim().isEmpty ? '' : ': ${s!.notes!.trim()}'}'
+        ),
+      DayWorkout.missed => (
+          Icons.close_rounded,
+          day?.plannedName ?? 'Workout',
+          'Planned, but nothing was logged.'
+        ),
       DayWorkout.today => (
           Icons.play_arrow_rounded,
           day?.plannedName ?? 'Workout',
-          s?.status == SessionStatus.inProgress ? 'Started, not finished yet.' : '${day?.plannedExercises ?? 0} exercises planned for today.',
+          s?.status == SessionStatus.inProgress
+              ? 'Started, not finished yet.'
+              : '${day?.plannedExercises ?? 0} exercises planned for today.',
         ),
-      DayWorkout.planned => (Icons.event_rounded, day?.plannedName ?? 'Workout', '${day?.plannedExercises ?? 0} exercises planned.'),
-      DayWorkout.rest => (Icons.self_improvement_rounded, 'Rest day', date.isAfter(today) ? 'Nothing planned.' : 'No workout this day. Recovery counts too.'),
+      DayWorkout.planned => (
+          Icons.event_rounded,
+          day?.plannedName ?? 'Workout',
+          '${day?.plannedExercises ?? 0} exercises planned.'
+        ),
+      DayWorkout.rest => (
+          Icons.self_improvement_rounded,
+          'Rest day',
+          date.isAfter(today)
+              ? 'Nothing planned.'
+              : 'No workout this day. Recovery counts too.'
+        ),
     };
     final color = w == DayWorkout.rest ? p.muted : w.color(p);
     final byExercise = <String, List<LoggedSet>>{};
@@ -585,20 +823,34 @@ class _WorkoutBlock extends ConsumerWidget {
           IconTile(icon: icon, color: color, size: 46),
           const SizedBox(width: 14),
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Flexible(child: Text(title, style: AppText.bodyStrong.copyWith(fontSize: 16.5), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                Flexible(
+                    child: Text(title,
+                        style: AppText.bodyStrong.copyWith(fontSize: 16.5),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis)),
                 if (w != DayWorkout.rest) ...[
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-                    child: Text(w.label, style: AppText.caption.copyWith(color: w == DayWorkout.skipped ? p.dueText : color, fontWeight: FontWeight.w700, fontSize: 11.5)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(20)),
+                    child: Text(w.label,
+                        style: AppText.caption.copyWith(
+                            color: w == DayWorkout.skipped ? p.dueText : color,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 11.5)),
                   ),
                 ],
               ]),
               const SizedBox(height: 3),
-              Text(text, style: AppText.caption.copyWith(color: p.muted, fontSize: 13.5)),
+              Text(text,
+                  style:
+                      AppText.caption.copyWith(color: p.muted, fontSize: 13.5)),
             ]),
           ),
         ]),
@@ -608,25 +860,39 @@ class _WorkoutBlock extends ConsumerWidget {
           for (final e in byExercise.entries)
             Padding(
               padding: const EdgeInsets.only(top: 12),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              child:
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(
                   flex: 5,
-                  child: Text(names[e.key] ?? 'Exercise', style: AppText.label, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  child: Text(names[e.key] ?? 'Exercise',
+                      style: AppText.label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   flex: 6,
-                  child: Wrap(alignment: WrapAlignment.end, spacing: 4, runSpacing: 4, children: [
-                    for (final x in e.value)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                        decoration: BoxDecoration(color: p.surfaceHigh, borderRadius: BorderRadius.circular(8)),
-                        child: Text(
-                          x.weightKg != null && x.weightKg! > 0 ? '${_kg(x.weightKg!)}×${x.reps ?? '-'}' : '${x.reps ?? '-'} reps',
-                          style: AppText.caption.copyWith(fontWeight: FontWeight.w600, fontSize: 12),
-                        ),
-                      ),
-                  ]),
+                  child: Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: [
+                        for (final x in e.value)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 3),
+                            decoration: BoxDecoration(
+                                color: p.surfaceHigh,
+                                borderRadius: BorderRadius.circular(8)),
+                            child: Text(
+                              x.weightKg != null && x.weightKg! > 0
+                                  ? '${_kg(x.weightKg!)}×${x.reps ?? '-'}'
+                                  : '${x.reps ?? '-'} reps',
+                              style: AppText.caption.copyWith(
+                                  fontWeight: FontWeight.w600, fontSize: 12),
+                            ),
+                          ),
+                      ]),
                 ),
               ]),
             ),
@@ -636,22 +902,31 @@ class _WorkoutBlock extends ConsumerWidget {
           FilledButton.icon(
             onPressed: () => context.push('/client/workout'),
             icon: const Icon(Icons.play_arrow_rounded),
-            label: Text(s?.status == SessionStatus.inProgress ? 'Continue workout' : 'Start workout'),
+            label: Text(s?.status == SessionStatus.inProgress
+                ? 'Continue workout'
+                : 'Start workout'),
           ),
         ],
       ]),
     );
   }
 
-  static List<LoggedSet> _workSets(SessionData? s) =>
-      s == null ? const [] : s.sets.where((x) => x.completed && !x.isWarmup).toList();
+  static List<LoggedSet> _workSets(SessionData? s) => s == null
+      ? const []
+      : s.sets.where((x) => x.completed && !x.isWarmup).toList();
 
-  static double _volume(SessionData? s) =>
-      _workSets(s).fold<double>(0, (a, x) => a + (x.weightKg ?? 0) * (x.reps ?? 0));
+  static double _volume(SessionData? s) => _workSets(s)
+      .fold<double>(0, (a, x) => a + (x.weightKg ?? 0) * (x.reps ?? 0));
 }
 
 class _HabitTile extends StatelessWidget {
-  const _HabitTile({required this.icon, required this.color, required this.label, this.value, this.note, this.reached = false});
+  const _HabitTile(
+      {required this.icon,
+      required this.color,
+      required this.label,
+      this.value,
+      this.note,
+      this.reached = false});
   final IconData icon;
   final Color color;
   final String label;
@@ -667,8 +942,11 @@ class _HabitTile extends StatelessWidget {
         IconTile(icon: icon, color: value == null ? p.muted : color, size: 36),
         const SizedBox(width: 10),
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: AppText.caption.copyWith(color: p.muted, fontWeight: FontWeight.w600)),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label,
+                style: AppText.caption
+                    .copyWith(color: p.muted, fontWeight: FontWeight.w600)),
             const SizedBox(height: 1),
             Text(value ?? 'Not logged',
                 style: value == null
@@ -676,7 +954,10 @@ class _HabitTile extends StatelessWidget {
                     : AppText.bodyStrong.copyWith(fontSize: 16),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis),
-            if (note != null) Text(note!, style: AppText.caption.copyWith(color: reached ? color : p.muted, fontSize: 11.5)),
+            if (note != null)
+              Text(note!,
+                  style: AppText.caption.copyWith(
+                      color: reached ? color : p.muted, fontSize: 11.5)),
           ]),
         ),
         if (reached) Icon(Icons.check_circle_rounded, size: 18, color: color),
@@ -693,8 +974,11 @@ class _FeelingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     Widget scale(String label, int? v, Color c) => Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: AppText.caption.copyWith(color: p.muted, fontWeight: FontWeight.w600)),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label,
+                style: AppText.caption
+                    .copyWith(color: p.muted, fontWeight: FontWeight.w600)),
             const SizedBox(height: 6),
             Row(children: [
               for (var i = 1; i <= 5; i++)
@@ -709,7 +993,9 @@ class _FeelingCard extends StatelessWidget {
                 ),
             ]),
             const SizedBox(height: 4),
-            Text(v == null ? 'Not logged' : '$v of 5', style: AppText.caption.copyWith(fontSize: 11.5, color: p.muted)),
+            Text(v == null ? 'Not logged' : '$v of 5',
+                style:
+                    AppText.caption.copyWith(fontSize: 11.5, color: p.muted)),
           ]),
         );
     return AppCard(
@@ -742,24 +1028,37 @@ class _CheckinsCard extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              IconTile(icon: Icons.fact_check_outlined, color: p.celebrate, size: 38),
+              IconTile(
+                  icon: Icons.fact_check_outlined,
+                  color: p.celebrate,
+                  size: 38),
               const SizedBox(width: 14),
               Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(items[i].name, style: AppText.bodyStrong),
-                  const SizedBox(height: 2),
-                  Text(items[i].reviewed ? 'Reviewed by your coach' : 'Sent, waiting for your coach',
-                      style: AppText.caption.copyWith(color: items[i].reviewed ? p.good : p.muted, fontSize: 13)),
-                  if ((items[i].coachReply ?? '').trim().isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                      decoration: BoxDecoration(color: p.surfaceHigh, borderRadius: BorderRadius.circular(12)),
-                      child: Text(items[i].coachReply!.trim(), style: AppText.body.copyWith(fontSize: 14)),
-                    ),
-                  ],
-                ]),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(items[i].name, style: AppText.bodyStrong),
+                      const SizedBox(height: 2),
+                      Text(
+                          items[i].reviewed
+                              ? 'Reviewed by your coach'
+                              : 'Sent, waiting for your coach',
+                          style: AppText.caption.copyWith(
+                              color: items[i].reviewed ? p.good : p.muted,
+                              fontSize: 13)),
+                      if ((items[i].coachReply ?? '').trim().isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                          decoration: BoxDecoration(
+                              color: p.surfaceHigh,
+                              borderRadius: BorderRadius.circular(12)),
+                          child: Text(items[i].coachReply!.trim(),
+                              style: AppText.body.copyWith(fontSize: 14)),
+                        ),
+                      ],
+                    ]),
               ),
             ]),
           ),
@@ -782,32 +1081,64 @@ class _MonthSummary extends ConsumerWidget {
     final steps = ref.watch(stepsProvider);
     final waterGoal = ref.watch(waterProvider.select((w) => w.goal));
     final days = month.days.values
-        .where((d) => d.date.month == month.month.month && d.date.year == month.month.year && !d.date.isAfter(today))
+        .where((d) =>
+            d.date.month == month.month.month &&
+            d.date.year == month.month.year &&
+            !d.date.isAfter(today))
         .toList()
       ..sort((a, b) => a.date.compareTo(b.date));
 
-    final done = days.where((d) => d.workout == DayWorkout.done || d.workout == DayWorkout.extra).length;
-    final plannedPast = days.where((d) => d.workout != DayWorkout.rest && d.workout != DayWorkout.extra && d.workout != DayWorkout.today).length;
-    final doneOfPlanned = days.where((d) => d.workout == DayWorkout.done).length;
-    final adherence = plannedPast == 0 ? null : (doneOfPlanned * 100 / plannedPast).round();
+    final done = days
+        .where((d) =>
+            d.workout == DayWorkout.done || d.workout == DayWorkout.extra)
+        .length;
+    final plannedPast = days
+        .where((d) =>
+            d.workout != DayWorkout.rest &&
+            d.workout != DayWorkout.extra &&
+            d.workout != DayWorkout.today)
+        .length;
+    final doneOfPlanned =
+        days.where((d) => d.workout == DayWorkout.done).length;
+    final adherence =
+        plannedPast == 0 ? null : (doneOfPlanned * 100 / plannedPast).round();
     final checkins = days.fold<int>(0, (a, d) => a + d.checkins.length);
-    final stepDays = [for (final d in days) _stepsFor(d.date, d, steps)].where((n) => n > 0).toList();
-    final avgSteps = stepDays.isEmpty ? null : (stepDays.reduce((a, b) => a + b) / stepDays.length).round();
-    final sleep = [for (final d in days) d.log?.sleepHours].whereType<double>().toList();
-    final avgSleep = sleep.isEmpty ? null : sleep.reduce((a, b) => a + b) / sleep.length;
-    final waterDays = days.where((d) => (d.log?.waterLiters ?? 0) >= waterGoal && waterGoal > 0).length;
-    final active = days.where((d) => d.session?.status == SessionStatus.completed || d.log != null || d.checkins.isNotEmpty).length;
+    final stepDays = [for (final d in days) _stepsFor(d.date, d, steps)]
+        .where((n) => n > 0)
+        .toList();
+    final avgSteps = stepDays.isEmpty
+        ? null
+        : (stepDays.reduce((a, b) => a + b) / stepDays.length).round();
+    final sleep =
+        [for (final d in days) d.log?.sleepHours].whereType<double>().toList();
+    final avgSleep =
+        sleep.isEmpty ? null : sleep.reduce((a, b) => a + b) / sleep.length;
+    final waterDays = days
+        .where((d) => (d.log?.waterLiters ?? 0) >= waterGoal && waterGoal > 0)
+        .length;
+    final active = days
+        .where((d) =>
+            d.session?.status == SessionStatus.completed ||
+            d.log != null ||
+            d.checkins.isNotEmpty)
+        .length;
 
     // Longest run of active days in the month.
     var best = 0, run = 0;
     for (final d in days) {
-      final on = d.session?.status == SessionStatus.completed || d.log != null || d.checkins.isNotEmpty;
+      final on = d.session?.status == SessionStatus.completed ||
+          d.log != null ||
+          d.checkins.isNotEmpty;
       run = on ? run + 1 : 0;
       best = math.max(best, run);
     }
 
     final tiles = <(String, String, String?)>[
-      ('Workouts done', '$done', adherence == null ? null : '$adherence% of plan'),
+      (
+        'Workouts done',
+        '$done',
+        adherence == null ? null : '$adherence% of plan'
+      ),
       ('Active days', '$active', 'of ${days.length}'),
       ('Best streak', '$best', best == 1 ? 'day' : 'days'),
       ('Check-ins', '$checkins', null),
@@ -823,7 +1154,12 @@ class _MonthSummary extends ConsumerWidget {
           Row(children: [
             Text('Plan followed', style: AppText.bodyStrong),
             const Spacer(),
-            Text('$adherence%', style: AppText.numberSmall.copyWith(fontSize: 22, color: adherence >= 80 ? p.good : (adherence >= 50 ? p.dueText : p.bad))),
+            Text('$adherence%',
+                style: AppText.numberSmall.copyWith(
+                    fontSize: 22,
+                    color: adherence >= 80
+                        ? p.good
+                        : (adherence >= 50 ? p.dueText : p.bad))),
           ]),
           const SizedBox(height: 8),
           ClipRRect(
@@ -831,7 +1167,8 @@ class _MonthSummary extends ConsumerWidget {
             child: LinearProgressIndicator(
               value: adherence / 100,
               minHeight: 8,
-              color: adherence >= 80 ? p.good : (adherence >= 50 ? p.due : p.bad),
+              color:
+                  adherence >= 80 ? p.good : (adherence >= 50 ? p.due : p.bad),
               backgroundColor: p.surfaceHigh,
             ),
           ),
@@ -845,17 +1182,31 @@ class _MonthSummary extends ConsumerWidget {
               Container(
                 width: wTile,
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                decoration: BoxDecoration(color: p.surfaceHigh, borderRadius: BorderRadius.circular(AppRadius.control)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t.$1, style: AppText.caption.copyWith(color: p.muted, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  const SizedBox(height: 4),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(t.$2, style: AppText.numberSmall.copyWith(fontSize: 22)),
-                  ),
-                  if (t.$3 != null) Text(t.$3!, style: AppText.caption.copyWith(color: p.muted, fontSize: 11.5), maxLines: 1, overflow: TextOverflow.ellipsis),
-                ]),
+                decoration: BoxDecoration(
+                    color: p.surfaceHigh,
+                    borderRadius: BorderRadius.circular(AppRadius.control)),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(t.$1,
+                          style: AppText.caption
+                              .copyWith(color: p.muted, fontSize: 12),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis),
+                      const SizedBox(height: 4),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(t.$2,
+                            style: AppText.numberSmall.copyWith(fontSize: 22)),
+                      ),
+                      if (t.$3 != null)
+                        Text(t.$3!,
+                            style: AppText.caption
+                                .copyWith(color: p.muted, fontSize: 11.5),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis),
+                    ]),
               ),
           ]);
         }),

@@ -8,7 +8,8 @@ class WeightPoint {
 }
 
 class WeightTrend {
-  const WeightTrend({this.start, this.goal, this.change, this.points = const []});
+  const WeightTrend(
+      {this.start, this.goal, this.change, this.points = const []});
   final double? start, goal, change;
   final List<WeightPoint> points;
 
@@ -20,14 +21,16 @@ class WeightTrend {
         change: jd(j['changeKg']),
         points: jlist(j['points'])
             .where((p) => jd(p['weightKg']) != null && js(p['date']) != null)
-            .map((p) => WeightPoint(parseDateOnly(p['date'] as String), jd(p['weightKg'])!))
+            .map((p) => WeightPoint(
+                parseDateOnly(p['date'] as String), jd(p['weightKg'])!))
             .toList()
           ..sort((a, b) => a.date.compareTo(b.date)),
       );
 }
 
 class Measurement {
-  const Measurement({required this.id, required this.date, required this.values});
+  const Measurement(
+      {required this.id, required this.date, required this.values});
   final String id;
   final DateTime date;
   final Map<String, double> values;
@@ -50,7 +53,10 @@ class Measurement {
       final d = jd(j[k]);
       if (d != null) v[k] = d;
     }
-    return Measurement(id: js(j['id']) ?? '', date: parseDateOnly(js(j['measuredAt']) ?? '1970-01-01'), values: v);
+    return Measurement(
+        id: js(j['id']) ?? '',
+        date: parseDateOnly(js(j['measuredAt']) ?? '1970-01-01'),
+        values: v);
   }
 }
 

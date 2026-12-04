@@ -27,7 +27,11 @@ enum DayWorkout {
 }
 
 class DayCheckin {
-  const DayCheckin({required this.id, required this.name, required this.reviewed, this.coachReply});
+  const DayCheckin(
+      {required this.id,
+      required this.name,
+      required this.reviewed,
+      this.coachReply});
   final String id, name;
   final bool reviewed;
   final String? coachReply;
@@ -54,13 +58,17 @@ class CalendarDay {
   final List<DayCheckin> checkins;
 
   bool get hasAnything =>
-      session != null || log != null || checkins.isNotEmpty || workout == DayWorkout.missed;
+      session != null ||
+      log != null ||
+      checkins.isNotEmpty ||
+      workout == DayWorkout.missed;
 }
 
 /// A month view: every day shown on the grid (whole weeks, Monday first),
 /// plus exercise names for the logged sets.
 class CalendarMonth {
-  const CalendarMonth({required this.month, required this.days, required this.exerciseNames});
+  const CalendarMonth(
+      {required this.month, required this.days, required this.exerciseNames});
   final DateTime month;
   final Map<DateTime, CalendarDay> days;
   final Map<String, String> exerciseNames;
@@ -72,14 +80,17 @@ class CalendarMonth {
 (DateTime, DateTime) gridRange(DateTime month) {
   final first = DateTime(month.year, month.month, 1);
   final last = DateTime(month.year, month.month + 1, 0);
-  final from = DateTime(first.year, first.month, first.day - (first.weekday - 1));
+  final from =
+      DateTime(first.year, first.month, first.day - (first.weekday - 1));
   final to = DateTime(last.year, last.month, last.day + (7 - last.weekday));
   return (from, to);
 }
 
-DayWorkout _workoutFor(ScheduleEntry? e, SessionData? s, DateTime d, DateTime today) {
+DayWorkout _workoutFor(
+    ScheduleEntry? e, SessionData? s, DateTime d, DateTime today) {
   final planned = e != null && e.isTrainingDay;
-  if (s?.status == SessionStatus.completed) return planned ? DayWorkout.done : DayWorkout.extra;
+  if (s?.status == SessionStatus.completed)
+    return planned ? DayWorkout.done : DayWorkout.extra;
   if (s?.status == SessionStatus.skipped) return DayWorkout.skipped;
   if (!planned) return DayWorkout.rest;
   if (d == today) return DayWorkout.today;
@@ -87,7 +98,8 @@ DayWorkout _workoutFor(ScheduleEntry? e, SessionData? s, DateTime d, DateTime to
 }
 
 /// Loads one month (schedule, sessions with sets, daily logs, check-ins) in parallel.
-final calendarMonthProvider = FutureProvider.autoDispose.family<CalendarMonth, DateTime>((ref, month) async {
+final calendarMonthProvider = FutureProvider.autoDispose
+    .family<CalendarMonth, DateTime>((ref, month) async {
   ref.watch(sessionProvider.select((s) => s.user?.id));
   final api = ref.watch(apiProvider);
   final (from, to) = gridRange(month);
@@ -161,5 +173,8 @@ final calendarMonthProvider = FutureProvider.autoDispose.family<CalendarMonth, D
       checkins: checkins[d] ?? const [],
     );
   }
-  return CalendarMonth(month: DateTime(month.year, month.month), days: days, exerciseNames: names);
+  return CalendarMonth(
+      month: DateTime(month.year, month.month),
+      days: days,
+      exerciseNames: names);
 });

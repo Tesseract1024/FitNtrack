@@ -22,7 +22,10 @@ class ExerciseRef {
   bool get hasFile => attachmentName != null;
 
   String? get demoUrl =>
-      videoUrl ?? (youtubeVideoId != null ? 'https://www.youtube.com/watch?v=$youtubeVideoId' : null);
+      videoUrl ??
+      (youtubeVideoId != null
+          ? 'https://www.youtube.com/watch?v=$youtubeVideoId'
+          : null);
 
   factory ExerciseRef.fromJson(Map<String, dynamic> j) => ExerciseRef(
         id: j['id'] as String,
@@ -32,8 +35,10 @@ class ExerciseRef {
         youtubeVideoId: js(j['youtubeVideoId']),
         thumbnailUrl: js(j['thumbnailUrl']),
         videoUrl: js(j['videoUrl']),
-        attachmentName: js(j['attachmentName']) ?? js(jmap(j['attachment'])?['name']),
-        attachmentMime: js(j['attachmentMime']) ?? js(jmap(j['attachment'])?['mimeType']),
+        attachmentName:
+            js(j['attachmentName']) ?? js(jmap(j['attachment'])?['name']),
+        attachmentMime:
+            js(j['attachmentMime']) ?? js(jmap(j['attachment'])?['mimeType']),
       );
 }
 
@@ -78,7 +83,8 @@ class DayExercise {
         restSeconds: ji(j['restSeconds']),
         tempo: js(j['tempo']),
         notes: js(j['notes']),
-        exercise: ExerciseRef.fromJson(jmap(j['exercise']) ?? {'id': j['exerciseId'], 'name': 'Exercise'}),
+        exercise: ExerciseRef.fromJson(
+            jmap(j['exercise']) ?? {'id': j['exerciseId'], 'name': 'Exercise'}),
       );
 }
 
@@ -172,11 +178,16 @@ class SessionData {
   factory SessionData.fromJson(Map<String, dynamic> j) => SessionData(
         id: j['id'] as String,
         status: _status(j['status']),
-        scheduledDate: parseDateOnly((j['scheduledDate'] ?? '1970-01-01') as String),
+        scheduledDate:
+            parseDateOnly((j['scheduledDate'] ?? '1970-01-01') as String),
         title: (j['title'] ?? 'Workout') as String,
         programDayId: js(j['programDayId']),
-        startedAt: j['startedAt'] is String ? DateTime.tryParse(j['startedAt'] as String) : null,
-        completedAt: j['completedAt'] is String ? DateTime.tryParse(j['completedAt'] as String) : null,
+        startedAt: j['startedAt'] is String
+            ? DateTime.tryParse(j['startedAt'] as String)
+            : null,
+        completedAt: j['completedAt'] is String
+            ? DateTime.tryParse(j['completedAt'] as String)
+            : null,
         durationSec: ji(j['durationSec']),
         rating: ji(j['rating']),
         notes: js(j['notes']),
@@ -199,7 +210,10 @@ class PreviousPerf {
   factory PreviousPerf.fromJson(Map<String, dynamic> j) => PreviousPerf(
         date: parseDateOnly((j['date'] ?? '1970-01-01') as String),
         sets: jlist(j['sets'])
-            .map((s) => PreviousSet(setNumber: ji(s['setNumber']) ?? 1, reps: ji(s['reps']), weightKg: jd(s['weightKg'])))
+            .map((s) => PreviousSet(
+                setNumber: ji(s['setNumber']) ?? 1,
+                reps: ji(s['reps']),
+                weightKg: jd(s['weightKg'])))
             .toList(),
       );
 }
@@ -233,7 +247,8 @@ class TodayData {
       if (m != null) prev[k] = PreviousPerf.fromJson(m);
     });
     return TodayData(
-      date: parseDateOnly((j['date'] ?? formatApiDate(DateTime.now())) as String),
+      date:
+          parseDateOnly((j['date'] ?? formatApiDate(DateTime.now())) as String),
       assignmentId: a == null ? null : js(a['id']),
       programName: a == null ? null : js(a['programName']),
       programDay: pd == null ? null : ProgramDay.fromJson(pd),
@@ -279,7 +294,8 @@ class ScheduleEntry {
 
 /// Full active plan (for the Workouts tab, cached for offline).
 class ProgramData {
-  const ProgramData({required this.name, required this.days, this.assignmentId});
+  const ProgramData(
+      {required this.name, required this.days, this.assignmentId});
   final String name;
   final String? assignmentId;
   final List<ProgramDay> days;

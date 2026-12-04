@@ -46,7 +46,9 @@ void main() {
     expect(vault.get(Slot.main)?.refreshToken, 'r2');
   });
 
-  test('a request that was sent with an already-replaced token reuses the new one', () async {
+  test(
+      'a request that was sent with an already-replaced token reuses the new one',
+      () async {
     gate.complete(pair('2'));
     await refresher.refresh(Slot.main, 'a1');
     final late = await refresher.refresh(Slot.main, 'a1'); // stale access token
@@ -54,7 +56,8 @@ void main() {
     expect(calls, 1);
   });
 
-  test('rejected refresh token clears the slot and reports failure once', () async {
+  test('rejected refresh token clears the slot and reports failure once',
+      () async {
     failWith = const RefreshRejected();
     final results = await Future.wait([
       refresher.refresh(Slot.main, 'a1'),

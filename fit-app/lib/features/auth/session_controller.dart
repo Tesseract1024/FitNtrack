@@ -18,7 +18,8 @@ import 'session_models.dart';
 
 final tokenStoreProvider = Provider<TokenStore>((ref) => SecureTokenStore());
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
-final vaultProvider = Provider<TokenVault>((ref) => TokenVault(ref.watch(tokenStoreProvider)));
+final vaultProvider =
+    Provider<TokenVault>((ref) => TokenVault(ref.watch(tokenStoreProvider)));
 
 final bareDioProvider = Provider<Dio>((ref) => buildBareDio(Env.apiUrl));
 
@@ -26,7 +27,8 @@ final refresherProvider = Provider<TokenRefresher>((ref) {
   return TokenRefresher(
     vault: ref.watch(vaultProvider),
     call: buildRefreshCall(ref.watch(bareDioProvider)),
-    onFailed: (slot) => ref.read(sessionProvider.notifier).handleRefreshFailed(slot),
+    onFailed: (slot) =>
+        ref.read(sessionProvider.notifier).handleRefreshFailed(slot),
   );
 });
 
@@ -41,9 +43,11 @@ final dioProvider = Provider<Dio>((ref) {
 });
 
 final apiProvider = Provider<Api>((ref) => Api(ref.watch(dioProvider)));
-final authRemoteProvider = Provider<AuthRemote>((ref) => HttpAuthRemote(ref.watch(apiProvider)));
+final authRemoteProvider =
+    Provider<AuthRemote>((ref) => HttpAuthRemote(ref.watch(apiProvider)));
 
-final sessionProvider = NotifierProvider<SessionController, SessionState>(SessionController.new);
+final sessionProvider =
+    NotifierProvider<SessionController, SessionState>(SessionController.new);
 
 // ---------------------------------------------------------------- controller
 
@@ -82,7 +86,8 @@ class SessionController extends Notifier<SessionState> {
       if (info != null && coach != null && !info.isExpiredAt(_now())) {
         final clientUser = await _verify(Slot.imp);
         if (clientUser != null) {
-          state = SessionState.signedIn(clientUser, coach: coach, impersonation: info);
+          state = SessionState.signedIn(clientUser,
+              coach: coach, impersonation: info);
           _scheduleCap(info);
           return;
         }
@@ -98,7 +103,8 @@ class SessionController extends Notifier<SessionState> {
     final user = await _verify(Slot.main);
     if (user == null) {
       await _vault.clearAll();
-      state = const SessionState.signedOut(notice: 'Your session expired. Please sign in again.');
+      state = const SessionState.signedOut(
+          notice: 'Your session expired. Please sign in again.');
       return;
     }
     state = SessionState.signedIn(user);
@@ -158,7 +164,8 @@ class SessionController extends Notifier<SessionState> {
   Future<void> accountDeleted() async {
     _capTimer?.cancel();
     await _vault.clearAll();
-    state = const SessionState.signedOut(notice: 'Your account has been deleted.');
+    state =
+        const SessionState.signedOut(notice: 'Your account has been deleted.');
   }
 
   Future<void> signOut() async {
@@ -179,9 +186,11 @@ class SessionController extends Notifier<SessionState> {
     required String returnLocation,
   }) async {
     final me = state.user;
-    if (!state.isSignedIn || me == null || !me.isAdmin || state.isImpersonating) return;
+    if (!state.isSignedIn || me == null || !me.isAdmin || state.isImpersonating)
+      return;
 
-    final r = await _remote.impersonate(clientId); // throws ApiException (e.g. client not active)
+    final r = await _remote
+        .impersonate(clientId); // throws ApiException (e.g. client not active)
     final info = ImpersonationInfo(
       clientId: clientId,
       clientName: clientName,
@@ -203,7 +212,8 @@ class SessionController extends Notifier<SessionState> {
     _capTimer?.cancel();
     final tokens = _vault.get(Slot.imp);
     await _dropImp(revoke: false);
-    state = SessionState.signedIn(coach, returnTo: info.returnLocation, notice: notice);
+    state = SessionState.signedIn(coach,
+        returnTo: info.returnLocation, notice: notice);
     if (tokens != null) unawaited(_revoke(tokens));
   }
 
@@ -211,7 +221,9 @@ class SessionController extends Notifier<SessionState> {
   Future<void> checkImpersonationExpiry() async {
     final info = state.impersonation;
     if (info != null && info.isExpiredAt(_now())) {
-      await exitClientView(notice: 'Client view ended after 1 hour. You are back in your own account.');
+      await exitClientView(
+          notice:
+              'Client view ended after 1 hour. You are back in your own account.');
     }
   }
 
@@ -220,13 +232,16 @@ class SessionController extends Notifier<SessionState> {
     if (state.phase == SessionPhase.booting) return; // bootstrap handles it
     if (slot == Slot.imp) {
       if (state.isImpersonating) {
-        await exitClientView(notice: 'The client view expired. You are back in your own account.');
+        await exitClientView(
+            notice:
+                'The client view expired. You are back in your own account.');
       }
       return;
     }
     _capTimer?.cancel();
     await _vault.clearAll();
-    state = const SessionState.signedOut(notice: 'Your session expired. Please sign in again.');
+    state = const SessionState.signedOut(
+        notice: 'Your session expired. Please sign in again.');
   }
 
   void clearNotice() {
@@ -247,7 +262,11 @@ class SessionController extends Notifier<SessionState> {
     _capTimer?.cancel();
     var wait = info.expiresAt.difference(_now());
     if (wait.isNegative) wait = Duration.zero;
-    _capTimer = Timer(wait, () => exitClientView(notice: 'Client view ended after 1 hour. You are back in your own account.'));
+    _capTimer = Timer(
+        wait,
+        () => exitClientView(
+            notice:
+                'Client view ended after 1 hour. You are back in your own account.'));
   }
 
   Future<void> _dropImp({required bool revoke}) async {

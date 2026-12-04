@@ -2,7 +2,7 @@
 
 import clsx from 'clsx';
 import { useMemo, useState } from 'react';
-import { LineChart, type Point } from '@/components/chart';
+import { BarChart, type Point } from '@/components/chart';
 import type { DailyLog, Measurement } from '@/lib/types';
 
 type SeriesKey =
@@ -161,8 +161,8 @@ export function ProgressSeriesPanel({
           ))}
         </div>
 
-        <LineChart
-          height={180}
+        <BarChart
+          height={190}
           points={active.points}
           unit={active.unit}
           emptyText="No readings yet for this metric"

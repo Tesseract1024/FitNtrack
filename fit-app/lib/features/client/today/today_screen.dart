@@ -27,8 +27,29 @@ import '../../messages/messages.dart';
 import '../../notifications/notifications.dart';
 import 'weight_progress_card.dart';
 
-const _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const _monthsLong = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const _weekdays = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday'
+];
+const _monthsLong = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December'
+];
 
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
@@ -53,7 +74,12 @@ class TodayScreen extends ConsumerWidget {
       }
     }
 
-    await Future.wait([quiet(ref.read(todayProvider.future)), quiet(ref.read(scheduleProvider.future)), quiet(water), quiet(steps)]);
+    await Future.wait([
+      quiet(ref.read(todayProvider.future)),
+      quiet(ref.read(scheduleProvider.future)),
+      quiet(water),
+      quiet(steps)
+    ]);
   }
 
   @override
@@ -78,13 +104,14 @@ class TodayScreen extends ConsumerWidget {
         onRefresh: () => _refresh(ref),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(side, 12, side, 32),
+          padding: EdgeInsets.fromLTRB(side, 8, side, 28),
           children: [
             Row(children: [
               Expanded(
                 child: Text(
                   '${_weekdays[now.weekday - 1]}, ${now.day} ${_monthsLong[now.month - 1]}',
-                  style: AppText.label.copyWith(color: p.muted),
+                  style: AppText.caption
+                      .copyWith(color: p.muted, fontWeight: FontWeight.w600),
                 ),
               ),
               const MessagesButton(),
@@ -93,38 +120,45 @@ class TodayScreen extends ConsumerWidget {
             Text(
               '${greeting(now)}, ${user?.firstName ?? ''}',
               style: AppText.display,
-              maxLines: 2,
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
             const _DefaultPasswordReminder(),
             if (today.asData?.value.fromCache == true) ...[
-              const NoticeBar(text: "You're offline. Showing your last saved plan."),
-              const SizedBox(height: 12),
+              const NoticeBar(
+                  text: "You're offline. Showing your last saved plan."),
+              const SizedBox(height: 10),
             ],
             if (pending > 0) ...[
               NoticeBar(
                 icon: Icons.sync_rounded,
-                text: '$pending ${pending == 1 ? 'change is' : 'changes are'} waiting to sync.',
+                text:
+                    '$pending ${pending == 1 ? 'change is' : 'changes are'} waiting to sync.',
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
             ],
             today.when(
               loading: () => const _CardSkeleton(),
-              error: (e, _) => AppCard(child: ErrorViewInline(error: e, onRetry: () => ref.invalidate(todayProvider))),
+              error: (e, _) => AppCard(
+                  child: ErrorViewInline(
+                      error: e, onRetry: () => ref.invalidate(todayProvider))),
               data: (c) => _WorkoutCard(data: c.value),
             ),
-            const SizedBox(height: 14),
-            _WeekStrip(entries: entries, loading: schedule.isLoading && entries.isEmpty, streak: streak),
-            const SizedBox(height: 22),
+            const SizedBox(height: 10),
+            _WeekStrip(
+                entries: entries,
+                loading: schedule.isLoading && entries.isEmpty,
+                streak: streak),
+            const SizedBox(height: 16),
             const SectionHeader('Daily habits'),
             const StepsCard(),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             const WaterCard(),
             const CheckinCard(),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             const _DailyLogCard(),
-            const SizedBox(height: 22),
+            const SizedBox(height: 16),
             const SectionHeader('Your progress'),
             const WeightProgressCard(),
           ],
@@ -134,13 +168,14 @@ class TodayScreen extends ConsumerWidget {
   }
 }
 
-
 class ErrorViewInline extends StatelessWidget {
-  const ErrorViewInline({super.key, required this.error, required this.onRetry});
+  const ErrorViewInline(
+      {super.key, required this.error, required this.onRetry});
   final Object error;
   final VoidCallback onRetry;
   @override
-  Widget build(BuildContext context) => SizedBox(height: 180, child: ErrorView(error: error, onRetry: onRetry));
+  Widget build(BuildContext context) =>
+      SizedBox(height: 180, child: ErrorView(error: error, onRetry: onRetry));
 }
 
 class _CardSkeleton extends StatelessWidget {
@@ -162,7 +197,8 @@ class _CardSkeleton extends StatelessWidget {
 
 /// This week at a glance: one column per day, a status plate under each date.
 class _WeekStrip extends StatelessWidget {
-  const _WeekStrip({required this.entries, required this.loading, required this.streak});
+  const _WeekStrip(
+      {required this.entries, required this.loading, required this.streak});
   final List<ScheduleEntry> entries;
   final bool loading;
   final int streak;
@@ -189,15 +225,19 @@ class _WeekStrip extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
               decoration: BoxDecoration(
-                color: (streak > 0 ? p.celebrate : p.muted).withValues(alpha: 0.11),
+                color: (streak > 0 ? p.celebrate : p.muted)
+                    .withValues(alpha: 0.11),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.local_fire_department_rounded, size: 16, color: streak > 0 ? p.celebrate : p.muted),
+                Icon(Icons.local_fire_department_rounded,
+                    size: 16, color: streak > 0 ? p.celebrate : p.muted),
                 const SizedBox(width: 4),
                 Text(
                   streak == 1 ? '1 day streak' : '$streak day streak',
-                  style: AppText.caption.copyWith(fontWeight: FontWeight.w700, color: streak > 0 ? p.text : p.muted),
+                  style: AppText.caption.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: streak > 0 ? p.text : p.muted),
                 ),
               ]),
             ),
@@ -211,15 +251,21 @@ class _WeekStrip extends StatelessWidget {
               Builder(builder: (_) {
                 final d = days[i];
                 final e = entries.where((x) => x.date == d).firstOrNull;
-                final isToday = d.year == today.year && d.month == today.month && d.day == today.day;
-                final status = e == null || loading ? PlateStatus.none : statusFor(e, today);
+                final isToday = d.year == today.year &&
+                    d.month == today.month &&
+                    d.day == today.day;
+                final status = e == null || loading
+                    ? PlateStatus.none
+                    : statusFor(e, today);
                 return Semantics(
                   label: '${_weekdays[i]}: ${_statusWord(status, e)}',
                   excludeSemantics: true,
                   child: SizedBox(
                     width: 38,
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Text(letters[i], style: AppText.caption.copyWith(color: p.muted, fontWeight: FontWeight.w600)),
+                      Text(letters[i],
+                          style: AppText.caption.copyWith(
+                              color: p.muted, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 6),
                       Container(
                         width: 34,
@@ -233,7 +279,8 @@ class _WeekStrip extends StatelessWidget {
                           '${d.day}',
                           style: AppText.label.copyWith(
                             color: isToday ? p.bg : p.text,
-                            fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
+                            fontWeight:
+                                isToday ? FontWeight.w800 : FontWeight.w600,
                           ),
                         ),
                       ),
@@ -253,7 +300,8 @@ class _WeekStrip extends StatelessWidget {
         PlateStatus.onTrack => 'workout done',
         PlateStatus.due => 'workout due today',
         PlateStatus.attention => 'missed',
-        PlateStatus.none => e?.isTrainingDay == true ? 'upcoming workout' : 'rest',
+        PlateStatus.none =>
+          e?.isTrainingDay == true ? 'upcoming workout' : 'rest',
       };
 }
 
@@ -271,13 +319,15 @@ class _WorkoutCard extends StatelessWidget {
         icon: Icons.hourglass_empty_rounded,
         color: p.muted,
         title: 'No program yet',
-        text: "Your coach hasn't assigned a program. It appears here as soon as they do.",
+        text:
+            "Your coach hasn't assigned a program. It appears here as soon as they do.",
       );
     }
 
     final s = data.session;
     if (s?.status == SessionStatus.completed) {
-      final mins = s?.durationSec == null ? null : (s!.durationSec! / 60).round();
+      final mins =
+          s?.durationSec == null ? null : (s!.durationSec! / 60).round();
       return _QuietCard(
         icon: Icons.check_rounded,
         color: p.good,
@@ -301,12 +351,15 @@ class _WorkoutCard extends StatelessWidget {
         icon: Icons.self_improvement_rounded,
         color: p.good,
         title: 'Rest day',
-        text: day == null ? 'Recovery is part of the plan.' : '${day.name}. Recovery is part of the plan.',
+        text: day == null
+            ? 'Recovery is part of the plan.'
+            : '${day.name}. Recovery is part of the plan.',
       );
     }
 
     final started = (s?.sets.isNotEmpty ?? false);
-    final minutes = (day.exercises.fold<int>(0, (a, e) => a + e.targetSets) * 3.5).round();
+    final minutes =
+        (day.exercises.fold<int>(0, (a, e) => a + e.targetSets) * 3.5).round();
     final dark = p.brightness == Brightness.dark;
     final bg = dark ? p.surfaceHigh : AppColors.ink;
     const fg = AppColors.white;
@@ -316,16 +369,26 @@ class _WorkoutCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(AppRadius.card + 4),
-        boxShadow: dark ? const [] : const [BoxShadow(color: Color(0x290F1A2C), blurRadius: 24, offset: Offset(0, 10))],
+        boxShadow: dark
+            ? const []
+            : const [
+                BoxShadow(
+                    color: Color(0x290F1A2C),
+                    blurRadius: 24,
+                    offset: Offset(0, 10))
+              ],
       ),
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: fg.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+            decoration: BoxDecoration(
+                color: fg.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(20)),
             child: Text(started ? 'In progress' : "Today's session",
-                style: AppText.caption.copyWith(color: fg, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                style: AppText.caption.copyWith(
+                    color: fg, fontWeight: FontWeight.w700, fontSize: 12.5)),
           ),
           const Spacer(),
           const PlateLogo(size: 26, onDark: true),
@@ -336,11 +399,13 @@ class _WorkoutCard extends StatelessWidget {
         Row(children: [
           Icon(Icons.fitness_center_rounded, size: 16, color: soft),
           const SizedBox(width: 6),
-          Text('${day.exercises.length} exercises', style: AppText.label.copyWith(color: soft)),
+          Text('${day.exercises.length} exercises',
+              style: AppText.label.copyWith(color: soft)),
           const SizedBox(width: 16),
           Icon(Icons.schedule_rounded, size: 16, color: soft),
           const SizedBox(width: 6),
-          Text('About $minutes min', style: AppText.label.copyWith(color: soft)),
+          Text('About $minutes min',
+              style: AppText.label.copyWith(color: soft)),
         ]),
         const SizedBox(height: 16),
         Container(height: 1, color: fg.withValues(alpha: 0.10)),
@@ -352,16 +417,20 @@ class _WorkoutCard extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(ex.exercise.name,
-                    style: AppText.bodyStrong.copyWith(color: fg), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    style: AppText.bodyStrong.copyWith(color: fg),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
               ),
               const SizedBox(width: 8),
-              Text('${ex.targetSets} × ${ex.targetReps}', style: AppText.label.copyWith(color: soft)),
+              Text('${ex.targetSets} × ${ex.targetReps}',
+                  style: AppText.label.copyWith(color: soft)),
             ]),
           ),
         if (day.exercises.length > 4)
           Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: Text('and ${day.exercises.length - 4} more', style: AppText.caption.copyWith(color: soft)),
+            child: Text('and ${day.exercises.length - 4} more',
+                style: AppText.caption.copyWith(color: soft)),
           ),
         const SizedBox(height: 20),
         SizedBox(
@@ -383,7 +452,11 @@ class _WorkoutCard extends StatelessWidget {
 
 /// Calm card for the non-training states (done, rest, skipped, no program).
 class _QuietCard extends StatelessWidget {
-  const _QuietCard({required this.icon, required this.color, required this.title, required this.text});
+  const _QuietCard(
+      {required this.icon,
+      required this.color,
+      required this.title,
+      required this.text});
   final IconData icon;
   final Color color;
   final String title, text;
@@ -397,10 +470,12 @@ class _QuietCard extends StatelessWidget {
         IconTile(icon: icon, color: color, size: 52),
         const SizedBox(width: 16),
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(title, style: AppText.title.copyWith(fontSize: 20)),
             const SizedBox(height: 3),
-            Text(text, style: AppText.body.copyWith(color: p.muted, fontSize: 14.5)),
+            Text(text,
+                style: AppText.body.copyWith(color: p.muted, fontSize: 14.5)),
           ]),
         ),
       ]),
@@ -410,9 +485,11 @@ class _QuietCard extends StatelessWidget {
 
 /// Shown while the client still signs in with the coach-issued starting
 /// password. Changing it is optional, so "Not now" hides this for good.
-final _pwReminderDismissedProvider = FutureProvider.autoDispose<bool>((ref) async {
+final _pwReminderDismissedProvider =
+    FutureProvider.autoDispose<bool>((ref) async {
   final id = ref.watch(sessionProvider.select((s) => s.user?.id ?? ''));
-  return (await ref.watch(localStoreProvider).read('reminder.defaultPw.$id')) == '1';
+  return (await ref.watch(localStoreProvider).read('reminder.defaultPw.$id')) ==
+      '1';
 });
 
 class _DefaultPasswordReminder extends ConsumerWidget {
@@ -423,13 +500,16 @@ class _DefaultPasswordReminder extends ConsumerWidget {
     final p = context.palette;
     final s = ref.watch(sessionProvider);
     final u = s.user;
-    final dismissed = ref.watch(_pwReminderDismissedProvider).asData?.value ?? true;
-    if (u == null || !u.usingDefaultPassword || s.isImpersonating || dismissed) return const SizedBox.shrink();
+    final dismissed =
+        ref.watch(_pwReminderDismissedProvider).asData?.value ?? true;
+    if (u == null || !u.usingDefaultPassword || s.isImpersonating || dismissed)
+      return const SizedBox.shrink();
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: AppCard(
-        color: p.due.withValues(alpha: p.brightness == Brightness.dark ? 0.16 : 0.10),
+        color: p.due
+            .withValues(alpha: p.brightness == Brightness.dark ? 0.16 : 0.10),
         padding: const EdgeInsets.fromLTRB(16, 16, 8, 6),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -439,25 +519,34 @@ class _DefaultPasswordReminder extends ConsumerWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('You are using your starting password', style: AppText.bodyStrong),
-                const SizedBox(height: 2),
-                Text('You can change it to one only you know. It takes a minute.',
-                    style: AppText.caption.copyWith(color: p.muted, fontSize: 14)),
-              ]),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('You are using your starting password',
+                        style: AppText.bodyStrong),
+                    const SizedBox(height: 2),
+                    Text(
+                        'You can change it to one only you know. It takes a minute.',
+                        style: AppText.caption
+                            .copyWith(color: p.muted, fontSize: 14)),
+                  ]),
             ),
           ]),
           Row(mainAxisAlignment: MainAxisAlignment.end, children: [
             TextButton(
               onPressed: () async {
                 final id = u.id;
-                await ref.read(localStoreProvider).write('reminder.defaultPw.$id', '1');
+                await ref
+                    .read(localStoreProvider)
+                    .write('reminder.defaultPw.$id', '1');
                 ref.invalidate(_pwReminderDismissedProvider);
               },
               style: TextButton.styleFrom(foregroundColor: p.muted),
               child: const Text('Not now'),
             ),
-            TextButton(onPressed: () => showChangePassword(context), child: const Text('Change password')),
+            TextButton(
+                onPressed: () => showChangePassword(context),
+                child: const Text('Change password')),
           ]),
         ]),
       ),
@@ -473,7 +562,8 @@ class _DailyLogCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     final today = dateOnly(DateTime.now());
-    final logs = ref.watch(dailyLogsProvider).asData?.value ?? const <DailyLog>[];
+    final logs =
+        ref.watch(dailyLogsProvider).asData?.value ?? const <DailyLog>[];
     final t = logs.where((l) => l.date == today).firstOrNull;
 
     final stats = <String>[
@@ -485,27 +575,34 @@ class _DailyLogCard extends ConsumerWidget {
     return AppCard(
       onTap: () => showDailyLogSheet(context),
       child: Row(children: [
-        IconTile(icon: Icons.monitor_weight_outlined, color: p.action, size: 44),
+        IconTile(
+            icon: Icons.monitor_weight_outlined, color: p.action, size: 44),
         const SizedBox(width: 14),
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text("Today's log", style: AppText.bodyStrong),
             const SizedBox(height: 4),
             if (stats.isEmpty)
-              Text('Weight, steps, sleep and how you feel', style: AppText.caption.copyWith(color: p.muted, fontSize: 14))
+              Text('Weight, steps, sleep and how you feel',
+                  style: AppText.caption.copyWith(color: p.muted, fontSize: 14))
             else
               Wrap(spacing: 6, runSpacing: 6, children: [
                 for (final x in stats)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: p.surfaceHigh, borderRadius: BorderRadius.circular(20)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                        color: p.surfaceHigh,
+                        borderRadius: BorderRadius.circular(20)),
                     child: Text(x, style: AppText.label.copyWith(fontSize: 13)),
                   ),
               ]),
           ]),
         ),
         const SizedBox(width: 8),
-        Icon(stats.isEmpty ? Icons.add_rounded : Icons.chevron_right_rounded, color: p.muted),
+        Icon(stats.isEmpty ? Icons.add_rounded : Icons.chevron_right_rounded,
+            color: p.muted),
       ]),
     );
   }

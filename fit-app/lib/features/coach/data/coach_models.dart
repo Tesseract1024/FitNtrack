@@ -1,8 +1,10 @@
 import '../../../core/utils/dates.dart';
 import '../../../core/utils/json.dart';
 
-DateTime? _instant(dynamic v) => v is String ? DateTime.tryParse(v)?.toLocal() : null;
-DateTime? _day(dynamic v) => v is String && v.length >= 10 ? parseDateOnly(v) : null;
+DateTime? _instant(dynamic v) =>
+    v is String ? DateTime.tryParse(v)?.toLocal() : null;
+DateTime? _day(dynamic v) =>
+    v is String && v.length >= 10 ? parseDateOnly(v) : null;
 
 // --------------------------------------------------------------- dashboard --
 
@@ -121,7 +123,8 @@ class CoachSessionDetail {
   final String? notes, programName;
   final List<CoachSetLog> sets;
 
-  factory CoachSessionDetail.fromJson(Map<String, dynamic> j) => CoachSessionDetail(
+  factory CoachSessionDetail.fromJson(Map<String, dynamic> j) =>
+      CoachSessionDetail(
         id: js(j['id']) ?? '',
         title: js(j['title']) ?? 'Workout',
         status: js(j['status']) ?? 'COMPLETED',
@@ -193,7 +196,8 @@ class CoachSessionExercise {
   final bool isPb;
   final List<CoachSessionSet> sets;
 
-  factory CoachSessionExercise.fromJson(Map<String, dynamic> j) => CoachSessionExercise(
+  factory CoachSessionExercise.fromJson(Map<String, dynamic> j) =>
+      CoachSessionExercise(
         letter: js(j['letter']) ?? 'A',
         exerciseId: js(j['exerciseId']) ?? '',
         name: js(j['name']) ?? '',
@@ -247,7 +251,8 @@ class CoachSessionBreakdown {
       totalVolumeKg: jd(summary['totalVolumeKg']) ?? 0,
       loggedSets: ji(summary['loggedSets']) ?? 0,
       prescribedSets: ji(summary['prescribedSets']) ?? 0,
-      exercises: jlist(j['exercises']).map(CoachSessionExercise.fromJson).toList(),
+      exercises:
+          jlist(j['exercises']).map(CoachSessionExercise.fromJson).toList(),
     );
   }
 }
@@ -313,7 +318,12 @@ class CoachPainReport {
 }
 
 class ClientPhoto {
-  const ClientPhoto({required this.id, required this.url, required this.pose, this.takenAt, this.notes});
+  const ClientPhoto(
+      {required this.id,
+      required this.url,
+      required this.pose,
+      this.takenAt,
+      this.notes});
   final String id, url, pose;
   final DateTime? takenAt;
   final String? notes;
@@ -346,7 +356,13 @@ class Overview {
   });
 
   final int activeClients, invitedClients, withoutProgram;
-  final int trainedToday, checkinsToday, checkinsSubmittedPeriod, checkinsWithForms, checkinsPending, workoutsWeek, reviewQueue;
+  final int trainedToday,
+      checkinsToday,
+      checkinsSubmittedPeriod,
+      checkinsWithForms,
+      checkinsPending,
+      workoutsWeek,
+      reviewQueue;
   final List<QuietClient> needsAttention;
   final List<PainAlertItem> painAlerts;
   final List<PlateauAlertItem> plateauAlerts;
@@ -365,21 +381,30 @@ class Overview {
       checkinsToday: ji(today['checkinsSubmitted']) ?? 0,
       checkinsSubmittedPeriod: ji(checkins['submittedThisPeriod']) ?? 0,
       checkinsWithForms: ji(checkins['totalClientsWithForms']) ?? 0,
-      checkinsPending: ji(checkins['pendingThisPeriod']) ?? ji(today['checkinsPending']) ?? 0,
+      checkinsPending: ji(checkins['pendingThisPeriod']) ??
+          ji(today['checkinsPending']) ??
+          0,
       workoutsWeek: ji(week['workoutsCompleted']) ?? 0,
       reviewQueue: ji(j['reviewQueue']) ?? 0,
       needsAttention: jlist(j['needsAttention'])
-          .map((x) => QuietClient(js(x['id']) ?? '', js(x['fullName']) ?? '', ji(x['daysSinceActivity'])))
+          .map((x) => QuietClient(js(x['id']) ?? '', js(x['fullName']) ?? '',
+              ji(x['daysSinceActivity'])))
           .toList(),
       painAlerts: jlist(j['painAlerts']).map(PainAlertItem.fromJson).toList(),
-      plateauAlerts: jlist(j['plateauAlerts']).map(PlateauAlertItem.fromJson).toList(),
+      plateauAlerts:
+          jlist(j['plateauAlerts']).map(PlateauAlertItem.fromJson).toList(),
       roster: jlist(j['roster']).map(RosterRow.fromJson).toList(),
     );
   }
 }
 
 class ActivityEvent {
-  const ActivityEvent({required this.type, required this.at, required this.clientId, required this.clientName, required this.summary});
+  const ActivityEvent(
+      {required this.type,
+      required this.at,
+      required this.clientId,
+      required this.clientName,
+      required this.summary});
   final String type, clientId, clientName, summary;
   final DateTime? at;
 
@@ -443,11 +468,18 @@ class ClientSummary {
 class LoginDetails {
   const LoginDetails(this.username, this.password);
   final String username, password;
-  factory LoginDetails.fromJson(Map<String, dynamic> j) => LoginDetails(js(j['username']) ?? '', js(j['password']) ?? '');
+  factory LoginDetails.fromJson(Map<String, dynamic> j) =>
+      LoginDetails(js(j['username']) ?? '', js(j['password']) ?? '');
 }
 
 class RecentSession {
-  const RecentSession({required this.id, required this.title, required this.date, required this.status, this.durationSec, this.sets = 0});
+  const RecentSession(
+      {required this.id,
+      required this.title,
+      required this.date,
+      required this.status,
+      this.durationSec,
+      this.sets = 0});
   final String id, title, status;
   final DateTime? date;
   final int? durationSec;
@@ -455,7 +487,11 @@ class RecentSession {
 }
 
 class CoachNote {
-  const CoachNote({required this.id, required this.body, required this.isPinned, this.createdAt});
+  const CoachNote(
+      {required this.id,
+      required this.body,
+      required this.isPinned,
+      this.createdAt});
   final String id, body;
   final bool isPinned;
   final DateTime? createdAt;
@@ -497,9 +533,18 @@ class ClientOverview {
   final String? programId;
   final DateTime? programStart;
   final List<int> trainingWeekdays;
-  final int workoutsScheduled, workoutsCompleted, checkinCompliancePct, streakDays, unreviewedCheckins;
+  final int workoutsScheduled,
+      workoutsCompleted,
+      checkinCompliancePct,
+      streakDays,
+      unreviewedCheckins;
   final int? adherencePct;
-  final double? currentKg, startingKg, goalKg, changeKg, avgSteps, avgSleepHours;
+  final double? currentKg,
+      startingKg,
+      goalKg,
+      changeKg,
+      avgSteps,
+      avgSleepHours;
   final List<RecentSession> recentSessions;
   final List<CoachNote> pinnedNotes;
 
@@ -515,7 +560,10 @@ class ClientOverview {
       programId: js(program?['programId']),
       programStart: _day(program?['startDate']),
       trainingWeekdays: (program?['trainingWeekdays'] is List)
-          ? (program!['trainingWeekdays'] as List).map((e) => ji(e) ?? 0).where((e) => e >= 1 && e <= 7).toList()
+          ? (program!['trainingWeekdays'] as List)
+              .map((e) => ji(e) ?? 0)
+              .where((e) => e >= 1 && e <= 7)
+              .toList()
           : const [],
       workoutsScheduled: ji(w['scheduled']) ?? 0,
       workoutsCompleted: ji(w['completed']) ?? 0,
@@ -545,7 +593,14 @@ class ClientOverview {
 }
 
 class ClientDailyLog {
-  const ClientDailyLog({required this.date, this.weightKg, this.steps, this.sleepHours, this.waterLiters, this.energy, this.mood});
+  const ClientDailyLog(
+      {required this.date,
+      this.weightKg,
+      this.steps,
+      this.sleepHours,
+      this.waterLiters,
+      this.energy,
+      this.mood});
   final DateTime date;
   final double? weightKg, sleepHours, waterLiters;
   final int? steps, energy, mood;
@@ -563,7 +618,14 @@ class ClientDailyLog {
 // ---------------------------------------------------------------- check-ins --
 
 class SubmissionAnswer {
-  const SubmissionAnswer({required this.label, required this.type, this.unit, this.number, this.text, this.boolValue, this.path});
+  const SubmissionAnswer(
+      {required this.label,
+      required this.type,
+      this.unit,
+      this.number,
+      this.text,
+      this.boolValue,
+      this.path});
   final String label, type;
   final String? unit, text, path;
   final double? number;
@@ -631,8 +693,21 @@ class Submission {
 // ------------------------------------------------------------------ library --
 
 const muscleGroups = [
-  'CHEST', 'BACK', 'SHOULDERS', 'BICEPS', 'TRICEPS', 'FOREARMS', 'CORE', 'QUADS', 'HAMSTRINGS',
-  'GLUTES', 'CALVES', 'FULL_BODY', 'CARDIO', 'MOBILITY', 'OTHER',
+  'CHEST',
+  'BACK',
+  'SHOULDERS',
+  'BICEPS',
+  'TRICEPS',
+  'FOREARMS',
+  'CORE',
+  'QUADS',
+  'HAMSTRINGS',
+  'GLUTES',
+  'CALVES',
+  'FULL_BODY',
+  'CARDIO',
+  'MOBILITY',
+  'OTHER',
 ];
 
 String muscleLabel(String m) {
@@ -670,7 +745,14 @@ class ExerciseItem {
 }
 
 class ProgramSummary {
-  const ProgramSummary({required this.id, required this.name, this.goal, this.days = 0, this.assigned = 0, this.version = 1, this.durationWeeks});
+  const ProgramSummary(
+      {required this.id,
+      required this.name,
+      this.goal,
+      this.days = 0,
+      this.assigned = 0,
+      this.version = 1,
+      this.durationWeeks});
   final String id, name;
   final String? goal;
   final int days, assigned, version;
@@ -691,7 +773,15 @@ class ProgramSummary {
 }
 
 class ProgramExercise {
-  const ProgramExercise({required this.name, required this.sets, required this.reps, this.muscle, this.weightKg, this.restSeconds, this.thumbnailUrl, this.notes});
+  const ProgramExercise(
+      {required this.name,
+      required this.sets,
+      required this.reps,
+      this.muscle,
+      this.weightKg,
+      this.restSeconds,
+      this.thumbnailUrl,
+      this.notes});
   final String name, reps;
   final int sets;
   final String? muscle, thumbnailUrl, notes;
@@ -700,7 +790,11 @@ class ProgramExercise {
 }
 
 class ProgramDayView {
-  const ProgramDayView({required this.dayNumber, required this.name, required this.isRestDay, this.exercises = const []});
+  const ProgramDayView(
+      {required this.dayNumber,
+      required this.name,
+      required this.isRestDay,
+      this.exercises = const []});
   final int dayNumber;
   final String name;
   final bool isRestDay;
@@ -708,7 +802,13 @@ class ProgramDayView {
 }
 
 class ProgramDetail {
-  const ProgramDetail({required this.summary, this.description, this.days = const [], this.kind = 'TEMPLATE', this.clientName, this.raw = const {}});
+  const ProgramDetail(
+      {required this.summary,
+      this.description,
+      this.days = const [],
+      this.kind = 'TEMPLATE',
+      this.clientName,
+      this.raw = const {}});
   final ProgramSummary summary;
   final String? description;
   final List<ProgramDayView> days;
@@ -728,12 +828,15 @@ class ProgramDetail {
         kind: js(j['kind']) ?? 'TEMPLATE',
         clientName: js(jmap(j['client'])?['fullName']),
         raw: j,
-        days: ([...jlist(j['days'])]..sort((a, b) => (ji(a['dayNumber']) ?? 0).compareTo(ji(b['dayNumber']) ?? 0)))
+        days: ([...jlist(j['days'])]..sort((a, b) =>
+                (ji(a['dayNumber']) ?? 0).compareTo(ji(b['dayNumber']) ?? 0)))
             .map((d) => ProgramDayView(
                   dayNumber: ji(d['dayNumber']) ?? 0,
                   name: js(d['name']) ?? '',
                   isRestDay: jb(d['isRestDay']),
-                  exercises: ([...jlist(d['exercises'])]..sort((a, b) => (ji(a['sortOrder']) ?? 0).compareTo(ji(b['sortOrder']) ?? 0)))
+                  exercises: ([...jlist(d['exercises'])]..sort((a, b) =>
+                          (ji(a['sortOrder']) ?? 0)
+                              .compareTo(ji(b['sortOrder']) ?? 0)))
                       .map((e) {
                     final ex = jmap(e['exercise']) ?? const {};
                     return ProgramExercise(

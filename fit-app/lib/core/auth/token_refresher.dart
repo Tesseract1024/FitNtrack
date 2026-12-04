@@ -15,7 +15,8 @@ typedef RefreshCall = Future<TokenPair> Function(String refreshToken);
 /// (it revokes the whole family). So two refreshes must NEVER run at once:
 /// concurrent 401s all wait on the same in-flight call.
 class TokenRefresher {
-  TokenRefresher({required this.vault, required this.call, required this.onFailed});
+  TokenRefresher(
+      {required this.vault, required this.call, required this.onFailed});
 
   final TokenVault vault;
   final RefreshCall call;
