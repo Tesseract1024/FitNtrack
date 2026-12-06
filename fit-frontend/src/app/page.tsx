@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { BrandMark } from '@/components/brand-mark';
 import { HomeNav } from '@/components/home-nav';
-import { HeroWorkspaceBento, PortalMatrix } from '@/components/home-showcase';
+import { HeroWorkspaceBento, PortalMatrix, WorkflowExplorer } from '@/components/home-showcase';
 import { readValidRefreshClaims } from '@/lib/jwt-claims';
 import { readTokens } from '@/lib/server-session';
 
@@ -154,10 +154,10 @@ export default async function HomePage() {
         <HeroWorkspaceBento isSignedIn={isSignedIn} role={role} homeDest={homeDest} />
       </section>
 
-      {/* Section 1.5: 3-Step Coaching Workflow (Editorial Grid, No Cards) */}
-      <section id="workflow" className="border-t border-rule bg-surface py-14 sm:py-20">
+      {/* Section 1.5: Interactive 3-Step Coaching Workflow */}
+      <section id="workflow" className="border-t border-rule bg-surface py-16 sm:py-22">
         <div className="mx-auto max-w-6xl px-5 sm:px-8">
-          <div className="mb-12 flex flex-wrap items-end justify-between gap-4">
+          <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-widest text-blue-deep">Coaching Flow</p>
               <h2 className="mt-1 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
@@ -165,110 +165,159 @@ export default async function HomePage() {
               </h2>
             </div>
             <p className="max-w-sm text-sm text-ink-2">
-              Onboard, execute, and review—without spreadsheets or scattered chats.
+              Click any step below to preview how onboarding, live set logging, and coach reviews work.
             </p>
           </div>
 
-          <div className="grid gap-10 md:grid-cols-3">
-            <div className="border-t-2 border-ink pt-5">
-              <span className="font-display text-4xl font-black text-ink">01</span>
-              <h3 className="mt-3 text-lg font-bold text-ink">Onboard &amp; assign split</h3>
-              <p className="mt-1.5 text-sm text-ink-2">
-                Issue private accounts in seconds, share via WhatsApp, and tailor master programs.
-              </p>
-            </div>
-
-            <div className="border-t-2 border-blue pt-5">
-              <span className="font-display text-4xl font-black text-blue">02</span>
-              <h3 className="mt-3 text-lg font-bold text-ink">Train &amp; log daily</h3>
-              <p className="mt-1.5 text-sm text-ink-2">
-                Clients log sets, RPE, steps, sleep, and water alongside YouTube form demos.
-              </p>
-            </div>
-
-            <div className="border-t-2 border-green pt-5">
-              <span className="font-display text-4xl font-black text-green">03</span>
-              <h3 className="mt-3 text-lg font-bold text-ink">Review &amp; progress</h3>
-              <p className="mt-1.5 text-sm text-ink-2">
-                Track monthly check-ins, spot quiet clients early, and push safe split updates.
-              </p>
-            </div>
-          </div>
+          <WorkflowExplorer />
         </div>
       </section>
 
-      {/* Section 2: Full-Bleed Dark Capabilities Band (No Nested Cards) */}
+      {/* Section 2: Full-Bleed Dark Capabilities Bento Grid */}
       <section id="bento" className="bg-[#121317] py-16 text-white sm:py-24">
         <div className="mx-auto max-w-6xl px-5 sm:px-8">
-          <div className="mb-12 flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-6">
+          <div className="mb-10 flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-6">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-widest text-[#ff8d6b]">Complete Coaching Suite</p>
               <h2 className="mt-2 text-2xl font-bold text-white sm:text-3xl">
                 Every workflow in one unified system
               </h2>
             </div>
-            <span className="text-xs font-bold uppercase tracking-widest text-neutral-400">
+            <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[0.7rem] font-bold uppercase tracking-widest text-neutral-300">
               Coach · Client · Mobile
             </span>
           </div>
 
-          <div className="grid gap-x-14 gap-y-10 md:grid-cols-2">
-            <div className="border-b border-white/10 pb-8">
-              <div className="flex items-baseline justify-between gap-4">
-                <span className="font-display text-3xl font-black text-[#ff6b3d]">15 MB</span>
-                <span className="text-[0.7rem] font-bold uppercase tracking-widest text-neutral-400">Programs &amp; Media</span>
+          <div className="grid gap-5 md:grid-cols-2">
+            {/* Bento 1: Programs & Media */}
+            <Link
+              href={isSignedIn && role === 'ADMIN' ? '/programs' : '/login'}
+              className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#181a20] p-6 transition-all hover:-translate-y-0.5 hover:border-[#ff5a26]/50 hover:bg-[#1c1f27]"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-4">
+                  <span className="font-display text-3xl font-black text-[#ff6b3d]">15 MB</span>
+                  <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[0.68rem] font-bold uppercase tracking-widest text-neutral-300">
+                    Programs &amp; Media
+                  </span>
+                </div>
+                <h3 className="mt-4 text-lg font-bold text-white group-hover:text-[#ff8d6b]">
+                  Isolated client plans with guide attachments
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-neutral-300">
+                  Attach YouTube demos and PDF or Excel guides while keeping custom client edits safe.
+                </p>
               </div>
-              <h3 className="mt-3 text-lg font-bold text-white">Isolated client plans with guide attachments</h3>
-              <p className="mt-1.5 text-sm text-neutral-300">
-                Attach YouTube demos and PDF or Excel guides while keeping custom client edits safe.
-              </p>
-            </div>
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4">
+                <div className="flex flex-wrap gap-1.5 text-[0.68rem] font-semibold text-neutral-300">
+                  <span className="rounded-md bg-white/5 px-2 py-1">squat-cues.pdf</span>
+                  <span className="rounded-md bg-white/5 px-2 py-1">split-sheet.xlsx</span>
+                  <span className="rounded-md bg-[#ff5a26]/15 px-2 py-1 text-[#ff8d6b]">YouTube HD</span>
+                </div>
+                <span className="text-xs font-bold text-neutral-400 transition-transform group-hover:translate-x-1 group-hover:text-white">→</span>
+              </div>
+            </Link>
 
-            <div className="border-b border-white/10 pb-8">
-              <div className="flex items-baseline justify-between gap-4">
-                <span className="font-display text-3xl font-black text-emerald-400">6 Types</span>
-                <span className="text-[0.7rem] font-bold uppercase tracking-widest text-neutral-400">Check-ins</span>
+            {/* Bento 2: Check-ins */}
+            <Link
+              href={isSignedIn && role === 'ADMIN' ? '/checkins' : '/login'}
+              className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#181a20] p-6 transition-all hover:-translate-y-0.5 hover:border-emerald-400/50 hover:bg-[#1c1f27]"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-4">
+                  <span className="font-display text-3xl font-black text-emerald-400">6 Types</span>
+                  <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[0.68rem] font-bold uppercase tracking-widest text-neutral-300">
+                    Check-ins
+                  </span>
+                </div>
+                <h3 className="mt-4 text-lg font-bold text-white group-hover:text-emerald-300">
+                  Monthly check-in cadence
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-neutral-300">
+                  Scheduled monthly forms paired with daily weight, steps, sleep, and hydration logs.
+                </p>
               </div>
-              <h3 className="mt-3 text-lg font-bold text-white">Monthly check-in cadence</h3>
-              <p className="mt-1.5 text-sm text-neutral-300">
-                Scheduled monthly forms paired with daily weight, steps, sleep, and hydration logs.
-              </p>
-            </div>
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4">
+                <div className="flex flex-wrap gap-1.5 text-[0.68rem] font-semibold text-neutral-300">
+                  {['Number', 'Scale', 'Yes/No', 'Text', 'Choice', 'Photo'].map((t) => (
+                    <span key={t} className="rounded-md bg-white/5 px-2 py-1">{t}</span>
+                  ))}
+                </div>
+                <span className="text-xs font-bold text-neutral-400 transition-transform group-hover:translate-x-1 group-hover:text-white">→</span>
+              </div>
+            </Link>
 
-            <div className="border-b border-white/10 pb-8 md:border-b-0 md:pb-0">
-              <div className="flex items-baseline justify-between gap-4">
-                <span className="font-display text-3xl font-black text-white">100%</span>
-                <span className="text-[0.7rem] font-bold uppercase tracking-widest text-neutral-400">Privacy</span>
+            {/* Bento 3: Privacy */}
+            <Link
+              href={isSignedIn && role === 'ADMIN' ? '/clients' : '/login'}
+              className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#181a20] p-6 transition-all hover:-translate-y-0.5 hover:border-white/30 hover:bg-[#1c1f27]"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-4">
+                  <span className="font-display text-3xl font-black text-white">100%</span>
+                  <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[0.68rem] font-bold uppercase tracking-widest text-neutral-300">
+                    Privacy
+                  </span>
+                </div>
+                <h3 className="mt-4 text-lg font-bold text-white">Private client spaces</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-neutral-300">
+                  Clients see only their own workouts, measurements, messages, and progress photos.
+                </p>
               </div>
-              <h3 className="mt-3 text-lg font-bold text-white">Private client spaces</h3>
-              <p className="mt-1.5 text-sm text-neutral-300">
-                Clients see only their own workouts, measurements, messages, and progress photos.
-              </p>
-            </div>
+              <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4 text-[0.7rem] font-semibold text-neutral-300">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                  Strict RBAC + Argon2id + Token Rotation
+                </span>
+                <span className="text-xs font-bold text-neutral-400 transition-transform group-hover:translate-x-1 group-hover:text-white">→</span>
+              </div>
+            </Link>
 
-            <div>
-              <div className="flex items-baseline justify-between gap-4">
-                <span className="font-display text-3xl font-black text-[#ff6b3d]">7 / 30 / 90</span>
-                <span className="text-[0.7rem] font-bold uppercase tracking-widest text-neutral-400">Tracker &amp; PRs</span>
+            {/* Bento 4: Tracker & PRs */}
+            <Link
+              href={isSignedIn && role === 'ADMIN' ? '/tracker' : '/login'}
+              className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#181a20] p-6 transition-all hover:-translate-y-0.5 hover:border-[#ff5a26]/50 hover:bg-[#1c1f27]"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-4">
+                  <span className="font-display text-3xl font-black text-[#ff6b3d]">7 / 30 / 90</span>
+                  <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[0.68rem] font-bold uppercase tracking-widest text-neutral-300">
+                    Tracker &amp; PRs
+                  </span>
+                </div>
+                <h3 className="mt-4 text-lg font-bold text-white group-hover:text-[#ff8d6b]">
+                  Adherence matrix &amp; auto Epley PRs
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-neutral-300">
+                  Track completed sessions, tonnage, muscle sets, and e1RM progression at a glance.
+                </p>
               </div>
-              <h3 className="mt-3 text-lg font-bold text-white">Adherence matrix &amp; auto Epley PRs</h3>
-              <p className="mt-1.5 text-sm text-neutral-300">
-                Track completed sessions, tonnage, muscle sets, and e1RM progression at a glance.
-              </p>
-            </div>
+              <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4">
+                <div className="flex items-end gap-1.5 h-5" aria-hidden>
+                  {[40, 65, 50, 80, 70, 95, 85].map((h, i) => (
+                    <span
+                      key={i}
+                      className="w-2.5 rounded-t bg-[#ff5a26]/60 group-hover:bg-[#ff5a26] transition-colors"
+                      style={{ height: `${h}%` }}
+                    />
+                  ))}
+                </div>
+                <span className="text-xs font-bold text-neutral-400 transition-transform group-hover:translate-x-1 group-hover:text-white">→</span>
+              </div>
+            </Link>
           </div>
         </div>
       </section>
 
-      {/* Section 3: Interactive Coach & Client Portals (Card-Free Index) */}
+      {/* Section 3: Interactive Coach & Client Portals */}
       <section id="portals" className="mx-auto max-w-6xl px-5 py-16 sm:px-8 sm:py-20">
         <PortalMatrix isSignedIn={isSignedIn} role={role} />
       </section>
 
-      {/* Section 4: Platform Numbers Strip (Replaces Repetitive Card Grid) */}
-      <section id="modules" className="border-t border-rule bg-surface py-14 sm:py-20">
+      {/* Section 4: Platform Numbers + CTA Strip */}
+      <section id="modules" className="border-t border-rule bg-surface py-16 sm:py-20">
         <div className="mx-auto max-w-6xl px-5 sm:px-8">
-          <div className="flex flex-wrap items-end justify-between gap-4 pb-10">
+          <div className="flex flex-wrap items-end justify-between gap-4 pb-8">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-widest text-blue-deep">By The Numbers</p>
               <h2 className="mt-1 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
@@ -282,22 +331,41 @@ export default async function HomePage() {
             ) : null}
           </div>
 
-          <div className="grid grid-cols-2 gap-8 border-t border-rule pt-8 lg:grid-cols-4">
-            <div>
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="rounded-2xl border border-rule bg-paper/70 p-6 transition-colors hover:border-ink/25 hover:bg-surface">
               <p className="font-display text-4xl font-black text-ink sm:text-5xl">6</p>
-              <p className="mt-2 text-xs font-bold uppercase tracking-wider text-ink-3">Check-in Question Types</p>
+              <p className="mt-2 text-xs font-extrabold uppercase tracking-wider text-ink-3">Check-in Question Types</p>
+              <p className="mt-1 text-xs text-ink-2">Number, scale, boolean, text, choice &amp; photo</p>
             </div>
-            <div>
+            <div className="rounded-2xl border border-rule bg-paper/70 p-6 transition-colors hover:border-blue/35 hover:bg-surface">
               <p className="font-display text-4xl font-black text-blue sm:text-5xl">1RM</p>
-              <p className="mt-2 text-xs font-bold uppercase tracking-wider text-ink-3">Automatic Epley PRs</p>
+              <p className="mt-2 text-xs font-extrabold uppercase tracking-wider text-ink-3">Automatic Epley PRs</p>
+              <p className="mt-1 text-xs text-ink-2">Computed live from every completed set</p>
             </div>
-            <div>
+            <div className="rounded-2xl border border-rule bg-paper/70 p-6 transition-colors hover:border-ink/25 hover:bg-surface">
               <p className="font-display text-4xl font-black text-ink sm:text-5xl">90d</p>
-              <p className="mt-2 text-xs font-bold uppercase tracking-wider text-ink-3">Adherence &amp; Volume Matrix</p>
+              <p className="mt-2 text-xs font-extrabold uppercase tracking-wider text-ink-3">Adherence &amp; Volume Matrix</p>
+              <p className="mt-1 text-xs text-ink-2">7, 30, and 90-day client tracker windows</p>
             </div>
-            <div>
+            <div className="rounded-2xl border border-rule bg-paper/70 p-6 transition-colors hover:border-green/35 hover:bg-surface">
               <p className="font-display text-4xl font-black text-green sm:text-5xl">24/7</p>
-              <p className="mt-2 text-xs font-bold uppercase tracking-wider text-ink-3">Web &amp; Mobile Sync</p>
+              <p className="mt-2 text-xs font-extrabold uppercase tracking-wider text-ink-3">Web &amp; Mobile Sync</p>
+              <p className="mt-1 text-xs text-ink-2">One REST API powering web and Flutter</p>
+            </div>
+          </div>
+
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-rule-strong bg-paper px-6 py-6 sm:px-8">
+            <div>
+              <h3 className="text-lg font-bold text-ink sm:text-xl">Ready to manage your roster without spreadsheets?</h3>
+              <p className="mt-1 text-sm text-ink-2">Jump straight into your workspace or explore the interactive portals above.</p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Link href={homeDest} className="btn btn-primary">
+                {isSignedIn ? `Open ${homeLabel} →` : 'Sign In to Workspace →'}
+              </Link>
+              <a href="#portals" className="btn btn-quiet">
+                Explore Portals ↑
+              </a>
             </div>
           </div>
         </div>
