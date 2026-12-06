@@ -81,11 +81,14 @@ function Drop() {
 }
 
 type Cell = { date: string; day: TrackerDay | null; upcoming: string | null };
+type LedgerStatusFilter = 'all' | DayState;
 
 export function Ledger({ days, upcoming, onOpenCheckin }: { days: TrackerDay[]; upcoming: { date: string; title: string }[]; onOpenCheckin: (id: string) => void }) {
   const n = days.length;
   const compact = n > 31;
   const [selected, setSelected] = useState(days[n - 1]?.date ?? '');
+  const [statusFilter, setStatusFilter] = useState<LedgerStatusFilter>('all');
+  const [workoutFilter, setWorkoutFilter] = useState<string>('ALL');
   const refs = useRef(new Map<string, HTMLButtonElement>());
 
   const cells = useMemo<Cell[]>(() => {
@@ -116,6 +119,40 @@ export function Ledger({ days, upcoming, onOpenCheckin }: { days: TrackerDay[]; 
 
   const counts = days.reduce<Record<DayState, number>>((a, d) => ({ ...a, [d.state]: a[d.state] + 1 }), { done: 0, extra: 0, skipped: 0, missed: 0, today: 0, rest: 0 });
 
+  const workoutOptions = useMemo(() => {
+    const names = new Set<string>();
+    let hasCustom = false;
+    for (const d of days) {
+      if (d.planned) {
+        names.add(d.planned);
+      } else if (d.session) {
+        hasCustom = true;
+      }
+    }
+    const opts = [...names].sort((a, b) => a.localeCompare(b));
+    if (hasCustom) opts.push('__CUSTOM__');
+    return opts;
+  }, [days]);
+
+  const hasActiveFilter = statusFilter !== 'all' || workoutFilter !== 'ALL';
+
+  const matchesFilter = (d: TrackerDay) => {
+    if (statusFilter !== 'all' && d.state !== statusFilter) return false;
+    if (workoutFilter !== 'ALL') {
+      if (workoutFilter === '__CUSTOM__') {
+        return Boolean(d.session && !d.planned);
+      }
+      return d.planned === workoutFilter || d.session?.title === workoutFilter;
+    }
+    return true;
+  };
+
+  const matchingCount = useMemo(
+    () => days.filter((d) => matchesFilter(d)).length,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [days, statusFilter, workoutFilter],
+  );
+
   return (
     <section className="panel overflow-hidden" aria-labelledby="ledger-title">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 pt-4">
@@ -135,6 +172,69 @@ export function Ledger({ days, upcoming, onOpenCheckin }: { days: TrackerDay[]; 
           <span>Click a day for everything logged.</span>
         </p>
       ) : null}
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-y border-rule bg-paper/50 px-5 py-2.5">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter calendar by status">
+          {([
+            { id: 'all', label: 'All', dot: '', count: days.length },
+            { id: 'done', label: 'Done', dot: 'bg-green', count: counts.done },
+            { id: 'extra', label: 'Extra', dot: 'bg-blue', count: counts.extra },
+            { id: 'skipped', label: 'Skipped', dot: 'bg-yellow', count: counts.skipped },
+            { id: 'missed', label: 'Missed', dot: 'bg-red', count: counts.missed },
+            { id: 'today', label: 'Planned', dot: 'bg-blue', count: counts.today },
+            { id: 'rest', label: 'Rest', dot: 'bg-ink-3', count: counts.rest },
+          ] as const).map((f) => {
+            const active = statusFilter === f.id;
+            if (f.id === 'today' && f.count === 0 && !active) return null;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setStatusFilter(f.id)}
+                className={clsx(
+                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors',
+                  active
+                    ? 'border-ink bg-ink text-white'
+                    : 'border-rule-strong bg-surface text-ink-2 hover:bg-surface-2',
+                )}
+              >
+                {f.dot ? <span className={clsx('h-2 w-2 rounded-full', active ? 'bg-white' : f.dot)} /> : null}
+                <span>{f.label}</span>
+                <span className={clsx('text-[0.68rem]', active ? 'text-white/80' : 'text-ink-3')}>{f.count}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Filter by workout"
+            value={workoutFilter}
+            onChange={(e) => setWorkoutFilter(e.target.value)}
+            className="input !min-h-8 w-auto py-1 text-xs font-semibold"
+          >
+            <option value="ALL">All workouts</option>
+            {workoutOptions.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt === '__CUSTOM__' ? 'Custom sessions' : opt}
+              </option>
+            ))}
+          </select>
+          {hasActiveFilter ? (
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter('all');
+                setWorkoutFilter('ALL');
+              }}
+              className="btn btn-text btn-sm text-xs"
+            >
+              Clear ({matchingCount})
+            </button>
+          ) : null}
+        </div>
+      </div>
 
       <div className="px-5 pb-5 pt-3">
         <div className="grid grid-cols-7 gap-1.5">
@@ -165,6 +265,7 @@ export function Ledger({ days, upcoming, onOpenCheckin }: { days: TrackerDay[]; 
             const showMonth = date.getDate() === 1 || d.date === first;
             const title = d.session?.status === 'COMPLETED' || d.session?.status === 'SKIPPED' ? d.session.title : d.planned;
             const isSel = d.date === selectedDay?.date;
+            const matched = !hasActiveFilter || matchesFilter(d);
             return (
               <button
                 key={d.date}
@@ -179,9 +280,11 @@ export function Ledger({ days, upcoming, onOpenCheckin }: { days: TrackerDay[]; 
                 onClick={() => setSelected(d.date)}
                 onKeyDown={(e) => move(e, d.date)}
                 className={clsx(
-                  'relative flex flex-col overflow-hidden rounded-[6px] border text-left',
+                  'relative flex flex-col overflow-hidden rounded-[6px] border text-left transition-all',
                   compact ? 'h-9 items-center justify-center' : 'min-h-[4.75rem] p-1.5 pl-2.5',
                   CELL[d.state],
+                  hasActiveFilter && !matched && 'opacity-20 grayscale',
+                  hasActiveFilter && matched && 'ring-1 ring-ink/30',
                   isSel ? 'outline outline-2 outline-offset-1 outline-ink' : 'hover:border-ink-3',
                 )}
               >
