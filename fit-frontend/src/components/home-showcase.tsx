@@ -146,7 +146,7 @@ function PlatformShowcaseConsole({ isSignedIn, homeDest, role }: { isSignedIn: b
 
         <div role="tablist" aria-label="Platform preview tabs" className="inline-flex flex-wrap gap-1 rounded-2xl border border-rule-strong bg-surface p-1 text-xs font-bold shadow-sm">
           {([
-            ['console', 'Coach Console'],
+            ['console', 'Coach Portal'],
             ['mobile', 'Client Mobile App'],
             ['calendar', 'Training Calendar'],
             ['calculators', 'Studio Math'],
@@ -985,21 +985,21 @@ export function PortalMatrix({ isSignedIn, role }: { isSignedIn: boolean; role: 
 
   const items = selected === 'coach'
     ? [
-        { title: 'Today & Quiet Alerts', tag: 'Web + Mobile', desc: 'Live workouts, monthly check-ins, and clients quiet 3+ days.', href: isSignedIn && role === 'ADMIN' ? '/today' : '/login' },
-        { title: 'Client Onboarding', tag: 'Instant', desc: 'Instant accounts, WhatsApp handoff, and history restore.', href: isSignedIn && role === 'ADMIN' ? '/clients' : '/login' },
-        { title: 'Program Snapshots', tag: 'Safe Diff', desc: 'Reusable master splits with safe structural diff updates.', href: isSignedIn && role === 'ADMIN' ? '/programs' : '/login' },
-        { title: 'Monthly Check-in Builder', tag: '6 Types', desc: 'Dynamic forms with scheduled due dates (1–31).', href: isSignedIn && role === 'ADMIN' ? '/checkins' : '/login' },
-        { title: '7 / 30 / 90-Day Tracker', tag: 'Analytics', desc: 'Attendance plates, muscle volume bars, and Epley 1RM PRs.', href: isSignedIn && role === 'ADMIN' ? '/tracker' : '/login' },
-        { title: '1-on-1 Coaching Chat', tag: 'Direct', desc: 'Direct inbox with unread counts and private coach notes.', href: isSignedIn && role === 'ADMIN' ? '/messages' : '/login' },
-      ]
+      { title: 'Today & Quiet Alerts', tag: 'Web + Mobile', desc: 'Live workouts, monthly check-ins, and clients quiet 3+ days.', href: isSignedIn && role === 'ADMIN' ? '/today' : '/login' },
+      { title: 'Client Onboarding', tag: 'Instant', desc: 'Instant accounts, WhatsApp handoff, and history restore.', href: isSignedIn && role === 'ADMIN' ? '/clients' : '/login' },
+      { title: 'Program Snapshots', tag: 'Safe Diff', desc: 'Reusable master splits with safe structural diff updates.', href: isSignedIn && role === 'ADMIN' ? '/programs' : '/login' },
+      { title: 'Monthly Check-in Builder', tag: '6 Types', desc: 'Dynamic forms with scheduled due dates (1–31).', href: isSignedIn && role === 'ADMIN' ? '/checkins' : '/login' },
+      { title: '7 / 30 / 90-Day Tracker', tag: 'Analytics', desc: 'Attendance plates, muscle volume bars, and Epley 1RM PRs.', href: isSignedIn && role === 'ADMIN' ? '/tracker' : '/login' },
+      { title: '1-on-1 Coaching Chat', tag: 'Direct', desc: 'Direct inbox with unread counts and private coach notes.', href: isSignedIn && role === 'ADMIN' ? '/messages' : '/login' },
+    ]
     : [
-        { title: 'Daily Client Hub', tag: 'Today', desc: 'Today’s scheduled split, streak, water goal, and habit log.', href: isSignedIn ? '/me' : '/login' },
-        { title: 'Set-by-Set Workout Player', tag: 'Live Log', desc: 'Log weight, reps, RPE, YouTube demos, and 15 MB guides.', href: isSignedIn ? '/me/workouts' : '/login' },
-        { title: 'Monthly Check-ins', tag: 'Feedback', desc: 'Sliders, numbers, choices, private photos, and coach replies.', href: isSignedIn ? '/me/checkins' : '/login' },
-        { title: 'Progress & Measurements', tag: 'Charts', desc: 'Weight trends, 10-point measurements, and private photos.', href: isSignedIn ? '/me/progress' : '/login' },
-        { title: 'Coach Messages', tag: '1-on-1', desc: 'Private 1-on-1 thread synced across web and mobile.', href: isSignedIn ? '/me/messages' : '/login' },
-        { title: 'Account & Login Control', tag: 'Flexible', desc: 'Sign in with username, email, or phone anytime.', href: isSignedIn ? '/me/profile' : '/login' },
-      ];
+      { title: 'Daily Client Hub', tag: 'Today', desc: 'Today’s scheduled split, streak, water goal, and habit log.', href: isSignedIn ? '/me' : '/login' },
+      { title: 'Set-by-Set Workout Player', tag: 'Live Log', desc: 'Log weight, reps, RPE, YouTube demos, and 15 MB guides.', href: isSignedIn ? '/me/workouts' : '/login' },
+      { title: 'Monthly Check-ins', tag: 'Feedback', desc: 'Sliders, numbers, choices, private photos, and coach replies.', href: isSignedIn ? '/me/checkins' : '/login' },
+      { title: 'Progress & Measurements', tag: 'Charts', desc: 'Weight trends, 10-point measurements, and private photos.', href: isSignedIn ? '/me/progress' : '/login' },
+      { title: 'Coach Messages', tag: '1-on-1', desc: 'Private 1-on-1 thread synced across web and mobile.', href: isSignedIn ? '/me/messages' : '/login' },
+      { title: 'Account & Login Control', tag: 'Flexible', desc: 'Sign in with username, email, or phone anytime.', href: isSignedIn ? '/me/profile' : '/login' },
+    ];
 
   return (
     <div>

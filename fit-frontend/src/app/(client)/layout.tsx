@@ -7,7 +7,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BrandMark } from '@/components/brand-mark';
 import { ClientPwaBanner, PwaInstallGuideSheet, PwaUpdateBanner } from '@/components/pwa-install';
-import { Avatar } from '@/components/ui';
+import { Avatar, ConfirmSheet } from '@/components/ui';
 import { get } from '@/lib/api';
 import { todayISO } from '@/lib/format';
 import { useMe } from '@/lib/hooks';
@@ -56,7 +56,10 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const me = useMe();
   const today = todayISO();
-  const [open, setOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [desktopOpen, setDesktopOpen] = useState(true);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [dismissPwd, setDismissPwd] = useState(false);
   const [exitingImpersonation, setExitingImpersonation] = useState(false);
   const canUseClientMessages = Boolean(me.data && (me.data.role === 'CLIENT' || me.data.impersonatedBy));
@@ -94,10 +97,11 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
   const dueCount = (dueCheckins.data ?? []).filter((d) => !d.submission).length;
   const isWorkoutActive = todayWorkout.data?.session?.status === 'IN_PROGRESS';
 
-  useEffect(() => setOpen(false), [path]);
+  useEffect(() => setMobileOpen(false), [path]);
   useEffect(() => setDismissPwd(false), [me.data?.id]);
 
   async function signOut() {
+    setSigningOut(true);
     await fetch('/api/auth/logout', { method: 'POST' });
     await clearAppCaches();
     qc.clear();
@@ -130,114 +134,181 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
 
   const active = (href: string, exact?: boolean) => (exact ? path === href : path === href || path.startsWith(href + '/'));
 
-  const rail = (
-    <nav aria-label="Client navigation" className="flex h-full flex-col text-neutral-200">
-      <div className="mb-8 flex items-center justify-between px-2">
-        <Link href="/" className="flex items-center gap-2.5">
-          <BrandMark />
-          <span className="text-[1.12rem] font-extrabold tracking-tight text-white">Fit N Track</span>
-        </Link>
-      </div>
+  const handleToggle = () => {
+    if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+      setDesktopOpen((d) => !d);
+    } else {
+      setMobileOpen((m) => !m);
+    }
+  };
 
-      <p className="mb-2 px-3 text-[0.68rem] font-bold uppercase tracking-widest text-neutral-400">Training</p>
-      <ul className="space-y-1">
-        {visibleNav.map((n) => {
-          const isCurrent = active(n.href, n.exact);
-          const badge =
-            n.href === '/me/messages' ? msgCount : n.href === '/me/notifications' ? notifCount : n.href === '/me/checkins' ? dueCount : 0;
-          return (
-            <li key={n.href}>
-              <Link
-                href={n.href}
-                aria-current={isCurrent ? 'page' : undefined}
-                className={clsx(
-                  'relative flex items-center gap-3 rounded-[var(--radius-control)] px-3 py-2.5 text-[0.9rem] font-semibold',
-                  isCurrent ? 'bg-blue text-white shadow-sm' : 'text-neutral-300 hover:bg-white/10 hover:text-white',
-                )}
-              >
-                <span className={clsx(isCurrent ? 'text-white' : 'text-neutral-400')}>
-                  <ClientIcon name={n.icon} />
-                </span>
-                <span className="flex-1">{n.label}</span>
-                {badge > 0 ? (
-                  <span
-                    className={clsx(
-                      'inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[0.72rem] font-extrabold',
-                      isCurrent ? 'bg-white text-blue-deep' : n.href === '/me/checkins' ? 'bg-amber-400 text-ink' : 'bg-blue text-white',
-                    )}
-                  >
-                    {badge}
-                  </span>
-                ) : null}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-
-      <div className="mt-auto space-y-2 border-t border-white/10 pt-4">
-        {me.data?.impersonatedBy ? (
-          <button
-            type="button"
-            disabled={exitingImpersonation}
-            onClick={exitImpersonation}
-            className="block w-full rounded-[var(--radius-control)] border border-white/20 bg-white/10 px-3 py-2 text-center text-xs font-semibold text-white hover:bg-white/15 disabled:opacity-60"
-          >
-            {exitingImpersonation ? 'Returning…' : '← Back to Coach Console'}
-          </button>
-        ) : me.data?.role === 'ADMIN' ? (
-          <Link href="/today" className="block w-full rounded-[var(--radius-control)] border border-white/20 bg-white/10 px-3 py-2 text-center text-xs font-semibold text-white hover:bg-white/15">
-            ← Back to Coach Console
-          </Link>
-        ) : null}
-        <div className="flex items-center gap-2.5 rounded-[var(--radius-control)] bg-white/5 px-3 py-2.5">
-          <Avatar name={me.data?.fullName ?? '·'} size={30} />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-white">{me.data?.fullName ?? 'Athlete'}</p>
-            <p className="truncate text-[0.72rem] font-medium text-neutral-400">
-              {me.data?.username ? `@${me.data.username}` : 'Client Hub'}
-            </p>
-          </div>
-        </div>
-        <button onClick={signOut} className="w-full rounded-[var(--radius-control)] border border-white/15 bg-white/5 py-2 text-xs font-semibold text-neutral-200 hover:bg-white/10 hover:text-white">
-          Sign out
-        </button>
-      </div>
-    </nav>
+  const labelReveal = clsx(
+    'whitespace-nowrap transition-opacity duration-200 ease-out',
+    mobileOpen ? 'opacity-100' : 'pointer-events-none opacity-0',
+    desktopOpen ? 'lg:pointer-events-auto lg:opacity-100' : 'lg:pointer-events-none lg:opacity-0',
   );
 
   return (
-    <div className="min-h-[100dvh] bg-paper lg:pl-[15.75rem]">
+    <div
+      className={clsx(
+        'min-h-[100dvh] bg-paper pl-[3.75rem] transition-[padding] duration-300 ease-out',
+        desktopOpen ? 'lg:pl-[15.75rem]' : 'lg:pl-[3.75rem]',
+      )}
+    >
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-[var(--radius-control)] focus:bg-ink focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg"
       >
         Skip to main content
       </a>
-      <aside className="hidden bg-ink px-4 py-6 lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:block lg:w-[15.75rem] lg:overflow-y-auto">{rail}</aside>
 
-      <div className="sticky top-0 z-30 flex items-center justify-between border-b border-white/10 bg-ink px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white lg:hidden">
-        <Link href="/me" className="flex items-center gap-2">
-          <BrandMark />
-          <span className="text-lg font-extrabold tracking-tight text-white">Fit N Track</span>
-        </Link>
-        <div className="flex items-center gap-2">
-          <Link href="/me/profile" aria-label="Profile & App Settings" className="inline-flex h-10 w-10 items-center justify-center rounded-full hover:bg-white/10">
-            <Avatar name={me.data?.fullName ?? '·'} size={30} />
-          </Link>
-          <button
-            type="button"
-            className="inline-flex min-h-[40px] items-center rounded-[var(--radius-control)] border border-white/20 bg-white/10 px-3 text-xs font-semibold text-white"
-            aria-expanded={open}
-            onClick={() => setOpen((o) => !o)}
-          >
-            {open ? 'Close' : 'Menu'}
-          </button>
-        </div>
-      </div>
-      {open ? <div className="border-b border-white/10 bg-ink px-4 py-4 lg:hidden">{rail}</div> : null}
+      {/* Mobile & tablet backdrop when sidebar is expanded */}
+      <div
+        className={clsx(
+          'fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px] transition-opacity duration-300 ease-out lg:hidden',
+          mobileOpen ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0',
+        )}
+        onClick={() => setMobileOpen(false)}
+        aria-hidden="true"
+      />
 
-      <main id="main-content" tabIndex={-1} className="min-w-0 px-4 pt-5 pb-[calc(5.75rem+env(safe-area-inset-bottom))] outline-none sm:px-8 lg:px-10 lg:py-9">
+      {/* Single unified left sidebar for all screen sizes */}
+      <aside
+        className={clsx(
+          'fixed inset-y-0 left-0 z-50 overflow-y-auto overflow-x-hidden bg-ink px-2.5 py-5 transition-[width] duration-300 ease-out lg:z-30 lg:py-6',
+          mobileOpen ? 'w-[15.75rem] shadow-2xl lg:shadow-none' : 'w-[3.75rem]',
+          desktopOpen ? 'lg:w-[15.75rem]' : 'lg:w-[3.75rem]',
+        )}
+      >
+        <nav aria-label="Client navigation" className="flex h-full flex-col text-neutral-200">
+          <div className="relative mb-6 flex h-10 items-center overflow-hidden">
+            <Link href="/me" className={clsx('flex items-center overflow-hidden pr-10', labelReveal)}>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center">
+                <BrandMark />
+              </span>
+              <span className="whitespace-nowrap text-[1.12rem] font-extrabold tracking-tight text-white">Fit N Track</span>
+            </Link>
+            <button
+              type="button"
+              onClick={handleToggle}
+              aria-label="Toggle navigation"
+              aria-expanded={mobileOpen || desktopOpen}
+              className="absolute right-0 top-0 flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-neutral-300 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
+          </div>
+
+          <p className={clsx('mb-2 flex h-5 items-center px-3 text-[0.68rem] font-bold uppercase tracking-widest text-neutral-400', labelReveal)}>
+            Training
+          </p>
+
+          <ul className="space-y-1">
+            {visibleNav.map((n) => {
+              const isCurrent = active(n.href, n.exact);
+              const badge =
+                n.href === '/me/messages' ? msgCount : n.href === '/me/notifications' ? notifCount : n.href === '/me/checkins' ? dueCount : 0;
+              return (
+                <li key={n.href}>
+                  <Link
+                    href={n.href}
+                    title={n.label}
+                    aria-current={isCurrent ? 'page' : undefined}
+                    className={clsx(
+                      'relative flex h-10 items-center overflow-hidden rounded-[var(--radius-control)] text-[0.9rem] font-semibold transition-colors',
+                      isCurrent ? 'bg-blue text-white shadow-sm' : 'text-neutral-300 hover:bg-white/10 hover:text-white',
+                    )}
+                  >
+                    <span className={clsx('flex h-10 w-10 shrink-0 items-center justify-center', isCurrent ? 'text-white' : 'text-neutral-400')}>
+                      <ClientIcon name={n.icon} />
+                    </span>
+                    <span className={clsx('flex-1 truncate pr-3', labelReveal)}>{n.label}</span>
+                    {badge > 0 ? (
+                      <span
+                        className={clsx(
+                          'mr-2.5 inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[0.72rem] font-extrabold transition-opacity duration-200',
+                          mobileOpen ? 'opacity-100' : 'opacity-0',
+                          desktopOpen ? 'lg:opacity-100' : 'lg:opacity-0',
+                          isCurrent ? 'bg-white text-blue-deep' : n.href === '/me/checkins' ? 'bg-amber-400 text-ink' : 'bg-blue text-white',
+                        )}
+                      >
+                        {badge}
+                      </span>
+                    ) : null}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="mt-auto space-y-1.5 border-t border-white/10 pt-4">
+            {me.data?.impersonatedBy ? (
+              <button
+                type="button"
+                disabled={exitingImpersonation}
+                onClick={exitImpersonation}
+                title="Back to Coach Portal"
+                className="flex h-10 w-full items-center overflow-hidden rounded-[var(--radius-control)] border border-white/20 bg-white/10 text-xs font-semibold text-white transition-colors hover:bg-white/15 disabled:opacity-60"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <line x1="19" y1="12" x2="5" y2="12" />
+                    <polyline points="12 19 5 12 12 5" />
+                  </svg>
+                </span>
+                <span className={clsx('truncate pr-3', labelReveal)}>{exitingImpersonation ? 'Returning…' : 'Back to Coach Portal'}</span>
+              </button>
+            ) : me.data?.role === 'ADMIN' ? (
+              <Link
+                href="/today"
+                title="Back to Coach Portal"
+                className="flex h-10 w-full items-center overflow-hidden rounded-[var(--radius-control)] border border-white/20 bg-white/10 text-xs font-semibold text-white transition-colors hover:bg-white/15"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <line x1="19" y1="12" x2="5" y2="12" />
+                    <polyline points="12 19 5 12 12 5" />
+                  </svg>
+                </span>
+                <span className={clsx('truncate pr-3', labelReveal)}>Back to Coach Portal</span>
+              </Link>
+            ) : null}
+            <div className="flex h-12 items-center overflow-hidden rounded-[var(--radius-control)] bg-white/5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center">
+                <Avatar name={me.data?.fullName ?? '·'} size={30} />
+              </div>
+              <div className={clsx('min-w-0 flex-1 pr-2.5', labelReveal)}>
+                <p className="truncate text-sm font-semibold text-white">{me.data?.fullName ?? 'Athlete'}</p>
+                <p className="truncate text-[0.72rem] font-medium text-neutral-400">
+                  {me.data?.username ? `@${me.data.username}` : 'Client Hub'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setConfirmSignOut(true)}
+              title="Sign out"
+              aria-label="Sign out"
+              className="flex h-10 w-full items-center overflow-hidden rounded-[var(--radius-control)] border border-white/15 bg-white/5 text-xs font-semibold text-neutral-200 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center text-neutral-300">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+              </span>
+              <span className={clsx('pr-3', labelReveal)}>Sign out</span>
+            </button>
+          </div>
+        </nav>
+      </aside>
+
+      <main id="main-content" tabIndex={-1} className="min-w-0 px-3.5 pt-6 pb-[calc(5.75rem+env(safe-area-inset-bottom))] outline-none sm:px-8 sm:pt-7 lg:px-10 lg:py-9">
         <div className="mx-auto max-w-[76rem]">
           {me.data?.impersonatedBy ? (
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-amber-300 bg-yellow-tint px-4 py-2.5 text-sm font-semibold text-amber-900">
@@ -282,7 +353,7 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
       {/* Mobile / iOS Bottom Tab Navigation */}
       <nav
         aria-label="Mobile tabs"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-rule-strong bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
+        className="fixed bottom-0 left-[3.75rem] right-0 z-30 border-t border-rule-strong bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
       >
         <ul className="grid grid-cols-5">
           {bottomNav.map((n) => {
@@ -316,6 +387,19 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
       </nav>
 
       <PwaInstallGuideSheet />
+
+      <ConfirmSheet
+        open={confirmSignOut}
+        onClose={() => {
+          if (!signingOut) setConfirmSignOut(false);
+        }}
+        title="Sign out?"
+        body="You'll need to sign in again to access your training."
+        confirmLabel="Sign out"
+        danger
+        busy={signingOut}
+        onConfirm={signOut}
+      />
     </div>
   );
 }

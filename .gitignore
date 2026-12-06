@@ -9,6 +9,7 @@
 .env
 .env.*
 *.env
+env.txt
 # ...but the committed templates are safe and must stay tracked:
 !.env.example
 !.env.template

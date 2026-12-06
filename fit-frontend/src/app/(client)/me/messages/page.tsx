@@ -129,7 +129,7 @@ export default function ClientMessagesPage() {
             title="You are signed in as the coach"
             action={<Link href="/messages" className="btn btn-primary">Open Coach Messages</Link>}
           >
-            Use Coach Console Messages to chat with your clients.
+            Use Coach Portal Messages to chat with your clients.
           </Empty>
         </div>
       </>

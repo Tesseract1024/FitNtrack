@@ -40,11 +40,11 @@ export function HomeNav({ isSignedIn, role, homeDest, homeLabel }: HomeNavProps)
           : 'border-b border-transparent bg-transparent',
       )}
     >
-      <header className="flex h-18 w-full items-center justify-between gap-4 px-5 sm:px-10 lg:px-14">
+      <header className="mx-auto flex h-16 w-full max-w-[90rem] items-center justify-between gap-3 px-4 sm:h-18 sm:gap-4 sm:px-8 lg:px-14">
         {/* Brand */}
-        <Link href="/" className="flex items-center gap-2.5">
+        <Link href="/" className="flex shrink-0 items-center gap-2.5">
           <BrandMark dark />
-          <span className="text-[1.05rem] font-extrabold tracking-tight text-white">
+          <span className="text-[1rem] font-extrabold tracking-tight text-white sm:text-[1.05rem]">
             Fit N Track
           </span>
         </Link>
@@ -75,7 +75,7 @@ export function HomeNav({ isSignedIn, role, homeDest, homeLabel }: HomeNavProps)
 
           <Link
             href={homeDest}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md bg-blue px-4 text-[0.73rem] font-extrabold uppercase tracking-wider text-white hover:bg-blue-deep"
+            className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-md bg-blue px-3 text-[0.68rem] font-extrabold uppercase tracking-wider text-white transition-colors hover:bg-blue-deep sm:px-4 sm:text-[0.73rem]"
           >
             <span>{homeLabel}</span>
             <span aria-hidden>→</span>

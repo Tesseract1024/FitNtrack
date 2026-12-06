@@ -174,7 +174,7 @@ class _CoachDrawer extends ConsumerWidget {
                             border: Border.all(color: p.line),
                           ),
                           child: Text(
-                            'Admin Console',
+                            'Admin Portal',
                             style: AppText.caption.copyWith(
                               fontSize: 10.5,
                               color: p.muted,

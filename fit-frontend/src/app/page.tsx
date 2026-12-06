@@ -13,42 +13,42 @@ export default async function HomePage() {
   const isSignedIn = Boolean(session);
   const role = session?.role ?? null;
   const homeDest = !isSignedIn ? '/login' : role === 'CLIENT' ? '/me' : '/today';
-  const homeLabel = !isSignedIn ? 'Sign In' : role === 'CLIENT' ? 'Client Hub' : 'Coach Console';
+  const homeLabel = !isSignedIn ? 'Sign In' : role === 'CLIENT' ? 'Client Hub' : 'Coach Portal';
 
   return (
     <div className="min-h-screen bg-paper text-ink">
       {/* Dark Athletic Hero */}
-      <div className="relative flex min-h-[100dvh] flex-col justify-between overflow-hidden bg-[#121317] text-white">
+      <div className="relative flex min-h-[520px] flex-col justify-between overflow-hidden bg-[#121317] text-white sm:min-h-[600px] lg:min-h-[100dvh]">
         {/* Background Athlete Photography + Smooth Charcoal Fade */}
         <div aria-hidden className="pointer-events-none absolute inset-0">
           <img
             src="/icons/hero-athlete.jpg"
             alt=""
-            className="h-full w-full object-cover object-[28%_center] opacity-85 sm:object-left"
+            className="h-full w-full object-cover object-[22%_top] opacity-85 sm:object-[18%_center] lg:object-left"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#121317]/30 via-[#121317]/75 to-[#121317] lg:from-transparent lg:via-[#121317]/60 lg:to-[#121317]" />
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[#121317]/70 to-[#121317] lg:via-[#121317]/60" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#121317] via-transparent to-[#121317]/65" />
         </div>
 
         <HomeNav isSignedIn={isSignedIn} role={role} homeDest={homeDest} homeLabel={homeLabel} />
 
-        <section id="studio" className="relative z-10 flex w-full flex-1 items-end px-5 pt-10 pb-12 sm:px-10 sm:pt-14 sm:pb-16 lg:px-14">
-          <div className="grid w-full items-end gap-10 lg:grid-cols-12">
+        <section id="studio" className="relative z-10 flex w-full flex-1 items-end px-3 pt-6 pb-6 sm:px-8 sm:pt-10 sm:pb-10 lg:px-14 lg:pt-14 lg:pb-16">
+          <div className="mx-auto grid w-full max-w-[90rem] grid-cols-12 items-end gap-3 sm:gap-6 lg:gap-10">
             {/* Left: Floating Performance Telemetry Cards over Athlete Photo */}
-            <div className="order-2 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:order-1 lg:col-span-5 lg:max-w-[520px]">
+            <div className="col-span-5 grid min-w-0 grid-cols-1 gap-2 sm:col-span-6 sm:grid-cols-2 sm:gap-3 lg:col-span-5 lg:max-w-[520px] lg:gap-4">
               {/* Card 1: Varied Training Dual-Wave Chart */}
-              <div className="rounded-2xl border border-white/10 bg-[#181920]/85 p-5 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.75)] backdrop-blur-xl">
-                <div className="flex items-center justify-between">
-                  <span className="text-[0.72rem] font-extrabold uppercase tracking-[0.12em] text-neutral-200">
+              <div className="min-w-0 rounded-xl border border-white/10 bg-[#181920]/85 p-2.5 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.75)] backdrop-blur-xl sm:rounded-2xl sm:p-4 lg:p-5">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-[0.54rem] font-extrabold uppercase tracking-[0.08em] text-neutral-200 sm:text-[0.65rem] lg:text-[0.72rem] lg:tracking-[0.12em]">
                     Varied Training
                   </span>
-                  <span className="rounded border border-white/15 bg-white/5 px-2 py-0.5 text-[0.68rem] font-bold text-neutral-200">
+                  <span className="shrink-0 rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[0.52rem] font-bold text-neutral-200 sm:text-[0.62rem] lg:px-2 lg:text-[0.68rem]">
                     +25%
                   </span>
                 </div>
 
-                <div className="mt-4">
-                  <svg viewBox="0 0 220 76" className="h-20 w-full overflow-visible" fill="none">
+                <div className="mt-2 sm:mt-3 lg:mt-4">
+                  <svg viewBox="0 0 220 76" className="h-10 w-full overflow-visible sm:h-14 lg:h-20" fill="none">
                     <line x1="0" y1="38" x2="220" y2="38" stroke="rgba(255,255,255,0.08)" strokeDasharray="3 4" />
                     <path
                       d="M4 54 C36 22, 62 18, 92 42 C118 62, 146 16, 176 34 C194 45, 206 44, 216 32"
@@ -65,26 +65,26 @@ export default async function HomePage() {
                   </svg>
                 </div>
 
-                <div className="mt-2 flex items-center justify-between text-[0.65rem] font-bold uppercase tracking-wider text-neutral-400">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-[#ff5a26]" />
+                <div className="mt-1.5 flex items-center justify-between gap-1 text-[0.5rem] font-bold uppercase tracking-wider text-neutral-400 sm:mt-2 sm:text-[0.58rem] lg:text-[0.65rem]">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#ff5a26] lg:h-2 lg:w-2" />
                     Progress
                   </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-[#8b5cf6]" />
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#8b5cf6] lg:h-2 lg:w-2" />
                     Old Habits
                   </span>
                 </div>
               </div>
 
               {/* Card 2: Training Intensity Ring */}
-              <div className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#181920]/85 p-5 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.75)] backdrop-blur-xl">
-                <span className="text-center text-[0.72rem] font-extrabold uppercase tracking-[0.12em] text-neutral-200">
+              <div className="flex min-w-0 flex-col justify-between rounded-xl border border-white/10 bg-[#181920]/85 p-2.5 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.75)] backdrop-blur-xl sm:rounded-2xl sm:p-4 lg:p-5">
+                <span className="text-center text-[0.54rem] font-extrabold uppercase tracking-[0.08em] text-neutral-200 sm:text-[0.65rem] lg:text-[0.72rem] lg:tracking-[0.12em]">
                   Training Intensity
                 </span>
 
-                <div className="my-3 flex items-center justify-center">
-                  <div className="relative flex h-24 w-24 items-center justify-center">
+                <div className="my-1.5 flex items-center justify-center sm:my-2 lg:my-3">
+                  <div className="relative flex h-12 w-12 items-center justify-center sm:h-16 sm:w-16 lg:h-24 lg:w-24">
                     <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
                       <circle cx="50" cy="50" r="40" stroke="rgba(255,255,255,0.1)" strokeWidth="7" fill="none" />
                       <circle
@@ -99,15 +99,15 @@ export default async function HomePage() {
                         fill="none"
                       />
                     </svg>
-                    <span className="absolute text-2xl font-extrabold tracking-tight text-white">
-                      92<span className="text-xs font-bold text-neutral-400">%</span>
+                    <span className="absolute text-sm font-extrabold tracking-tight text-white sm:text-base lg:text-2xl">
+                      92<span className="text-[0.52rem] font-bold text-neutral-400 sm:text-[0.65rem] lg:text-xs">%</span>
                     </span>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-[0.65rem] font-bold uppercase tracking-wider text-neutral-400">
+                <div className="flex items-center justify-between gap-1 text-[0.5rem] font-bold uppercase tracking-wider text-neutral-400 sm:text-[0.58rem] lg:text-[0.65rem]">
                   <span>Progress</span>
-                  <span className="rounded border border-white/15 bg-white/5 px-2 py-0.5 text-[0.68rem] font-bold text-neutral-200">
+                  <span className="shrink-0 rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[0.52rem] font-bold text-neutral-200 sm:text-[0.62rem] lg:px-2 lg:text-[0.68rem]">
                     +20%
                   </span>
                 </div>
@@ -115,31 +115,28 @@ export default async function HomePage() {
             </div>
 
             {/* Right: Bold Condensed Headline + Concise Subtext + Sharp CTA */}
-            <div className="order-1 lg:order-2 lg:col-span-7 lg:ml-auto lg:max-w-xl lg:pb-6">
-              <p className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#ff6b3d]">
-                Fit N Track · Personal Coaching
-              </p>
+            <div className="col-span-7 min-w-0 sm:col-span-6 lg:col-span-7 lg:ml-auto lg:max-w-xl lg:pb-6">
 
-              <h1 className="font-display mt-3 text-[2.5rem] font-black uppercase leading-[0.95] tracking-tight text-white sm:text-[3.35rem] lg:text-[3.85rem]">
+              <h1 className="font-display mt-1.5 text-[1.25rem] font-black uppercase leading-[0.95] tracking-tight text-white sm:mt-3 sm:text-[2.35rem] md:text-[2.9rem] lg:text-[3.75rem] xl:text-[4rem]">
                 Personal Training Built For{' '}
                 <span className="text-[#ff5a26]">Real Results.</span>
               </h1>
 
-              <p className="mt-4 max-w-[46ch] text-sm leading-relaxed text-neutral-300 sm:text-base">
+              <p className="mt-2 max-w-[46ch] text-[0.68rem] leading-relaxed text-neutral-300 sm:mt-4 sm:text-sm lg:text-base">
                 Personalized workout splits, monthly check-ins, daily habit logs, and direct coach feedback—synced seamlessly across web and mobile.
               </p>
 
-              <div className="mt-7 flex flex-wrap items-center gap-4">
+              <div className="mt-3.5 flex flex-wrap items-center gap-2 sm:mt-6 sm:gap-3 lg:mt-7 lg:gap-4">
                 <a
                   href="#portals"
-                  className="inline-flex h-11 items-center gap-2 rounded-md bg-blue px-7 text-xs font-extrabold uppercase tracking-widest text-white shadow-lg hover:bg-blue-deep"
+                  className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-blue px-3 text-[0.58rem] font-extrabold uppercase tracking-wider text-white shadow-lg transition-colors hover:bg-blue-deep sm:h-10 sm:px-5 sm:text-[0.7rem] lg:h-11 lg:px-7 lg:text-xs lg:tracking-widest"
                 >
                   <span>Explore Portals</span>
                   <span aria-hidden>↓</span>
                 </a>
                 <a
                   href="#tools"
-                  className="inline-flex h-11 items-center rounded-md border border-white/20 bg-white/5 px-6 text-xs font-extrabold uppercase tracking-widest text-neutral-200 hover:bg-white/10 hover:text-white"
+                  className="inline-flex h-8 items-center justify-center rounded-md border border-white/20 bg-white/5 px-3 text-[0.58rem] font-extrabold uppercase tracking-wider text-neutral-200 transition-colors hover:bg-white/10 hover:text-white sm:h-10 sm:px-5 sm:text-[0.7rem] lg:h-11 lg:px-6 lg:text-xs lg:tracking-widest"
                 >
                   Interactive Tools
                 </a>
