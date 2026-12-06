@@ -81,7 +81,7 @@ function RangePicker({ value, onChange }: { value: Range; onChange: (r: Range) =
           role="radio"
           aria-checked={value === r}
           onClick={() => onChange(r)}
-          className={clsx('rounded-[4px] px-3 py-1 text-[0.85rem] font-semibold', value === r ? 'bg-ink text-white' : 'text-ink-2 hover:text-ink')}
+          className={clsx('rounded-[4px] px-3 py-1 text-[0.85rem] font-semibold', value === r ? 'bg-ink text-paper' : 'text-ink-2 hover:text-ink')}
         >
           {r} days
         </button>

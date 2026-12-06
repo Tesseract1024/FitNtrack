@@ -1157,23 +1157,75 @@ function ClientWorkoutsInner() {
               );
             })()
           ) : !w?.programDay ? (
-            <div className="panel">
-              <Empty
-                title="No workout scheduled for this date"
-                action={
-                  <div className="flex flex-wrap justify-center gap-2">
-                    <Link href="/me/calendar" className="btn btn-quiet">
+            programQ.data && programQ.data.program.days.some((d) => !d.isRestDay) ? (
+              <div className="panel overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule bg-paper/60 px-5 py-4">
+                  <div>
+                    <Chip tone={programQ.data.trainingWeekdays.length === 0 ? 'green' : 'blue'}>
+                      {programQ.data.trainingWeekdays.length === 0 ? 'Flexible Schedule' : 'Catch-up / Off Day'}
+                    </Chip>
+                    <h2 className="mt-2 text-lg font-bold text-ink">
+                      {programQ.data.trainingWeekdays.length === 0
+                        ? 'Choose a workout to complete today'
+                        : 'No workout scheduled — pick any day from your program'}
+                    </h2>
+                    <p className="mt-0.5 text-xs text-ink-2">
+                      {programQ.data.program.name}
+                      {programQ.data.endDate ? ` · Active until ${fmtDay(programQ.data.endDate)}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Link href="/me/calendar" className="btn btn-quiet btn-sm">
                       View Calendar
                     </Link>
-                    <button type="button" onClick={() => setCustomOpen(true)} className="btn btn-primary">
-                      Log a custom workout
+                    <button type="button" onClick={() => setCustomOpen(true)} className="btn btn-quiet btn-sm">
+                      + Custom Workout
                     </button>
                   </div>
-                }
-              >
-                {w?.assignment ? 'This date is outside your scheduled training weekdays.' : 'Ask your coach to assign a workout program, or log a custom session.'}
-              </Empty>
-            </div>
+                </div>
+                <ul className="divide-y divide-rule">
+                  {programQ.data.program.days
+                    .filter((d) => !d.isRestDay)
+                    .map((day) => (
+                      <li key={day.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                        <div>
+                          <span className="text-[0.7rem] font-extrabold uppercase tracking-wider text-ink-3">
+                            Day {day.dayNumber}
+                          </span>
+                          <p className="font-bold text-ink">{day.name}</p>
+                          <p className="text-xs text-ink-2">{day.exercises.length} exercises</p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={startMut.isPending}
+                          onClick={() => startMut.mutate({ scheduledDate: date, programDayId: day.id })}
+                          className="btn btn-primary btn-sm"
+                        >
+                          {startMut.isPending ? 'Starting…' : 'Start Workout →'}
+                        </button>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            ) : (
+              <div className="panel">
+                <Empty
+                  title="No workout scheduled for this date"
+                  action={
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <Link href="/me/calendar" className="btn btn-quiet">
+                        View Calendar
+                      </Link>
+                      <button type="button" onClick={() => setCustomOpen(true)} className="btn btn-primary">
+                        Log a custom workout
+                      </button>
+                    </div>
+                  }
+                >
+                  Ask your coach to assign a workout program, or log a custom session.
+                </Empty>
+              </div>
+            )
           ) : w.programDay.isRestDay ? (
             <div className="panel">
               <Empty title={`${w.programDay.name} (Rest Day)`} action={<button type="button" onClick={() => setCustomOpen(true)} className="btn btn-quiet">Log extra activity</button>}>
@@ -1270,9 +1322,15 @@ function ClientWorkoutsInner() {
                   {programQ.data.program.description ? <p className="mt-2 max-w-[64ch] text-sm text-ink-2">{programQ.data.program.description}</p> : null}
                 </div>
                 <div className="text-right text-xs font-semibold text-ink-2">
-                  <p>Started {fmtDay(programQ.data.startDate)}</p>
+                  <p>
+                    Started {fmtDay(programQ.data.startDate)}
+                    {programQ.data.endDate ? ` · Ends ${fmtDay(programQ.data.endDate)}` : ''}
+                  </p>
                   <p className="mt-1">
-                    Training days: {programQ.data.trainingWeekdays.map((d) => WEEKDAYS[d - 1]).join(', ')}
+                    Training days:{' '}
+                    {programQ.data.trainingWeekdays.length > 0
+                      ? programQ.data.trainingWeekdays.map((d) => WEEKDAYS[d - 1]).join(', ')
+                      : 'Flexible (any day)'}
                   </p>
                 </div>
               </div>

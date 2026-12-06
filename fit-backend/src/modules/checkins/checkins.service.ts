@@ -27,7 +27,7 @@ const templateInclude = {
 export type TemplateDetail = Prisma.CheckinTemplateGetPayload<{ include: typeof templateInclude }>;
 
 const submissionInclude = {
-  template: { select: { id: true, name: true, frequency: true, dueDayOfMonth: true } },
+  template: { select: { id: true, name: true, frequency: true, dueWeekday: true, dueDayOfMonth: true } },
   client: { select: { id: true, fullName: true, avatarPath: true } },
   reviewedBy: { select: { id: true, fullName: true } },
   answers: {
@@ -85,12 +85,16 @@ export class CheckinsService {
 
   async createTemplate(dto: CreateCheckinTemplateDto, admin: AuthenticatedUser): Promise<TemplateDetail> {
     this.validateQuestions(dto.questions);
+    const frequency = dto.frequency ?? CheckinFrequency.MONTHLY;
+    const dueWeekday = frequency === CheckinFrequency.WEEKLY ? (dto.dueWeekday ?? null) : null;
+    const dueDayOfMonth = frequency === CheckinFrequency.MONTHLY ? (dto.dueDayOfMonth ?? null) : null;
     const template = await this.prisma.checkinTemplate.create({
       data: {
         name: dto.name,
         description: dto.description,
-        frequency: dto.frequency ?? CheckinFrequency.MONTHLY,
-        dueDayOfMonth: dto.dueDayOfMonth ?? null,
+        frequency,
+        dueWeekday,
+        dueDayOfMonth,
         isDefault: dto.isDefault ?? false,
         questions: { create: dto.questions.map((q, i) => this.mapQuestion(q, i + 1)) },
       },
@@ -107,7 +111,18 @@ export class CheckinsService {
   async updateTemplate(id: string, dto: UpdateCheckinTemplateDto, admin: AuthenticatedUser): Promise<TemplateDetail> {
     const existing = await this.getTemplate(id);
     const frequency = dto.frequency ?? existing.frequency;
-    const dueDayOfMonth = dto.dueDayOfMonth === undefined ? (existing.dueDayOfMonth ?? undefined) : dto.dueDayOfMonth;
+    const dueWeekday =
+      frequency === CheckinFrequency.WEEKLY
+        ? dto.dueWeekday === undefined
+          ? existing.dueWeekday
+          : dto.dueWeekday
+        : null;
+    const dueDayOfMonth =
+      frequency === CheckinFrequency.MONTHLY
+        ? dto.dueDayOfMonth === undefined
+          ? existing.dueDayOfMonth
+          : dto.dueDayOfMonth
+        : null;
     if (dto.questions) {
       this.validateQuestions(dto.questions);
     }
@@ -119,6 +134,7 @@ export class CheckinsService {
           name: dto.name,
           description: dto.description,
           frequency,
+          dueWeekday: dueWeekday ?? null,
           dueDayOfMonth: dueDayOfMonth ?? null,
           isDefault: dto.isDefault,
           isActive: dto.isActive,

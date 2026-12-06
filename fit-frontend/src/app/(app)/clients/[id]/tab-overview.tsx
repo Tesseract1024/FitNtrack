@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { HealthScreeningPanel } from '@/components/health-screening-panel';
 import { Chip, Plate } from '@/components/ui';
 import { fmtDay, fmtDayYear, WEEKDAYS, dur } from '@/lib/format';
 import type { ClientOverview } from '@/lib/types';
@@ -43,7 +44,10 @@ export function OverviewTab({ o, tracker, onTab, readOnly = false }: { o: Client
                 <Link href={`/programs/${o.program.programId}`} className="text-lg font-semibold hover:underline">{o.program.name}</Link>
               )}
               <p className="muted mt-1 text-sm">
-                Started {fmtDayYear(o.program.startDate)}{o.program.endDate ? `, ends ${fmtDayYear(o.program.endDate)}` : ''}. Trains {o.program.trainingWeekdays.map((d) => WEEKDAYS[d - 1]).join(', ')}.
+                Started {fmtDayYear(o.program.startDate)}{o.program.endDate ? `, ends ${fmtDayYear(o.program.endDate)}` : ''}.{' '}
+                {o.program.trainingWeekdays.length > 0
+                  ? `Trains ${o.program.trainingWeekdays.map((d) => WEEKDAYS[d - 1]).join(', ')}.`
+                  : 'Flexible schedule (any day).'}
               </p>
               <button className="btn btn-text mt-2 -ml-1" onClick={() => onTab('training')}>See sessions and plan</button>
             </div>
@@ -160,6 +164,8 @@ export function OverviewTab({ o, tracker, onTab, readOnly = false }: { o: Client
         ) : null}
       </div>
     </div>
+
+    {!readOnly ? <HealthScreeningPanel clientId={c.id} /> : null}
     </div>
   );
 }

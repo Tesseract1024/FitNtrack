@@ -369,7 +369,7 @@ export function UpNext({ t }: { t: Tracker }) {
             {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
               <span
                 key={i}
-                className={clsx('flex h-6 w-6 items-center justify-center rounded-[4px] text-[0.72rem] font-bold', p.trainingWeekdays.includes(i + 1) ? 'bg-ink text-white' : 'bg-[#eceee9] text-ink-3')}
+                className={clsx('flex h-6 w-6 items-center justify-center rounded-[4px] text-[0.72rem] font-bold', p.trainingWeekdays.includes(i + 1) ? 'bg-ink text-paper' : 'bg-surface-2 text-ink-3')}
               >
                 {d}
               </span>

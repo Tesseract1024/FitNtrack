@@ -136,6 +136,7 @@ class SessionState {
     this.impersonation,
     this.returnTo,
     this.notice,
+    this.screeningCleared = true,
   });
 
   const SessionState.booting() : this(phase: SessionPhase.booting);
@@ -147,6 +148,7 @@ class SessionState {
     ImpersonationInfo? impersonation,
     String? returnTo,
     String? notice,
+    bool screeningCleared = true,
   }) : this(
           phase: SessionPhase.signedIn,
           user: user,
@@ -154,6 +156,7 @@ class SessionState {
           impersonation: impersonation,
           returnTo: returnTo,
           notice: notice,
+          screeningCleared: screeningCleared,
         );
 
   final SessionPhase phase;
@@ -170,6 +173,9 @@ class SessionState {
 
   /// One-off message to show (e.g. "Client view ended after 1 hour").
   final String? notice;
+
+  /// True once the client has a CLEARED Health & Fitness Check (or for admin/impersonation).
+  final bool screeningCleared;
 
   bool get isImpersonating => impersonation != null;
   bool get isSignedIn => phase == SessionPhase.signedIn;

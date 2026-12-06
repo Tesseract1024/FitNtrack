@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/theme/app_colors.dart';
@@ -16,6 +20,7 @@ import 'widgets/coach_widgets.dart';
 
 // Backend limits (program.dto.ts).
 const _maxDays = 31, _maxExercisesPerDay = 40, _maxSets = 50;
+const _newProgramDraftKey = 'coach_program_draft_new';
 
 int _seq = 0;
 int _nextKey() => ++_seq;
@@ -65,6 +70,36 @@ class _Row {
         superset: superset,
       );
 
+  Map<String, dynamic> toDraftJson() => {
+        'exerciseId': exerciseId,
+        'name': name,
+        if (muscle != null) 'muscle': muscle,
+        if (thumb != null) 'thumb': thumb,
+        'sets': sets,
+        'reps': reps,
+        if (weightKg != null) 'weightKg': weightKg,
+        if (restSeconds != null) 'restSeconds': restSeconds,
+        if (notes != null) 'notes': notes,
+        if (rpe != null) 'rpe': rpe,
+        if (tempo != null) 'tempo': tempo,
+        if (superset != null) 'superset': superset,
+      };
+
+  factory _Row.fromDraftJson(Map<String, dynamic> m) => _Row(
+        exerciseId: js(m['exerciseId']) ?? '',
+        name: js(m['name']) ?? 'Exercise',
+        muscle: js(m['muscle']),
+        thumb: js(m['thumb']),
+        sets: ji(m['sets']) ?? 3,
+        reps: js(m['reps']) ?? '10',
+        weightKg: jd(m['weightKg']),
+        restSeconds: ji(m['restSeconds']),
+        notes: js(m['notes']),
+        rpe: jd(m['rpe']),
+        tempo: js(m['tempo']),
+        superset: js(m['superset']),
+      );
+
   Map<String, Object> toJson() => {
         'exerciseId': exerciseId,
         'targetSets': sets,
@@ -102,6 +137,23 @@ class _Day {
       isRest: isRest,
       notes: notes,
       rows: [for (final r in rows) r.copy()]);
+
+  Map<String, dynamic> toDraftJson() => {
+        'name': name,
+        'isRest': isRest,
+        if (notes != null) 'notes': notes,
+        'rows': [for (final r in rows) r.toDraftJson()],
+      };
+
+  factory _Day.fromDraftJson(Map<String, dynamic> m) => _Day(
+        name: js(m['name']) ?? '',
+        isRest: jb(m['isRest']),
+        notes: js(m['notes']),
+        rows: [
+          for (final r in jlist(m['rows']))
+            if (js(r['exerciseId'])?.isNotEmpty ?? false) _Row.fromDraftJson(r),
+        ],
+      );
 }
 
 String _num(double v) =>
@@ -124,6 +176,8 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
   final List<_Day> _days = [];
   ProgramDetail? _loaded;
   bool _ready = false, _dirty = false, _busy = false;
+  bool _hasDraft = false, _restoringDraft = false;
+  Timer? _draftTimer;
   String? _error;
 
   bool get _isNew => widget.programId == null;
@@ -134,6 +188,7 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
     if (_isNew) {
       _days.add(_Day(name: 'Day 1'));
       _ready = true;
+      _restoreDraft();
     }
     for (final c in [_name, _goal, _weeks, _desc]) {
       c.addListener(_touch);
@@ -142,6 +197,10 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
 
   @override
   void dispose() {
+    _draftTimer?.cancel();
+    if (_isNew && _dirty) {
+      _saveDraftNow();
+    }
     for (final c in [_name, _goal, _weeks, _desc]) {
       c.dispose();
     }
@@ -149,14 +208,127 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
   }
 
   void _touch() {
+    if (_restoringDraft) return;
     if (!_dirty && _ready) setState(() => _dirty = true);
+    _scheduleDraftSave();
   }
 
-  void _change(VoidCallback fn) => setState(() {
-        fn();
+  void _change(VoidCallback fn) {
+    setState(() {
+      fn();
+      _dirty = true;
+      _error = null;
+    });
+    _scheduleDraftSave();
+  }
+
+  bool _hasDraftContent() {
+    if (_name.text.trim().isNotEmpty ||
+        _goal.text.trim().isNotEmpty ||
+        _weeks.text.trim().isNotEmpty ||
+        _desc.text.trim().isNotEmpty) {
+      return true;
+    }
+    if (_days.length != 1) return true;
+    final d = _days.first;
+    return d.name.trim() != 'Day 1' ||
+        d.isRest ||
+        (d.notes ?? '').trim().isNotEmpty ||
+        d.rows.isNotEmpty;
+  }
+
+  void _scheduleDraftSave() {
+    if (!_isNew || !_ready || _restoringDraft) return;
+    _draftTimer?.cancel();
+    _draftTimer = Timer(const Duration(milliseconds: 250), _saveDraftNow);
+  }
+
+  Future<void> _saveDraftNow() async {
+    if (!_isNew) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_hasDraftContent()) {
+        final payload = {
+          'name': _name.text,
+          'goal': _goal.text,
+          'weeks': _weeks.text,
+          'desc': _desc.text,
+          'days': [for (final d in _days) d.toDraftJson()],
+        };
+        await prefs.setString(_newProgramDraftKey, jsonEncode(payload));
+        if (mounted && !_hasDraft) setState(() => _hasDraft = true);
+      } else {
+        await prefs.remove(_newProgramDraftKey);
+        if (mounted && _hasDraft) setState(() => _hasDraft = false);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _restoreDraft() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_newProgramDraftKey);
+      if (raw == null || raw.isEmpty || !mounted || _dirty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return;
+      final daysList = jlist(decoded['days']);
+      if (daysList.isEmpty) return;
+
+      _restoringDraft = true;
+      _name.text = js(decoded['name']) ?? '';
+      _goal.text = js(decoded['goal']) ?? '';
+      _weeks.text = js(decoded['weeks']) ?? '';
+      _desc.text = js(decoded['desc']) ?? '';
+      _days
+        ..clear()
+        ..addAll([for (final d in daysList) _Day.fromDraftJson(d)]);
+      if (_days.isEmpty) _days.add(_Day(name: 'Day 1'));
+      _restoringDraft = false;
+
+      if (!mounted) return;
+      setState(() {
+        _hasDraft = true;
         _dirty = true;
-        _error = null;
       });
+    } catch (_) {
+      _restoringDraft = false;
+    }
+  }
+
+  Future<void> _clearDraft() async {
+    _draftTimer?.cancel();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_newProgramDraftKey);
+    } catch (_) {}
+  }
+
+  Future<void> _discardDraft() async {
+    final ok = await confirm(
+      context,
+      title: 'Discard draft?',
+      body: 'Clear your saved draft and start with a blank program?',
+      action: 'Discard',
+      danger: true,
+    );
+    if (!ok || !mounted) return;
+    await _clearDraft();
+    if (!mounted) return;
+    _restoringDraft = true;
+    _name.clear();
+    _goal.clear();
+    _weeks.clear();
+    _desc.clear();
+    _days
+      ..clear()
+      ..add(_Day(name: 'Day 1'));
+    _restoringDraft = false;
+    setState(() {
+      _dirty = false;
+      _hasDraft = false;
+      _error = null;
+    });
+  }
 
   void _load(ProgramDetail d) {
     if (_ready) return;
@@ -298,6 +470,8 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
       if (_isNew) {
+        await _clearDraft();
+        if (!mounted) return;
         messenger.showSnackBar(SnackBar(content: Text('$name created')));
         router.pushReplacement('/coach/library/programs/$id');
         return;
@@ -448,9 +622,12 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
     final plan = _loaded != null && !_loaded!.isTemplate;
 
     return PopScope(
-      canPop: !_dirty || _busy,
+      canPop: _isNew || !_dirty || _busy,
       onPopInvokedWithResult: (didPop, _) async {
-        if (didPop) return;
+        if (didPop) {
+          if (_isNew) _saveDraftNow();
+          return;
+        }
         final navigator = Navigator.of(context);
         if (await _confirmDiscard() && mounted) {
           setState(() => _dirty = false);
@@ -460,9 +637,17 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-            title: Text(_isNew
-                ? 'New program'
-                : (plan ? 'Edit plan' : 'Edit program'))),
+          title: Text(_isNew
+              ? 'New program'
+              : (plan ? 'Edit plan' : 'Edit program')),
+          actions: [
+            if (_isNew && _hasDraft)
+              TextButton(
+                onPressed: _busy ? null : _discardDraft,
+                child: const Text('Discard draft'),
+              ),
+          ],
+        ),
         bottomNavigationBar: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -492,6 +677,14 @@ class _ProgramEditorState extends ConsumerState<ProgramEditorScreen> {
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           children: [
+            if (_isNew && _hasDraft) ...[
+              NoticeBar(
+                icon: Icons.save_outlined,
+                color: p.action,
+                text: 'Draft saved locally. You can leave and come back anytime.',
+              ),
+              const SizedBox(height: 12),
+            ],
             if (plan) ...[
               NoticeBar(
                 icon: Icons.person_outline_rounded,

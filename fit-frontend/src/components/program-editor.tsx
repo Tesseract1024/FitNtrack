@@ -73,6 +73,55 @@ function Picker({ open, onClose, onPick }: { open: boolean; onClose: () => void;
 
 const num = (s: string) => (s.trim() === '' ? undefined : Number(s));
 
+const NEW_PROGRAM_DRAFT_KEY = 'fitntrack:program-draft:new';
+
+function hasDraftContent(s: State): boolean {
+  if (s.name.trim() || s.goal.trim() || s.description.trim() || s.durationWeeks.trim()) return true;
+  if (s.days.length !== 1) return true;
+  const d = s.days[0];
+  return d.name.trim() !== 'Day 1' || d.isRestDay || d.notes.trim() !== '' || d.rows.length > 0;
+}
+
+function readNewProgramDraft(): State | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(NEW_PROGRAM_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<State>;
+    if (!parsed || !Array.isArray(parsed.days) || parsed.days.length === 0) return null;
+    return {
+      name: typeof parsed.name === 'string' ? parsed.name : '',
+      description: typeof parsed.description === 'string' ? parsed.description : '',
+      goal: typeof parsed.goal === 'string' ? parsed.goal : '',
+      durationWeeks: typeof parsed.durationWeeks === 'string' ? parsed.durationWeeks : '',
+      days: parsed.days.map((d, idx) => ({
+        key: key(),
+        name: typeof d?.name === 'string' ? d.name : `Day ${idx + 1}`,
+        isRestDay: Boolean(d?.isRestDay),
+        notes: typeof d?.notes === 'string' ? d.notes : '',
+        rows: Array.isArray(d?.rows)
+          ? d.rows.map((r) => ({
+              key: key(),
+              exerciseId: typeof r?.exerciseId === 'string' ? r.exerciseId : '',
+              name: typeof r?.name === 'string' ? r.name : 'Exercise',
+              muscle: typeof r?.muscle === 'string' ? r.muscle : '',
+              targetSets: typeof r?.targetSets === 'string' ? r.targetSets : '3',
+              targetReps: typeof r?.targetReps === 'string' ? r.targetReps : '10',
+              targetWeightKg: typeof r?.targetWeightKg === 'string' ? r.targetWeightKg : '',
+              targetRpe: typeof r?.targetRpe === 'string' ? r.targetRpe : '',
+              restSeconds: typeof r?.restSeconds === 'string' ? r.restSeconds : '',
+              tempo: typeof r?.tempo === 'string' ? r.tempo : '',
+              notes: typeof r?.notes === 'string' ? r.notes : '',
+              supersetGroup: typeof r?.supersetGroup === 'string' ? r.supersetGroup : '',
+            })).filter((r) => r.exerciseId)
+          : [],
+      })),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function ProgramEditor({ program, clientName }: { program: ProgramDetail | null; clientName?: string }) {
   const router = useRouter();
   const qc = useQueryClient();
@@ -80,19 +129,56 @@ export function ProgramEditor({ program, clientName }: { program: ProgramDetail 
   const initial = useMemo(() => fromProgram(program), [program]);
   const [st, setSt] = useState<State>(initial);
   const [dirty, setDirty] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [hydratedDraft, setHydratedDraft] = useState(false);
   const [pickFor, setPickFor] = useState<number | null>(null);
 
-  // Reset to server state after a save or when another program loads.
-  useEffect(() => { setSt(initial); setDirty(false); }, [initial]);
+  // Reset to server state after a save or when another program loads; for a new
+  // program, restore any locally saved draft so accidental navigation or refresh
+  // never loses work.
+  useEffect(() => {
+    if (!program) {
+      const draft = readNewProgramDraft();
+      if (draft && hasDraftContent(draft)) {
+        setSt(draft);
+        setDirty(true);
+        setDraftRestored(true);
+      } else {
+        setSt(initial);
+        setDirty(false);
+        setDraftRestored(false);
+      }
+      setHydratedDraft(true);
+      return;
+    }
+    setSt(initial);
+    setDirty(false);
+    setDraftRestored(false);
+    setHydratedDraft(false);
+  }, [initial, program]);
+
+  useEffect(() => {
+    if (program || !hydratedDraft) return;
+    try {
+      if (hasDraftContent(st)) {
+        window.localStorage.setItem(NEW_PROGRAM_DRAFT_KEY, JSON.stringify(st));
+      } else {
+        window.localStorage.removeItem(NEW_PROGRAM_DRAFT_KEY);
+      }
+    } catch {
+      // Ignore storage quota or private browsing errors.
+    }
+  }, [program, hydratedDraft, st]);
+
   const edit = (fn: (s: State) => State) => { setSt(fn); setDirty(true); };
   const setDay = (i: number, fn: (d: DayState) => DayState) => edit((s) => ({ ...s, days: s.days.map((d, x) => (x === i ? fn(d) : d)) }));
 
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty || !program) return;
     const h = (e: BeforeUnloadEvent) => { e.preventDefault(); };
     window.addEventListener('beforeunload', h);
     return () => window.removeEventListener('beforeunload', h);
-  }, [dirty]);
+  }, [dirty, program]);
 
   const problems = useMemo(() => {
     const p: string[] = [];
@@ -126,9 +212,13 @@ export function ProgramEditor({ program, clientName }: { program: ProgramDetail 
     },
     onSuccess: (p) => {
       setDirty(false);
+      setDraftRestored(false);
+      if (!program && typeof window !== 'undefined') {
+        try { window.localStorage.removeItem(NEW_PROGRAM_DRAFT_KEY); } catch {}
+      }
       for (const k of ['programs', 'program', 'usage', 'client-program']) qc.invalidateQueries({ queryKey: [k] });
       if (!program) { toast.ok('Program created'); router.replace(`/programs/${p.id}`); }
-      else toast.ok(program.kind === 'TEMPLATE' ? `Saved as version ${p.version}. Clients keep their copies until you push.` : 'Plan saved');
+      else toast.ok(program.kind === 'TEMPLATE' ? `Saved as version ${p.version}. Clients keep their current copy until you push.` : 'Plan saved');
     },
     onError: toast.error,
   });
@@ -200,12 +290,32 @@ export function ProgramEditor({ program, clientName }: { program: ProgramDetail 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-paper/95 px-5 py-3 backdrop-blur lg:left-[15.75rem]">
         <div className="mx-auto flex max-w-[72rem] flex-wrap items-center justify-between gap-3 lg:px-7">
           <p className="text-sm">
-            {problems.length ? <span className="text-red">{problems[0]}{problems.length > 1 ? ` and ${problems.length - 1} more` : ''}</span>
-              : dirty ? <span className="inline-flex items-center gap-2"><Chip tone="yellow">Unsaved changes</Chip>
-                  <span className="muted">{!program ? 'This creates a new template in your library.' : isTemplate ? 'Saving creates a new version. Clients keep their current copy until you push it.' : `Only ${clientName ?? 'this client'} is affected.`}</span></span>
-                : <span className="faint">All changes saved</span>}
+            {problems.length ? (
+              <span className="inline-flex flex-wrap items-center gap-2">
+                <span className="text-red">{problems[0]}{problems.length > 1 ? ` and ${problems.length - 1} more` : ''}</span>
+                {!program && (dirty || draftRestored) ? <Chip tone="yellow">Draft saved locally</Chip> : null}
+              </span>
+            ) : dirty ? (
+              <span className="inline-flex flex-wrap items-center gap-2">
+                <Chip tone="yellow">{!program ? 'Draft saved locally' : 'Unsaved changes'}</Chip>
+                <span className="muted">{!program ? 'This creates a new template in your library.' : isTemplate ? 'Saving creates a new version. Clients keep their current copy until you push it.' : `Only ${clientName ?? 'this client'} is affected.`}</span>
+              </span>
+            ) : <span className="faint">All changes saved</span>}
           </p>
           <div className="flex gap-2">
+            {!program && (dirty || draftRestored) ? (
+              <button
+                className="btn btn-quiet"
+                onClick={() => {
+                  try { window.localStorage.removeItem(NEW_PROGRAM_DRAFT_KEY); } catch {}
+                  setSt(fromProgram(null));
+                  setDirty(false);
+                  setDraftRestored(false);
+                }}
+              >
+                Discard draft
+              </button>
+            ) : null}
             {dirty && program ? <button className="btn btn-quiet" onClick={() => { setSt(initial); setDirty(false); }}>Discard changes</button> : null}
             <button className="btn btn-primary" disabled={problems.length > 0 || (!!program && !dirty) || save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Saving…' : program ? 'Save changes' : 'Create program'}</button>
           </div>

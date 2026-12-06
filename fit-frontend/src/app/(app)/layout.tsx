@@ -10,6 +10,7 @@ import { PwaUpdateBanner } from '@/components/pwa-install';
 import { Avatar, ConfirmSheet } from '@/components/ui';
 import { useMe } from '@/lib/hooks';
 import { get } from '@/lib/api';
+import { applyThemePreferences, readCachedThemePreferences, type UserSettings } from '@/lib/preferences';
 import { clearAppCaches } from '@/lib/pwa';
 
 function NavIcon({ name }: { name: string }) {
@@ -71,6 +72,25 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const unreadCount = unread.data?.count ?? 0;
   const unreadNotifCount = unreadNotifs.data?.count ?? 0;
 
+  const settings = useQuery({
+    queryKey: ['my-settings'],
+    queryFn: () => get<UserSettings>('me/settings'),
+    enabled: me.data?.role === 'ADMIN',
+  });
+
+  useEffect(() => {
+    const cached = readCachedThemePreferences();
+    if (cached) applyThemePreferences(cached);
+  }, []);
+
+  useEffect(() => {
+    if (!settings.data) return;
+    applyThemePreferences({
+      theme: settings.data.theme,
+      compactMode: settings.data.compactMode,
+    });
+  }, [settings.data]);
+
   useEffect(() => setMobileOpen(false), [path]);
   useEffect(() => {
     if (me.data?.role === 'CLIENT') router.replace('/me');
@@ -127,7 +147,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       {/* Single unified left sidebar for all screen sizes */}
       <aside
         className={clsx(
-          'fixed inset-y-0 left-0 z-50 overflow-y-auto overflow-x-hidden bg-ink px-2.5 py-5 transition-[width] duration-300 ease-out lg:z-30 lg:py-6',
+          'fixed inset-y-0 left-0 z-50 overflow-y-auto overflow-x-hidden bg-[#111214] px-2.5 py-5 transition-[width] duration-300 ease-out lg:z-30 lg:py-6',
           mobileOpen ? 'w-[15.75rem] shadow-2xl lg:shadow-none' : 'w-[3.75rem]',
           desktopOpen ? 'lg:w-[15.75rem]' : 'lg:w-[3.75rem]',
         )}
@@ -168,6 +188,18 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                     href={n.href}
                     title={n.label}
                     aria-current={isCurrent ? 'page' : undefined}
+                    onClick={(e) => {
+                      if (n.href === '/programs' && path !== '/programs' && typeof window !== 'undefined') {
+                        try {
+                          if (window.localStorage.getItem('fitntrack:program-draft:new')) {
+                            e.preventDefault();
+                            router.push('/programs/new');
+                          }
+                        } catch {
+                          // Ignore storage access errors.
+                        }
+                      }
+                    }}
                     className={clsx(
                       'relative flex h-10 items-center overflow-hidden rounded-[var(--radius-control)] text-[0.9rem] font-semibold transition-colors',
                       isCurrent
@@ -214,7 +246,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <div className="mt-auto space-y-1.5 border-t border-white/10 pt-4">
             <Link
               href="/settings"
-              title="Account"
+              title="Settings"
               aria-current={active('/settings') ? 'page' : undefined}
               className={clsx(
                 'flex h-10 items-center overflow-hidden rounded-[var(--radius-control)] text-[0.9rem] font-semibold transition-colors',
@@ -224,17 +256,29 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               <span className={clsx('flex h-10 w-10 shrink-0 items-center justify-center', active('/settings') ? 'text-white' : 'text-neutral-400')}>
                 <NavIcon name="settings" />
               </span>
-              <span className={clsx('pr-3', labelReveal)}>Account</span>
+              <span className={clsx('pr-3', labelReveal)}>Settings</span>
             </Link>
-            <div className="flex h-12 items-center overflow-hidden rounded-[var(--radius-control)] bg-white/5">
+            <Link
+              href="/profile"
+              title="Profile"
+              aria-current={active('/profile') ? 'page' : undefined}
+              className={clsx(
+                'flex h-12 items-center overflow-hidden rounded-[var(--radius-control)] transition-colors',
+                active('/profile')
+                  ? 'bg-blue text-white shadow-sm'
+                  : 'bg-white/5 hover:bg-white/10',
+              )}
+            >
               <div className="flex h-10 w-10 shrink-0 items-center justify-center">
                 <Avatar name={me.data?.fullName ?? '·'} size={30} />
               </div>
               <div className={clsx('min-w-0 flex-1 pr-2.5', labelReveal)}>
                 <p className="truncate text-sm font-semibold text-white">{me.data?.fullName ?? 'Coach'}</p>
-                <p className="truncate text-[0.72rem] font-medium text-neutral-400">Admin Portal</p>
+                <p className={clsx('truncate text-[0.72rem] font-medium', active('/profile') ? 'text-white/80' : 'text-neutral-400')}>
+                  Profile &amp; account
+                </p>
               </div>
-            </div>
+            </Link>
             <button
               type="button"
               onClick={() => setConfirmSignOut(true)}

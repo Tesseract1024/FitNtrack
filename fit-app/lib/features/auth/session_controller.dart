@@ -54,6 +54,7 @@ final sessionProvider =
 const _kUserMain = 'user.main';
 const _kUserImp = 'user.imp';
 const _kImpMeta = 'imp.meta';
+const _kScreeningCleared = 'screening.cleared';
 
 /// Owns who is signed in and whether the coach is acting as a client.
 ///
@@ -107,7 +108,25 @@ class SessionController extends Notifier<SessionState> {
           notice: 'Your session expired. Please sign in again.');
       return;
     }
-    state = SessionState.signedIn(user);
+    final cleared = await _fetchScreeningCleared(user);
+    state = SessionState.signedIn(user, screeningCleared: cleared);
+  }
+
+  Future<bool> _fetchScreeningCleared(SessionUser u) async {
+    if (u.isAdmin || u.impersonatedBy != null) return true;
+    final cached = await _vault.readMeta(_kScreeningCleared);
+    try {
+      final raw = await ref
+          .read(apiProvider)
+          .get('/me/health-screening/status');
+      final cleared = raw.map['canAccessDashboard'] == true;
+      await _vault.writeMeta(_kScreeningCleared, cleared ? '1' : '0');
+      return cleared;
+    } catch (_) {
+      if (cached == '1') return true;
+      if (cached == '0') return false;
+      return false;
+    }
   }
 
   /// Confirms the active session with /auth/me. Offline: trust the cached user.
@@ -138,7 +157,23 @@ class SessionController extends Notifier<SessionState> {
     await _vault.clearAll();
     await _vault.set(Slot.main, r.tokens);
     await _vault.writeMeta(_kUserMain, jsonEncode(r.user.toJson()));
-    state = SessionState.signedIn(r.user);
+    final cleared = await _fetchScreeningCleared(r.user);
+    state = SessionState.signedIn(r.user, screeningCleared: cleared);
+  }
+
+  Future<void> setScreeningCleared(bool cleared) async {
+    await _vault.writeMeta(_kScreeningCleared, cleared ? '1' : '0');
+    final s = state;
+    if (!s.isSignedIn || s.user == null) return;
+    state = SessionState(
+      phase: s.phase,
+      user: s.user,
+      coach: s.coach,
+      impersonation: s.impersonation,
+      returnTo: s.returnTo,
+      notice: s.notice,
+      screeningCleared: cleared,
+    );
   }
 
   /// Re-reads the signed-in user (after a username or password change) so
@@ -149,6 +184,7 @@ class SessionController extends Notifier<SessionState> {
     final slot = s.isImpersonating ? Slot.imp : Slot.main;
     final u = await _verify(slot);
     if (u == null) return;
+    final cleared = s.isImpersonating ? true : await _fetchScreeningCleared(u);
     state = SessionState(
       phase: s.phase,
       user: u,
@@ -156,6 +192,7 @@ class SessionController extends Notifier<SessionState> {
       impersonation: s.impersonation,
       returnTo: s.returnTo,
       notice: s.notice,
+      screeningCleared: cleared,
     );
   }
 

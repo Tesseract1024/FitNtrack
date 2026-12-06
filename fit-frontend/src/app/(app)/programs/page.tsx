@@ -17,6 +17,15 @@ export default function ProgramsPage() {
   const [archived, setArchived] = useState(false);
   const [page, setPage] = useState(1);
   const [deleteTarget, setDeleteTarget] = useState<ProgramSummary | null>(null);
+  const [hasDraft, setHasDraft] = useState(false);
+
+  useEffect(() => {
+    try {
+      setHasDraft(Boolean(window.localStorage.getItem('fitntrack:program-draft:new')));
+    } catch {
+      setHasDraft(false);
+    }
+  }, []);
 
   useEffect(() => { const t = setTimeout(() => { setDebounced(search); setPage(1); }, 250); return () => clearTimeout(t); }, [search]);
   const q = useQuery({ queryKey: ['programs', debounced, archived, page], queryFn: () => apiPage<ProgramSummary>('admin/programs', { search: debounced, includeArchived: archived || undefined, page, pageSize: 20 }), placeholderData: (p) => p });
@@ -45,8 +54,27 @@ export default function ProgramsPage() {
       <PageHeader
         title="Programs"
         note="Reusable templates. Assigning one gives the client their own snapshot copy, so editing a template never breaks an active client."
-        actions={<Link href="/programs/new" className="btn btn-primary">+ New program</Link>}
+        actions={<Link href="/programs/new" className="btn btn-primary">{hasDraft ? 'Resume draft' : '+ New program'}</Link>}
       />
+
+      {hasDraft ? (
+        <div className="panel mb-6 flex flex-wrap items-center justify-between gap-3 border-amber-300 bg-amber-50/70 px-4 py-3 text-sm">
+          <span>You have an unfinished new program draft saved locally.</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="btn btn-quiet btn-sm"
+              onClick={() => {
+                try { window.localStorage.removeItem('fitntrack:program-draft:new'); } catch {}
+                setHasDraft(false);
+              }}
+            >
+              Discard draft
+            </button>
+            <Link href="/programs/new" className="btn btn-primary btn-sm">Resume draft</Link>
+          </div>
+        </div>
+      ) : null}
 
       <div className="panel mb-6 flex flex-wrap items-center justify-between gap-3 p-3.5">
         <input className="input max-w-xs" type="search" placeholder="Search programs" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search programs" />

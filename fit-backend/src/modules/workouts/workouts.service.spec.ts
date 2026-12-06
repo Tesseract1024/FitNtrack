@@ -64,9 +64,35 @@ describe('WorkoutsService (custom sessions, ownership & resumption)', () => {
     expect(res.session).toEqual(customSession);
     expect(prisma.workoutSession.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ clientId, programDayId: null, status: 'IN_PROGRESS' }),
+        where: expect.objectContaining({ clientId, status: 'IN_PROGRESS' }),
       }),
     );
+  });
+
+  it('surfaces a flexible or catch-up programmed session and its programDay in today()', async () => {
+    const day1 = { id: 'day-1', dayNumber: 1, name: 'Push Day', isRestDay: false, exercises: [] };
+    const flexSession = {
+      id: 'sess-flex',
+      clientId,
+      programDayId: 'day-1',
+      title: 'Push Day',
+      status: 'IN_PROGRESS',
+      sets: [],
+    };
+    const { service, prisma, programs } = makeService();
+    programs.activeAssignmentFor.mockResolvedValue({
+      id: 'assign-flex',
+      programId: 'prog-flex',
+      startDate: new Date('2026-12-01T00:00:00.000Z'),
+      endDate: new Date('2026-12-31T00:00:00.000Z'),
+      trainingWeekdays: [],
+      program: { id: 'prog-flex', name: '1-Month Flex', days: [day1] },
+    });
+    (prisma.workoutSession.findFirst as jest.Mock).mockResolvedValueOnce(flexSession);
+
+    const res = await service.today(clientId, 'UTC', '2026-12-06');
+    expect(res.programDay).toEqual(day1);
+    expect(res.session).toEqual(flexSession);
   });
 
   it('returns a custom session in today() on a rest day', async () => {

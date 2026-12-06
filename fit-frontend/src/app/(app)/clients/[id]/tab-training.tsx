@@ -462,6 +462,7 @@ export function TrainingTab({
   const [assigning, setAssigning] = useState(false);
   const [editingSchedule, setEditingSchedule] = useState(false);
   const [editStart, setEditStart] = useState('');
+  const [editEnd, setEditEnd] = useState('');
   const [editWeekdays, setEditWeekdays] = useState<number[]>([]);
   const [historyExerciseId, setHistoryExerciseId] = useState<string | null>(null);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
@@ -494,6 +495,7 @@ export function TrainingTab({
     mutationFn: () =>
       patch(`admin/assignments/${p!.id}`, {
         startDate: editStart,
+        endDate: editEnd ? editEnd : null,
         trainingWeekdays: [...editWeekdays].sort((a, b) => a - b),
       }),
     onSuccess: () => {
@@ -602,7 +604,11 @@ export function TrainingTab({
           ) : (
             <>
               <p className="muted mb-4 text-sm">
-                Starts {fmtDayYear(p.startDate)}, trains {p.trainingWeekdays.map((d) => WEEKDAYS[d - 1]).join(', ')}.{' '}
+                Starts {fmtDayYear(p.startDate)}
+                {p.endDate ? `, ends ${fmtDayYear(p.endDate)}` : ''},{' '}
+                {p.trainingWeekdays.length > 0
+                  ? `trains ${p.trainingWeekdays.map((d) => WEEKDAYS[d - 1]).join(', ')}`
+                  : 'flexible schedule (any day)'}.{' '}
                 {p.program.sourceTemplate ? <>Copied from <Link className="text-blue hover:underline" href={`/programs/${p.program.sourceTemplate.id}`}>{p.program.sourceTemplate.name}</Link>{p.program.locallyEditedAt ? ', then edited for this client' : ''}.</> : 'Built for this client.'}{' '}
                 {!readOnly ? (
                   <>
@@ -614,6 +620,7 @@ export function TrainingTab({
                       className="text-blue hover:underline"
                       onClick={() => {
                         setEditStart(p.startDate.slice(0, 10));
+                        setEditEnd(p.endDate ? p.endDate.slice(0, 10) : '');
                         setEditWeekdays(p.trainingWeekdays);
                         setEditingSchedule(true);
                       }}
@@ -716,7 +723,7 @@ export function TrainingTab({
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={!editStart || editWeekdays.length === 0 || updateAssignment.isPending}
+                disabled={!editStart || (Boolean(editEnd) && editEnd < editStart) || updateAssignment.isPending}
                 onClick={() => updateAssignment.mutate()}
               >
                 {updateAssignment.isPending ? 'Saving…' : 'Save schedule'}
@@ -725,11 +732,26 @@ export function TrainingTab({
           }
         >
           <div className="space-y-4">
-            <Field label="Start date">
-              <input className="input max-w-[12rem]" type="date" value={editStart} onChange={(e) => setEditStart(e.target.value)} />
-            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Start date">
+                <input className="input" type="date" value={editStart} onChange={(e) => setEditStart(e.target.value)} />
+              </Field>
+              <Field label="End date" hint="Optional (leave blank for ongoing)">
+                <input className="input" type="date" value={editEnd} min={editStart} onChange={(e) => setEditEnd(e.target.value)} />
+              </Field>
+            </div>
             <div>
-              <span className="label mb-1 block">Training days</span>
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                <span className="label">Training days</span>
+                <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-2">
+                  <input
+                    type="checkbox"
+                    checked={editWeekdays.length === 0}
+                    onChange={(e) => setEditWeekdays(e.target.checked ? [] : [1, 3, 5])}
+                  />
+                  <span>Flexible (any day)</span>
+                </label>
+              </div>
               <div className="flex flex-wrap gap-1.5" role="group" aria-label="Training days">
                 {WEEKDAYS.map((w, i) => {
                   const dayNum = i + 1;

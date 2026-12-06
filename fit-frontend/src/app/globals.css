@@ -37,6 +37,27 @@
   --radius-panel: 16px;
 }
 
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --color-paper: #0e1013;
+  --color-surface: #171a20;
+  --color-surface-2: #20242c;
+  --color-ink: #f3f4f6;
+  --color-ink-2: #cbd0d8;
+  --color-ink-3: #8e94a0;
+  --color-rule: rgba(255, 255, 255, 0.09);
+  --color-rule-strong: rgba(255, 255, 255, 0.17);
+  --color-blue-tint: rgba(214, 64, 20, 0.16);
+  --color-teal-tint: rgba(15, 118, 110, 0.18);
+  --color-green-tint: rgba(15, 118, 110, 0.18);
+  --color-yellow-tint: rgba(180, 83, 9, 0.22);
+  --color-red-tint: rgba(220, 38, 38, 0.18);
+}
+
+html[data-compact='true'] {
+  font-size: 14px;
+}
+
 @layer base {
   html {
     background: var(--color-paper);
@@ -129,10 +150,10 @@
   .btn:disabled { opacity: 0.48; cursor: not-allowed; }
   .btn-primary {
     background: var(--color-ink);
-    color: #ffffff;
+    color: var(--color-paper);
     box-shadow: 0 2px 6px rgba(17, 18, 20, 0.12);
   }
-  .btn-primary:hover:not(:disabled) { background: var(--color-blue); }
+  .btn-primary:hover:not(:disabled) { background: var(--color-blue); color: #ffffff; }
   .btn-accent {
     background: var(--color-blue);
     color: #ffffff;
@@ -185,7 +206,7 @@
   }
   .ledger tbody tr:last-child td { border-bottom: 0; }
   .ledger tbody tr.row-link { position: relative; }
-  .ledger tbody tr.row-link:hover { background: #faf8f4; cursor: pointer; }
+  .ledger tbody tr.row-link:hover { background: var(--color-surface-2); cursor: pointer; }
   .ledger .num { text-align: right; }
 
   /* Crisp status bar */
@@ -209,10 +230,19 @@
   .chip-grey { background: var(--color-surface-2); color: var(--color-ink-2); border-color: var(--color-rule); }
 }
 
+html[data-theme='dark'] .chip-green { color: #5eead4; border-color: rgba(94, 234, 212, 0.28); }
+html[data-theme='dark'] .chip-yellow { color: #fcd34d; border-color: rgba(252, 211, 77, 0.28); }
+html[data-theme='dark'] .chip-red { color: #fca5a5; border-color: rgba(252, 165, 165, 0.28); }
+html[data-theme='dark'] .chip-blue { color: #fdba74; border-color: rgba(253, 186, 116, 0.28); }
+html[data-theme='dark'] .btn-danger { border-color: rgba(248, 113, 113, 0.35); color: #fca5a5; }
+html[data-theme='dark'] .input:hover,
+html[data-theme='dark'] .btn-quiet:hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.28); }
+
 dialog.sheet {
   margin: auto; border: 1px solid var(--color-rule); border-radius: var(--radius-panel); padding: 0;
   width: min(35rem, calc(100vw - 1.5rem));
   max-height: calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: hidden;
   background: var(--color-surface); color: var(--color-ink);
   box-shadow: 0 28px 80px rgba(17, 18, 20, 0.28);
 }

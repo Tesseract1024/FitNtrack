@@ -84,14 +84,15 @@ export class WorkoutsService {
     const entries: ScheduleEntry[] = [];
     for (let d = range.from; d <= range.to; d = addDays(d, 1)) {
       const idx = scheduleInput ? programDayIndexFor(scheduleInput, d) : null;
-      const day = idx === null ? null : days[idx];
+      const scheduledDay = idx === null ? null : days[idx];
       const session =
-        sessions.find((s) => toDateOnly(s.scheduledDate) === toDateOnly(d) && (!day || s.programDayId === day.id)) ??
+        sessions.find((s) => toDateOnly(s.scheduledDate) === toDateOnly(d) && (!scheduledDay || s.programDayId === scheduledDay.id)) ??
         sessions.find((s) => toDateOnly(s.scheduledDate) === toDateOnly(d)) ??
         null;
+      const day = scheduledDay ?? (session?.programDayId ? (days.find((x) => x.id === session.programDayId) ?? null) : null);
       entries.push({
         date: toDateOnly(d),
-        isTrainingDay: day !== null && !day.isRestDay,
+        isTrainingDay: scheduledDay !== null ? !scheduledDay.isRestDay : session?.programDayId != null,
         programDay: day
           ? { id: day.id, dayNumber: day.dayNumber, name: day.name, isRestDay: day.isRestDay, exerciseCount: day.exercises.length }
           : null,
@@ -132,18 +133,29 @@ export class WorkoutsService {
       : null;
 
     // Never replace a scheduled programmed session with a custom session.
-    // On rest days / off-days / no-program, surface an in-progress custom session
-    // first, else the latest completed custom session on that date. On training
-    // days without a started programmed session, only surface an active
-    // IN_PROGRESS custom session so completed custom work never hides today's plan.
+    // On rest days / flexible days / off-days / no-program, surface an in-progress
+    // session (programmed or custom) first, else a completed session on that date.
     let session = programSession;
     if (!session) {
-      const allowCompletedCustom = !programDay || programDay.isRestDay;
-      session = await this.findCustomSessionForDate(clientId, date, allowCompletedCustom);
+      session = await this.prisma.workoutSession.findFirst({
+        where: { clientId, scheduledDate: date, status: 'IN_PROGRESS' },
+        include: sessionInclude,
+        orderBy: { startedAt: 'desc' },
+      });
+    }
+    if (!session && (!programDay || programDay.isRestDay)) {
+      session = await this.prisma.workoutSession.findFirst({
+        where: { clientId, scheduledDate: date, status: 'COMPLETED' },
+        include: sessionInclude,
+        orderBy: [{ completedAt: 'desc' }, { startedAt: 'desc' }],
+      });
     }
 
+    const effectiveProgramDay =
+      session?.programDayId ? (days.find((d) => d.id === session.programDayId) ?? programDay) : programDay;
+
     const exerciseIds = [
-      ...(programDay ? programDay.exercises.map((e) => e.exerciseId) : []),
+      ...(effectiveProgramDay ? effectiveProgramDay.exercises.map((e) => e.exerciseId) : []),
       ...(session ? session.sets.map((s) => s.exerciseId) : []),
     ];
     const previous = exerciseIds.length > 0 ? await this.lastPerformance(clientId, [...new Set(exerciseIds)]) : {};
@@ -153,7 +165,7 @@ export class WorkoutsService {
       assignment: assignment
         ? { id: assignment.id, programId: assignment.programId, programName: assignment.program.name }
         : null,
-      programDay,
+      programDay: effectiveProgramDay,
       session,
       previous,
     };

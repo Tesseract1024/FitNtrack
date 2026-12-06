@@ -278,7 +278,8 @@ export interface CheckinTemplate {
   id: string;
   name: string;
   description: string | null;
-  frequency: 'MONTHLY';
+  frequency: 'WEEKLY' | 'MONTHLY';
+  dueWeekday: number | null;
   dueDayOfMonth: number | null;
   isDefault: boolean;
   isActive: boolean;
@@ -478,6 +479,59 @@ export interface ClientWeightTrend {
 
 export type PainTiming = 'DURING_WORKOUT' | 'AFTER_WORKOUT' | 'GENERAL';
 export type PainStatus = 'ACTIVE' | 'RESOLVED';
+
+export type ScreeningStatus =
+  | 'PENDING'
+  | 'NEEDS_FOLLOW_UP'
+  | 'AWAITING_MEDICAL_CLEARANCE'
+  | 'CLEARED'
+  | 'DECLINED';
+
+export interface HealthScreeningRecord {
+  id: string;
+  formVersion: string;
+  q1HeartProblems: boolean;
+  q2ChestPain: boolean;
+  q3DizzinessFainting: boolean;
+  q4JointMuscleBack: boolean;
+  q5HealthCondition: boolean;
+  q6Medication: boolean;
+  q7RecentSurgeryInjury: boolean;
+  currentInjuriesDiscomfort: string | null;
+  additionalNotes: string | null;
+  confirmHonestAnswers: boolean;
+  confirmInjuryRisk: boolean;
+  confirmInformCoach: boolean;
+  agreed: boolean;
+  status: ScreeningStatus;
+  submittedAt: string;
+  reviewedAt: string | null;
+  reviewedBy?: { id: string; fullName: string } | null;
+  coachReviewNotes?: string | null;
+  medicalClearanceRequired: boolean;
+  medicalClearanceReceived: boolean;
+  medicalClearanceNotes?: string | null;
+  medicalClearanceDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface HealthScreeningStatusResponse {
+  required: boolean;
+  canAccessDashboard: boolean;
+  status: ScreeningStatus;
+  formVersion: string;
+  latestSubmission: HealthScreeningRecord | null;
+  historyCount: number;
+}
+
+export interface CoachClientScreeningsResponse {
+  clientId: string;
+  clientName: string;
+  currentStatus: ScreeningStatus;
+  latestSubmission: HealthScreeningRecord | null;
+  history: HealthScreeningRecord[];
+}
 
 export interface PainReport {
   id: string;

@@ -14,20 +14,35 @@ let n = 0;
 const key = () => `q${++n}`;
 
 const TYPE_LABEL: Record<QuestionType, string> = { NUMBER: 'Number', SCALE: 'Scale, 1 to 5', BOOLEAN: 'Yes or no', TEXT: 'Free text', SINGLE_CHOICE: 'One choice from a list', PHOTO: 'Photo' };
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
 const newQ = (): Q => ({ key: key(), label: '', type: 'NUMBER', optionsText: '', unit: '', helpText: '', isRequired: true, isMetric: false });
 
 export function FormEditor({ template }: { template: CheckinTemplate | null }) {
   const router = useRouter();
   const qc = useQueryClient();
   const toast = useToast();
-  const [f, setF] = useState({ name: '', description: '', dueDayOfMonth: 1, isDefault: false });
+  const [f, setF] = useState<{ name: string; description: string; frequency: 'WEEKLY' | 'MONTHLY'; dueWeekday: number; dueDayOfMonth: number; isDefault: boolean }>({
+    name: '',
+    description: '',
+    frequency: 'MONTHLY',
+    dueWeekday: 7,
+    dueDayOfMonth: 1,
+    isDefault: false,
+  });
   const [qs, setQs] = useState<Q[]>([newQ()]);
   const [off, setOff] = useState(false);
 
   const init = useMemo(() => template, [template]);
   useEffect(() => {
     if (!init) return;
-    setF({ name: init.name, description: init.description ?? '', dueDayOfMonth: init.dueDayOfMonth ?? 1, isDefault: init.isDefault });
+    setF({
+      name: init.name,
+      description: init.description ?? '',
+      frequency: init.frequency ?? 'MONTHLY',
+      dueWeekday: init.dueWeekday ?? 7,
+      dueDayOfMonth: init.dueDayOfMonth ?? 1,
+      isDefault: init.isDefault,
+    });
     setQs(init.questions.map((q) => ({ key: key(), id: q.id, label: q.label, type: q.type, optionsText: q.options.join('\n'), unit: q.unit ?? '', helpText: q.helpText ?? '', isRequired: q.isRequired, isMetric: q.isMetric })));
   }, [init]);
 
@@ -44,8 +59,11 @@ export function FormEditor({ template }: { template: CheckinTemplate | null }) {
   const save = useMutation({
     mutationFn: () => {
       const body = {
-        name: f.name.trim(), description: f.description.trim() || undefined, frequency: 'MONTHLY' as const,
-        dueDayOfMonth: f.dueDayOfMonth,
+        name: f.name.trim(),
+        description: f.description.trim() || undefined,
+        frequency: f.frequency,
+        dueWeekday: f.frequency === 'WEEKLY' ? f.dueWeekday : null,
+        dueDayOfMonth: f.frequency === 'MONTHLY' ? f.dueDayOfMonth : null,
         isDefault: f.isDefault,
         questions: qs.map((q) => ({
           ...(q.id ? { id: q.id } : {}), label: q.label.trim(), type: q.type,
@@ -64,12 +82,31 @@ export function FormEditor({ template }: { template: CheckinTemplate | null }) {
   return (
     <div className="max-w-3xl pb-8">
       <div className="mb-8 grid gap-4 sm:grid-cols-2">
-        <Field label="Form name"><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Monthly review" maxLength={120} /></Field>
-        <Field label="Monthly due day">
-          <select className="input" aria-label="Due day of month" value={f.dueDayOfMonth} onChange={(e) => setF({ ...f, dueDayOfMonth: Number(e.target.value) })}>
-            {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>Due {ordinal(d)} of month</option>)}
+        <Field label="Form name" className="sm:col-span-2"><input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder={f.frequency === 'WEEKLY' ? 'Weekly check-in' : 'Monthly review'} maxLength={120} /></Field>
+        <Field label="Check-in frequency">
+          <select
+            className="input"
+            aria-label="Check-in frequency"
+            value={f.frequency}
+            onChange={(e) => setF({ ...f, frequency: e.target.value as 'WEEKLY' | 'MONTHLY' })}
+          >
+            <option value="WEEKLY">Weekly check-in</option>
+            <option value="MONTHLY">Monthly check-in</option>
           </select>
         </Field>
+        {f.frequency === 'WEEKLY' ? (
+          <Field label="Weekly due day">
+            <select className="input" aria-label="Due day of week" value={f.dueWeekday} onChange={(e) => setF({ ...f, dueWeekday: Number(e.target.value) })}>
+              {WEEKDAYS.map((day, idx) => <option key={day} value={idx + 1}>Due every {day}</option>)}
+            </select>
+          </Field>
+        ) : (
+          <Field label="Monthly due day">
+            <select className="input" aria-label="Due day of month" value={f.dueDayOfMonth} onChange={(e) => setF({ ...f, dueDayOfMonth: Number(e.target.value) })}>
+              {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => <option key={d} value={d}>Due {ordinal(d)} of month</option>)}
+            </select>
+          </Field>
+        )}
         <Field label="Description" hint="Shown to the client above the questions" className="sm:col-span-2"><input className="input" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
         <label className="flex items-start gap-2.5 sm:col-span-2"><input type="checkbox" className="mt-1" checked={f.isDefault} onChange={(e) => setF({ ...f, isDefault: e.target.checked })} />
           <span><span className="font-semibold">Give this form to every client</span><span className="muted block text-sm">Leave it off to assign it only to the clients you pick.</span></span></label>
@@ -141,8 +178,14 @@ export function AssignedClients({ template }: { template: CheckinTemplate }) {
   );
 }
 
-export const FrequencyChip = ({ t }: { t: CheckinTemplate }) => (
-  <Chip tone="blue">
-    {t.dueDayOfMonth ? `Monthly, due ${ordinal(t.dueDayOfMonth)}` : 'Monthly'}
-  </Chip>
-);
+export const FrequencyChip = ({ t }: { t: CheckinTemplate }) => {
+  if (t.frequency === 'WEEKLY') {
+    const dayName = t.dueWeekday && t.dueWeekday >= 1 && t.dueWeekday <= 7 ? WEEKDAYS[t.dueWeekday - 1] : null;
+    return <Chip tone="green">{dayName ? `Weekly, due ${dayName}` : 'Weekly'}</Chip>;
+  }
+  return (
+    <Chip tone="blue">
+      {t.dueDayOfMonth ? `Monthly, due ${ordinal(t.dueDayOfMonth)}` : 'Monthly'}
+    </Chip>
+  );
+};

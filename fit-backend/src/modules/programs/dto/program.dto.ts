@@ -243,10 +243,24 @@ export class PushTemplateDto {
   acknowledgeOverwrite?: boolean;
 }
 
+export enum AssignmentDurationUnit {
+  WEEKLY = 'WEEKLY',
+  MONTHLY = 'MONTHLY',
+}
+
 export class AssignProgramDto {
-  @ApiProperty({ format: 'uuid' })
+  @ApiPropertyOptional({ format: 'uuid', description: 'Target client id (omit when assignToAll is true)' })
+  @IsOptional()
   @IsUUID()
-  clientId!: string;
+  clientId?: string;
+
+  @ApiPropertyOptional({
+    default: false,
+    description: 'Assign this template to every ACTIVE client at once',
+  })
+  @IsOptional()
+  @IsBoolean()
+  assignToAll?: boolean;
 
   @ApiProperty({ example: '2026-11-17' })
   @IsISO8601({ strict: true })
@@ -257,14 +271,26 @@ export class AssignProgramDto {
   @IsISO8601({ strict: true })
   endDate?: string;
 
+  @ApiPropertyOptional({ enum: AssignmentDurationUnit, description: 'Calculate endDate from startDate in weeks or months' })
+  @IsOptional()
+  @IsEnum(AssignmentDurationUnit)
+  durationUnit?: AssignmentDurationUnit;
+
+  @ApiPropertyOptional({ example: 1, description: 'Number of weeks or months when durationUnit is set' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(52)
+  durationCount?: number;
+
   @ApiPropertyOptional({
     type: [Number],
     example: [1, 3, 5],
-    description: 'ISO weekdays (1=Mon..7=Sun) the client trains. Program days cycle across them.',
+    description: 'ISO weekdays (1=Mon..7=Sun) the client trains, or [] for flexible (any day within the period).',
   })
   @IsOptional()
   @IsArray()
-  @ArrayMinSize(1)
+  @ArrayMinSize(0)
   @ArrayMaxSize(7)
   @ArrayUnique()
   @IsInt({ each: true })
@@ -299,12 +325,24 @@ export class AssignProgramDto {
 
 export class UpdateAssignmentDto {
   @ApiPropertyOptional() @IsOptional() @IsISO8601({ strict: true }) startDate?: string;
-  @ApiPropertyOptional() @IsOptional() @IsISO8601({ strict: true }) endDate?: string;
+  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsISO8601({ strict: true }) endDate?: string | null;
+
+  @ApiPropertyOptional({ enum: AssignmentDurationUnit })
+  @IsOptional()
+  @IsEnum(AssignmentDurationUnit)
+  durationUnit?: AssignmentDurationUnit;
+
+  @ApiPropertyOptional({ example: 1 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(52)
+  durationCount?: number;
 
   @ApiPropertyOptional({ type: [Number] })
   @IsOptional()
   @IsArray()
-  @ArrayMinSize(1)
+  @ArrayMinSize(0)
   @ArrayMaxSize(7)
   @ArrayUnique()
   @IsInt({ each: true })

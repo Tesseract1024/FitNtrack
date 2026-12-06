@@ -1,13 +1,14 @@
 import { Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, ParseUUIDPipe, Post, Query, UseGuards, DefaultValuePipe } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
-import { CurrentUser, ResponseMessage, Roles } from '@/common/decorators';
+import { CurrentUser, ResponseMessage, Roles, SkipScreeningCheck } from '@/common/decorators';
 import { NotImpersonatingGuard } from '@/common/guards/not-impersonating.guard';
 import { NotificationsService } from './notifications.service';
 
 /** The bell. Self-scoped: the user id always comes from the token. */
 @ApiTags('Me - Notifications')
 @ApiBearerAuth()
+@SkipScreeningCheck()
 @Roles(Role.CLIENT, Role.ADMIN)
 @Controller('me/notifications')
 export class NotificationsController {

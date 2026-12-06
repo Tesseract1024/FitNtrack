@@ -33,6 +33,7 @@ import {
   RestoreClientDto,
   UpdateClientDto,
   UpdateMyProfileDto,
+  UpdateMySettingsDto,
 } from './dto/client.dto';
 
 const clientSelect = {
@@ -753,6 +754,62 @@ export class ClientsService {
     const me = await this.prisma.user.findFirst({ where: { id: userId, deletedAt: null }, select: clientSelect });
     if (!me) throw new NotFoundException('Account not found');
     return me;
+  }
+
+  async getMySettings(userId: string) {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      select: { timezone: true, preferences: true },
+    });
+    if (!user) throw new NotFoundException('Account not found');
+    return this.mergeSettings(user.timezone, user.preferences);
+  }
+
+  async updateMySettings(userId: string, dto: UpdateMySettingsDto) {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      select: { timezone: true, preferences: true },
+    });
+    if (!user) throw new NotFoundException('Account not found');
+
+    const { timezone, ...prefPatch } = dto;
+    const existing =
+      user.preferences && typeof user.preferences === 'object' && !Array.isArray(user.preferences)
+        ? (user.preferences as Record<string, unknown>)
+        : {};
+    const nextPrefs = { ...existing, ...prefPatch };
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        ...(timezone !== undefined ? { timezone } : {}),
+        preferences: nextPrefs as Prisma.InputJsonValue,
+      },
+      select: { timezone: true, preferences: true },
+    });
+    return this.mergeSettings(updated.timezone, updated.preferences);
+  }
+
+  private mergeSettings(timezone: string, raw: unknown) {
+    const p =
+      raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+    return {
+      theme: p.theme === 'dark' || p.theme === 'system' ? p.theme : 'light',
+      compactMode: typeof p.compactMode === 'boolean' ? p.compactMode : false,
+      notifyCheckins: typeof p.notifyCheckins === 'boolean' ? p.notifyCheckins : true,
+      notifyWorkouts: typeof p.notifyWorkouts === 'boolean' ? p.notifyWorkouts : true,
+      notifyMessages: typeof p.notifyMessages === 'boolean' ? p.notifyMessages : true,
+      notifyHealthAlerts: typeof p.notifyHealthAlerts === 'boolean' ? p.notifyHealthAlerts : true,
+      notifyWeeklyDigest: typeof p.notifyWeeklyDigest === 'boolean' ? p.notifyWeeklyDigest : false,
+      quietHoursEnabled: typeof p.quietHoursEnabled === 'boolean' ? p.quietHoursEnabled : false,
+      quietHoursStart: typeof p.quietHoursStart === 'string' ? p.quietHoursStart : '22:00',
+      quietHoursEnd: typeof p.quietHoursEnd === 'string' ? p.quietHoursEnd : '07:00',
+      timezone,
+      units: p.units === 'imperial' ? 'imperial' : 'metric',
+      defaultCheckinFrequency: p.defaultCheckinFrequency === 'MONTHLY' ? 'MONTHLY' : 'WEEKLY',
+      defaultRestSeconds: typeof p.defaultRestSeconds === 'number' ? p.defaultRestSeconds : 90,
+      autoSaveDrafts: typeof p.autoSaveDrafts === 'boolean' ? p.autoSaveDrafts : true,
+    };
   }
 
   async updateMe(userId: string, dto: UpdateMyProfileDto): Promise<ClientRecord> {

@@ -88,17 +88,20 @@ class DueCheckin {
     required this.forDate,
     required this.questions,
     this.description,
+    this.dueWeekday,
     this.dueDayOfMonth,
     this.submission,
   });
   final String templateId, name, frequency;
   final String? description;
+  final int? dueWeekday;
   final int? dueDayOfMonth;
   final DateTime forDate;
   final List<CheckinQuestion> questions;
   final CheckinSubmission? submission;
 
   bool get done => submission != null;
+  bool get isWeekly => frequency == 'WEEKLY';
 
   factory DueCheckin.fromJson(Map<String, dynamic> j) {
     final t = jmap(j['template']) ?? const {};
@@ -108,6 +111,7 @@ class DueCheckin {
       name: js(t['name']) ?? 'Check-in',
       frequency: js(t['frequency']) ?? 'MONTHLY',
       description: js(t['description']),
+      dueWeekday: ji(t['dueWeekday']),
       dueDayOfMonth: ji(t['dueDayOfMonth']),
       forDate:
           parseDateOnly(js(j['forDate']) ?? DateTime.now().toIso8601String()),

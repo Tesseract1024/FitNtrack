@@ -69,6 +69,7 @@ model User {
   phone        String?
   avatarPath   String?    @map("avatar_path")
   timezone     String     @default("Asia/Kolkata")
+  preferences  Json       @default("{}")
   lastLoginAt  DateTime?  @map("last_login_at")
   createdAt    DateTime   @default(now()) @map("created_at")
   updatedAt    DateTime   @updatedAt @map("updated_at")
@@ -92,6 +93,8 @@ model User {
   dailyLogs          DailyLog[]
   measurements       BodyMeasurement[]
   progressPhotos     ProgressPhoto[]
+  healthScreenings   HealthScreening[]       @relation("ScreeningClient")
+  reviewedScreenings HealthScreening[]       @relation("ScreeningReviewer")
   coachNotes         CoachNote[]             @relation("NoteClient")
   authoredNotes      CoachNote[]             @relation("NoteAuthor")
   auditActor         AuditLog[]              @relation("AuditActor")
@@ -433,6 +436,7 @@ model SetLog {
 // ============================ CHECK-INS =====================================
 
 enum CheckinFrequency {
+  WEEKLY
   MONTHLY
 }
 
@@ -445,13 +449,15 @@ enum QuestionType {
   PHOTO
 }
 
-/// Admin-defined monthly check-in form (e.g. "Monthly check-in").
+/// Admin-defined weekly or monthly check-in form (e.g. "Weekly check-in", "Monthly review").
 model CheckinTemplate {
   id            String           @id @default(uuid()) @db.Uuid
   name          String
   description   String?
   frequency     CheckinFrequency @default(MONTHLY)
-  /// Day of month (1-31) the check-in is due (clamped to month length). Null = 1st of month.
+  /// ISO weekday (1=Mon..7=Sun) the check-in is due for WEEKLY forms. Null = Monday of week.
+  dueWeekday    Int?             @map("due_weekday")
+  /// Day of month (1-31) the check-in is due for MONTHLY forms (clamped to month length). Null = 1st of month.
   dueDayOfMonth Int?             @map("due_day_of_month")
   /// Applies to every active client unless explicitly assigned
   isDefault     Boolean          @default(false) @map("is_default")
@@ -745,4 +751,53 @@ model PainReport {
   @@index([clientId, status])
   @@index([sessionId])
   @@map("pain_reports")
+}
+
+// ============================ HEALTH SCREENING ==============================
+
+enum ScreeningStatus {
+  PENDING
+  NEEDS_FOLLOW_UP
+  AWAITING_MEDICAL_CLEARANCE
+  CLEARED
+  DECLINED
+}
+
+/// Client Health & Fitness Check submissions + agreement + coach review/clearance.
+/// Historical submissions are preserved (append-only on each client submission).
+model HealthScreening {
+  id                         String          @id @default(uuid()) @db.Uuid
+  clientId                   String          @map("client_id") @db.Uuid
+  formVersion                String          @default("1.0") @map("form_version") @db.VarChar(20)
+  q1HeartProblems            Boolean         @map("q1_heart_problems")
+  q2ChestPain                Boolean         @map("q2_chest_pain")
+  q3DizzinessFainting        Boolean         @map("q3_dizziness_fainting")
+  q4JointMuscleBack          Boolean         @map("q4_joint_muscle_back")
+  q5HealthCondition          Boolean         @map("q5_health_condition")
+  q6Medication               Boolean         @map("q6_medication")
+  q7RecentSurgeryInjury      Boolean         @map("q7_recent_surgery_injury")
+  currentInjuriesDiscomfort  String?         @map("current_injuries_discomfort")
+  additionalNotes            String?         @map("additional_notes")
+  confirmHonestAnswers       Boolean         @map("confirm_honest_answers")
+  confirmInjuryRisk          Boolean         @map("confirm_injury_risk")
+  confirmInformCoach         Boolean         @map("confirm_inform_coach")
+  agreed                     Boolean
+  status                     ScreeningStatus @default(PENDING)
+  submittedAt                DateTime        @default(now()) @map("submitted_at")
+  reviewedById               String?         @map("reviewed_by_id") @db.Uuid
+  reviewedAt                 DateTime?       @map("reviewed_at")
+  coachReviewNotes           String?         @map("coach_review_notes")
+  medicalClearanceRequired   Boolean         @default(false) @map("medical_clearance_required")
+  medicalClearanceReceived   Boolean         @default(false) @map("medical_clearance_received")
+  medicalClearanceNotes      String?         @map("medical_clearance_notes")
+  medicalClearanceDate       DateTime?       @map("medical_clearance_date")
+  createdAt                  DateTime        @default(now()) @map("created_at")
+  updatedAt                  DateTime        @updatedAt @map("updated_at")
+
+  client     User  @relation("ScreeningClient", fields: [clientId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("ScreeningReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([clientId, createdAt])
+  @@index([status])
+  @@map("health_screenings")
 }

@@ -45,7 +45,7 @@ export function Avatar({ name, size = 32 }: { name: string; size?: number }) {
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={clsx('animate-pulse rounded bg-[#e8eae4]', className)} />;
+  return <div aria-hidden className={clsx('animate-pulse rounded bg-surface-2', className)} />;
 }
 
 export function LoadingRows({ rows = 5 }: { rows?: number }) {
@@ -124,7 +124,7 @@ export function Sheet({ open, onClose, title, children, wide, footer }: { open: 
             </button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">{children}</div>
-          {footer ? <div className="flex shrink-0 justify-end gap-2 border-t border-rule bg-[#fafaf8] px-5 py-3">{footer}</div> : null}
+          {footer ? <div className="flex shrink-0 justify-end gap-2 border-t border-rule bg-surface-2 px-5 py-3">{footer}</div> : null}
         </div>
       ) : null}
     </dialog>
@@ -164,7 +164,7 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
           onClick={() => onChange(t.id)}
           className={clsx(
             'whitespace-nowrap rounded-[6px] px-3.5 py-1.5 text-[0.88rem] font-semibold transition-colors',
-            value === t.id ? 'bg-ink text-white shadow-xs' : 'text-ink-2 hover:bg-paper hover:text-ink',
+            value === t.id ? 'bg-ink text-paper shadow-xs' : 'text-ink-2 hover:bg-paper hover:text-ink',
           )}
         >
           {t.label}

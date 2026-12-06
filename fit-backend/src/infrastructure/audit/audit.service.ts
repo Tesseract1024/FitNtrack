@@ -38,7 +38,11 @@ export type AuditAction =
   | 'program.assignment_updated'
   | 'checkin.template_created'
   | 'checkin.template_updated'
-  | 'checkin.reviewed';
+  | 'checkin.reviewed'
+  | 'health_screening.cleared'
+  | 'health_screening.declined'
+  | 'health_screening.flagged_follow_up'
+  | 'health_screening.reviewed';
 
 export interface AuditEntry {
   action: AuditAction;

@@ -2,7 +2,7 @@ import { Body, Controller, Get, Header, HttpCode, HttpStatus, Patch, Post, UseGu
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuthenticatedUser } from '@/common/auth/jwt-payload.interface';
-import { CurrentUser, Public, RequestMetadata, ResponseMessage } from '@/common/decorators';
+import { CurrentUser, Public, RequestMetadata, ResponseMessage, SkipScreeningCheck } from '@/common/decorators';
 import type { RequestMeta } from '@/common/decorators/request-meta.decorator';
 import { NotImpersonatingGuard } from '@/common/guards/not-impersonating.guard';
 import { AuthService } from './auth.service';
@@ -22,6 +22,7 @@ import {
 const CREDENTIAL_THROTTLE = { default: { limit: 10, ttl: 60_000 } };
 
 @ApiTags('Auth')
+@SkipScreeningCheck()
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}

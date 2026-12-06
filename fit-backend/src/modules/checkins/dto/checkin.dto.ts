@@ -70,7 +70,14 @@ export class CreateCheckinTemplateDto {
   @IsEnum(CheckinFrequency)
   frequency?: CheckinFrequency;
 
-  @ApiPropertyOptional({ example: 1, description: 'Day of month due (1..31, clamped to month length)' })
+  @ApiPropertyOptional({ example: 7, description: 'ISO weekday due for WEEKLY check-ins (1=Mon..7=Sun)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(7)
+  dueWeekday?: number | null;
+
+  @ApiPropertyOptional({ example: 1, description: 'Day of month due for MONTHLY check-ins (1..31, clamped to month length)' })
   @IsOptional()
   @IsInt()
   @Min(1)

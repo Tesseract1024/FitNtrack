@@ -97,6 +97,7 @@ export class DashboardService {
         select: {
           id: true,
           frequency: true,
+          dueWeekday: true,
           dueDayOfMonth: true,
           isDefault: true,
           assignments: { select: { clientId: true } },
@@ -402,7 +403,7 @@ export class DashboardService {
 
     const assignedTemplates = await this.prisma.checkinTemplate.findMany({
       where: { isActive: true, OR: [{ isDefault: true }, { assignments: { some: { clientId } } }] },
-      select: { id: true, frequency: true, dueDayOfMonth: true },
+      select: { id: true, frequency: true, dueWeekday: true, dueDayOfMonth: true },
     });
 
     const expectedPairs: { templateId: string; key: string; frequency: CheckinFrequency }[] = [];

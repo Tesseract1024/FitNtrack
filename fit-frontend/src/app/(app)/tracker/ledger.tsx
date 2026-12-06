@@ -195,7 +195,7 @@ export function Ledger({ days, upcoming, onOpenCheckin }: { days: TrackerDay[]; 
                 className={clsx(
                   'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors',
                   active
-                    ? 'border-ink bg-ink text-white'
+                    ? 'border-ink bg-ink text-paper'
                     : 'border-rule-strong bg-surface text-ink-2 hover:bg-surface-2',
                 )}
               >

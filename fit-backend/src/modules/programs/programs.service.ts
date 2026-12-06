@@ -1,14 +1,15 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { AssignmentStatus, Prisma, ProgramKind, Role } from '@prisma/client';
+import { AssignmentStatus, Prisma, ProgramKind, Role, UserStatus } from '@prisma/client';
 import { AuthenticatedUser } from '@/common/auth/jwt-payload.interface';
 import { paginate } from '@/common/dto/pagination.dto';
 import { Paginated } from '@/common/interfaces/api-response.interface';
-import { parseDateOnly } from '@/common/utils/date.util';
+import { addDays, parseDateOnly } from '@/common/utils/date.util';
 import { AuditService } from '@/infrastructure/audit/audit.service';
 import { PrismaService } from '@/infrastructure/prisma/prisma.service';
 import { NotificationsService, shortDay } from '@/infrastructure/notifications/notifications.service';
 import {
   AssignProgramDto,
+  AssignmentDurationUnit,
   CreateProgramDto,
   DuplicateProgramDto,
   ListProgramsQueryDto,
@@ -292,13 +293,31 @@ export class ProgramsService {
   // -------------------------------------------------------- assignments ---
 
   /**
-   * Gives a program to a client.
+   * Gives a program to a client (or every active client when `dto.assignToAll` is true).
    *
    * TEMPLATE    -> snapshots it into a brand-new CLIENT_PLAN, then assigns that,
    *                so the client is insulated from later template edits.
    * CLIENT_PLAN -> assigned directly (it already belongs to that client).
    */
-  async assign(programId: string, dto: AssignProgramDto, admin: AuthenticatedUser): Promise<AssignmentDetail> {
+  async assign(
+    programId: string,
+    dto: AssignProgramDto,
+    admin: AuthenticatedUser,
+  ): Promise<AssignmentDetail | { assignedCount: number; assignments: AssignmentDetail[] }> {
+    if (dto.assignToAll) {
+      return this.assignAll(programId, dto, admin);
+    }
+    if (!dto.clientId) {
+      throw new BadRequestException('clientId is required unless assignToAll is true');
+    }
+    return this.assignSingle(programId, { ...dto, clientId: dto.clientId }, admin);
+  }
+
+  private async assignSingle(
+    programId: string,
+    dto: AssignProgramDto & { clientId: string },
+    admin: AuthenticatedUser,
+  ): Promise<AssignmentDetail> {
     const program = await this.getById(programId);
     if (program.archivedAt) throw new BadRequestException('Cannot assign an archived program');
     if (program.days.length === 0) throw new BadRequestException('This program has no days yet');
@@ -310,8 +329,11 @@ export class ProgramsService {
     await this.assertAssignee(dto.clientId, admin.id);
 
     const startDate = parseDateOnly(dto.startDate);
-    const endDate = dto.endDate ? parseDateOnly(dto.endDate) : null;
+    const endDate = this.resolveEndDate(startDate, dto, null);
     if (endDate && endDate < startDate) throw new BadRequestException('endDate must be after startDate');
+
+    const trainingWeekdays =
+      dto.trainingWeekdays !== undefined ? [...dto.trainingWeekdays].sort((a, b) => a - b) : [1, 2, 3, 4, 5];
 
     const assignment = await this.prisma.$transaction(async (tx) => {
       if (dto.replaceActive) {
@@ -348,7 +370,7 @@ export class ProgramsService {
           assignedById: admin.id,
           startDate,
           endDate,
-          trainingWeekdays: (dto.trainingWeekdays ?? [1, 2, 3, 4, 5]).sort((a, b) => a - b),
+          trainingWeekdays,
           notes: dto.notes,
         },
         include: assignmentInclude,
@@ -377,6 +399,35 @@ export class ProgramsService {
     return assignment;
   }
 
+  async assignAll(
+    programId: string,
+    dto: AssignProgramDto,
+    admin: AuthenticatedUser,
+  ): Promise<{ assignedCount: number; assignments: AssignmentDetail[] }> {
+    const program = await this.getById(programId);
+    if (program.archivedAt) throw new BadRequestException('Cannot assign an archived program');
+    if (program.days.length === 0) throw new BadRequestException('This program has no days yet');
+    if (program.kind !== ProgramKind.TEMPLATE) {
+      throw new BadRequestException('Only library templates can be assigned to all clients');
+    }
+
+    const clients = await this.prisma.user.findMany({
+      where: { role: Role.CLIENT, status: UserStatus.ACTIVE, deletedAt: null },
+      select: { id: true },
+      orderBy: { fullName: 'asc' },
+    });
+    if (clients.length === 0) {
+      throw new BadRequestException('No active clients found to assign this program to');
+    }
+
+    const assignments: AssignmentDetail[] = [];
+    for (const c of clients) {
+      const a = await this.assignSingle(programId, { ...dto, clientId: c.id }, admin);
+      assignments.push(a);
+    }
+    return { assignedCount: assignments.length, assignments };
+  }
+
   async listAssignments(filter: {
     clientId?: string;
     programId?: string;
@@ -393,12 +444,34 @@ export class ProgramsService {
     });
   }
 
+  private resolveEndDate(
+    startDate: Date,
+    dto: { endDate?: string | null; durationUnit?: AssignmentDurationUnit; durationCount?: number },
+    fallback: Date | null,
+  ): Date | null {
+    if (dto.endDate === null) return null;
+    if (dto.endDate) return parseDateOnly(dto.endDate);
+    if (dto.durationUnit && dto.durationCount) {
+      if (dto.durationUnit === AssignmentDurationUnit.WEEKLY) {
+        return addDays(startDate, dto.durationCount * 7 - 1);
+      }
+      const targetMonthIdx = startDate.getUTCMonth() + dto.durationCount;
+      const targetYear = startDate.getUTCFullYear() + Math.floor(targetMonthIdx / 12);
+      const normMonth = targetMonthIdx % 12;
+      const daysInTargetMonth = new Date(Date.UTC(targetYear, normMonth + 1, 0)).getUTCDate();
+      const clampedDay = Math.min(startDate.getUTCDate(), daysInTargetMonth);
+      const endPlusOne = new Date(Date.UTC(targetYear, normMonth, clampedDay));
+      return addDays(endPlusOne, -1);
+    }
+    return fallback;
+  }
+
   async updateAssignment(id: string, dto: UpdateAssignmentDto, admin: AuthenticatedUser): Promise<AssignmentDetail> {
     const existing = await this.prisma.programAssignment.findUnique({ where: { id } });
     if (!existing) throw new NotFoundException('Assignment not found');
 
     const startDate = dto.startDate ? parseDateOnly(dto.startDate) : existing.startDate;
-    const endDate = dto.endDate ? parseDateOnly(dto.endDate) : existing.endDate;
+    const endDate = this.resolveEndDate(startDate, dto, existing.endDate);
     if (endDate && endDate < startDate) throw new BadRequestException('endDate must be after startDate');
 
     const assignment = await this.prisma.programAssignment.update({

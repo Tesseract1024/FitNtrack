@@ -12,7 +12,7 @@ import { get } from '@/lib/api';
 import { todayISO } from '@/lib/format';
 import { useMe } from '@/lib/hooks';
 import { clearAppCaches } from '@/lib/pwa';
-import type { DueCheckin, TodayWorkout } from '@/lib/types';
+import type { DueCheckin, HealthScreeningStatusResponse, TodayWorkout } from '@/lib/types';
 
 function ClientIcon({ name }: { name: string }) {
   const props = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
@@ -70,26 +70,39 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
     .map((href) => visibleNav.find((n) => n.href === href))
     .filter((n): n is (typeof CLIENT_NAV)[number] => Boolean(n));
 
+  const needsScreeningGate = Boolean(me.data && me.data.role === 'CLIENT' && !me.data.impersonatedBy);
+  const screeningQ = useQuery({
+    queryKey: ['me-health-screening-status'],
+    queryFn: () => get<HealthScreeningStatusResponse>('me/health-screening/status'),
+    enabled: needsScreeningGate,
+    staleTime: 30_000,
+  });
+  const screeningChecking = needsScreeningGate && screeningQ.isLoading;
+  const screeningCleared = !needsScreeningGate || Boolean(screeningQ.data?.canAccessDashboard);
+
   const unreadMsgs = useQuery({
     queryKey: ['me-messages-unread'],
     queryFn: () => get<{ count: number }>('me/messages/unread-count'),
     refetchInterval: 30_000,
-    enabled: canUseClientMessages,
+    enabled: canUseClientMessages && screeningCleared,
   });
   const unreadNotifs = useQuery({
     queryKey: ['me-notifications-unread'],
     queryFn: () => get<{ count: number }>('me/notifications/unread-count'),
     refetchInterval: 30_000,
+    enabled: Boolean(me.data),
   });
   const dueCheckins = useQuery({
     queryKey: ['me-checkins-due'],
     queryFn: () => get<DueCheckin[]>('me/checkins/due'),
     refetchInterval: 60_000,
+    enabled: screeningCleared,
   });
   const todayWorkout = useQuery({
     queryKey: ['me-today', today],
     queryFn: () => get<TodayWorkout>('me/workouts/today', { date: today }),
     staleTime: 30_000,
+    enabled: screeningCleared,
   });
 
   const msgCount = unreadMsgs.data?.count ?? 0;
@@ -99,6 +112,11 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
 
   useEffect(() => setMobileOpen(false), [path]);
   useEffect(() => setDismissPwd(false), [me.data?.id]);
+  useEffect(() => {
+    if (needsScreeningGate && !screeningChecking && !screeningCleared && path !== '/me/health-check') {
+      router.replace('/me/health-check');
+    }
+  }, [needsScreeningGate, screeningChecking, screeningCleared, path, router]);
 
   async function signOut() {
     setSigningOut(true);
@@ -346,7 +364,13 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
             </div>
           ) : null}
 
-          {children}
+          {needsScreeningGate && (screeningChecking || (!screeningCleared && path !== '/me/health-check')) ? (
+            <div className="mx-auto max-w-xl py-12 text-center text-sm font-medium text-ink-2">
+              Checking your Health &amp; Fitness Check status…
+            </div>
+          ) : (
+            children
+          )}
         </div>
       </main>
 

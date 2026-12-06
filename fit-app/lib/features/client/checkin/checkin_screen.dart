@@ -43,7 +43,9 @@ class CheckinCard extends ConsumerWidget {
                           Text(
                             d.done
                                 ? 'Submitted. Tap to update.'
-                                : 'Monthly check-in · Due this month',
+                                : d.isWeekly
+                                    ? 'Weekly check-in · Due this week'
+                                    : 'Monthly check-in · Due this month',
                             style: AppText.caption.copyWith(
                                 color: d.done ? p.muted : p.dueText,
                                 fontSize: 13.5),

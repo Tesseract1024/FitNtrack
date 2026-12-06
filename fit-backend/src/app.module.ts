@@ -7,6 +7,7 @@ import type { IncomingMessage } from 'node:http';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
+import { ScreeningClearedGuard } from './common/guards/screening-cleared.guard';
 import { TransformResponseInterceptor } from './common/interceptors/transform-response.interceptor';
 import { AppConfigModule } from './config/app-config.module';
 import { AppConfigService } from './config/app-config.service';
@@ -22,6 +23,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { MessagesModule } from './modules/messages/messages.module';
 import { ExercisesModule } from './modules/exercises/exercises.module';
 import { HealthModule } from './modules/health/health.module';
+import { HealthScreeningModule } from './modules/health-screening/health-screening.module';
 import { PainReportsModule } from './modules/pain-reports/pain-reports.module';
 import { ProgramsModule } from './modules/programs/programs.module';
 import { TrackingModule } from './modules/tracking/tracking.module';
@@ -68,6 +70,7 @@ import { WorkoutsModule } from './modules/workouts/workouts.module';
     AuditModule,
     NotificationsModule,
     HealthModule,
+    HealthScreeningModule,
     AuthModule,
     ClientsModule,
     ExercisesModule,
@@ -80,10 +83,11 @@ import { WorkoutsModule } from './modules/workouts/workouts.module';
     PainReportsModule,
   ],
   providers: [
-    // Order matters: throttle -> authenticate -> authorise
+    // Order matters: throttle -> authenticate -> authorise -> screening gate
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: ScreeningClearedGuard },
     { provide: APP_INTERCEPTOR, useClass: TransformResponseInterceptor },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
   ],

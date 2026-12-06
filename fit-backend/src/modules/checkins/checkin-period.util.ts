@@ -1,8 +1,9 @@
 import { CheckinFrequency } from '@prisma/client';
-import { addDays, toDateOnly } from '@/common/utils/date.util';
+import { addDays, isoWeekday, toDateOnly } from '@/common/utils/date.util';
 
 export interface CheckinScheduleRule {
   frequency?: CheckinFrequency;
+  dueWeekday?: number | null;
   dueDayOfMonth: number | null;
 }
 
@@ -18,13 +19,21 @@ export function clampedMonthDate(year: number, month0: number, targetDay: number
 }
 
 /**
- * The canonical calendar period date (`forDate`) a monthly check-in submission on `date`
+ * The canonical calendar period date (`forDate`) a check-in submission on `date`
  * belongs to:
- * - With `dueDayOfMonth`: most recent monthly due day (clamped to month length, e.g.
+ * - WEEKLY with `dueWeekday` (1=Mon..7=Sun): most recent `dueWeekday` on or before `date`.
+ * - WEEKLY without `dueWeekday`: Monday of `date`'s ISO week.
+ * - MONTHLY with `dueDayOfMonth`: most recent monthly due day (clamped to month length, e.g.
  *   31 -> 28/29 in Feb) on or before `date`.
- * - Without `dueDayOfMonth`: 1st of `date`'s calendar month.
+ * - MONTHLY without `dueDayOfMonth`: 1st of `date`'s calendar month.
  */
 export function checkinPeriodDate(rule: CheckinScheduleRule, date: Date): Date {
+  if (rule.frequency === CheckinFrequency.WEEKLY) {
+    const targetWeekday = rule.dueWeekday && rule.dueWeekday >= 1 && rule.dueWeekday <= 7 ? rule.dueWeekday : 1;
+    const diff = (isoWeekday(date) - targetWeekday + 7) % 7;
+    return addDays(date, -diff);
+  }
+
   const y = date.getUTCFullYear();
   const m = date.getUTCMonth();
   if (!rule.dueDayOfMonth) {
@@ -50,12 +59,14 @@ export function expectedPeriodKeysInRange(rule: CheckinScheduleRule, from: Date,
   if (from > to) return [];
   const fromKey = toDateOnly(from);
   const seen = new Set<string>();
+  const isUnpinned =
+    rule.frequency === CheckinFrequency.WEEKLY ? !rule.dueWeekday : !rule.dueDayOfMonth;
 
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const p = checkinPeriodDate(rule, d);
     const key = toDateOnly(p);
-    if (!rule.dueDayOfMonth) {
-      // Any day in that calendar month makes that month's check-in expected.
+    if (isUnpinned) {
+      // Any day in that week/month makes that period's check-in expected.
       seen.add(key);
     } else if (key >= fromKey) {
       seen.add(key);

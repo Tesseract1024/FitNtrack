@@ -12,6 +12,7 @@ import { fmtDay, ordinal, relativeTime } from '@/lib/format';
 import type { CheckinQuestion, CheckinTemplate, DueCheckin, Submission } from '@/lib/types';
 
 type TabId = 'due' | 'history';
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
 
 function CheckinFormSheet({
   target,
@@ -344,7 +345,7 @@ function CheckinsInner() {
 
   return (
     <>
-      <PageHeader title="Check-ins" note="Submit your monthly check-in forms and read feedback from your coach." />
+      <PageHeader title="Check-ins" note="Submit your weekly and monthly check-in forms and read feedback from your coach." />
 
       <Tabs
         value={tab}
@@ -361,20 +362,32 @@ function CheckinsInner() {
         ) : dueQ.isError ? (
           <ErrorNote error={dueQ.error} retry={() => dueQ.refetch()} />
         ) : (dueQ.data ?? []).length === 0 ? (
-          <div className="panel"><Empty title="No check-ins scheduled right now">When your coach assigns monthly check-in forms, they appear here.</Empty></div>
+          <div className="panel"><Empty title="No check-ins scheduled right now">When your coach assigns weekly or monthly check-in forms, they appear here.</Empty></div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
-            {(dueQ.data ?? []).map((item) => (
+            {(dueQ.data ?? []).map((item) => {
+              const isWeekly = item.template.frequency === 'WEEKLY';
+              const weekdayLabel =
+                item.template.dueWeekday && item.template.dueWeekday >= 1 && item.template.dueWeekday <= 7
+                  ? WEEKDAYS[item.template.dueWeekday - 1]
+                  : null;
+              return (
               <div key={item.template.id} className="panel flex flex-col justify-between p-5">
                 <div>
                   <div className="mb-2 flex items-center justify-between gap-2">
-                    <Chip tone="blue">
-                      {item.template.dueDayOfMonth ? `Monthly · Due ${ordinal(item.template.dueDayOfMonth)}` : 'Monthly'}
+                    <Chip tone={isWeekly ? 'green' : 'blue'}>
+                      {isWeekly
+                        ? weekdayLabel
+                          ? `Weekly · Due ${weekdayLabel}`
+                          : 'Weekly'
+                        : item.template.dueDayOfMonth
+                          ? `Monthly · Due ${ordinal(item.template.dueDayOfMonth)}`
+                          : 'Monthly'}
                     </Chip>
                     {item.submission ? (
                       <Chip tone="green">Submitted ✓</Chip>
                     ) : (
-                      <Chip tone="yellow">Due this month</Chip>
+                      <Chip tone="yellow">{isWeekly ? 'Due this week' : 'Due this month'}</Chip>
                     )}
                   </div>
                   <h2 className="text-lg font-bold text-ink">{item.template.name}</h2>
@@ -399,7 +412,8 @@ function CheckinsInner() {
                   ) : null}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )
       ) : (

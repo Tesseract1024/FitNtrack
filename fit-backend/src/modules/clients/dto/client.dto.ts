@@ -203,6 +203,86 @@ export class DeleteMyAccountDto {
   confirmation!: string;
 }
 
+export class UpdateMySettingsDto {
+  @ApiPropertyOptional({ enum: ['light', 'dark', 'system'] })
+  @IsOptional()
+  @IsIn(['light', 'dark', 'system'])
+  theme?: 'light' | 'dark' | 'system';
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  compactMode?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  notifyCheckins?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  notifyWorkouts?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  notifyMessages?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  notifyHealthAlerts?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  notifyWeeklyDigest?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  quietHoursEnabled?: boolean;
+
+  @ApiPropertyOptional({ example: '22:00' })
+  @IsOptional()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Use HH:MM 24-hour time' })
+  quietHoursStart?: string;
+
+  @ApiPropertyOptional({ example: '07:00' })
+  @IsOptional()
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Use HH:MM 24-hour time' })
+  quietHoursEnd?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsTimeZone()
+  timezone?: string;
+
+  @ApiPropertyOptional({ enum: ['metric', 'imperial'] })
+  @IsOptional()
+  @IsIn(['metric', 'imperial'])
+  units?: 'metric' | 'imperial';
+
+  @ApiPropertyOptional({ enum: ['WEEKLY', 'MONTHLY'] })
+  @IsOptional()
+  @IsIn(['WEEKLY', 'MONTHLY'])
+  defaultCheckinFrequency?: 'WEEKLY' | 'MONTHLY';
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(15)
+  @Max(600)
+  defaultRestSeconds?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  autoSaveDrafts?: boolean;
+}
+
 export class ListClientsQueryDto extends PaginationQueryDto {
   @ApiPropertyOptional({ description: 'Search by name, email or username' })
   @IsOptional()

@@ -189,9 +189,18 @@ function Inner() {
 
   return (
     <>
-      <Link href={isDeleted ? '/clients?view=deleted' : '/clients'} className="btn btn-text -ml-2 mb-3">
-        {isDeleted ? 'Deleted accounts' : 'All clients'}
-      </Link>
+      <div className="mb-3 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => router.push(isDeleted ? '/clients?view=deleted' : '/clients')}
+          className="btn btn-quiet btn-sm"
+        >
+          ← Back
+        </button>
+        <Link href={isDeleted ? '/clients?view=deleted' : '/clients'} className="btn btn-text">
+          {isDeleted ? 'Deleted accounts' : 'All clients'}
+        </Link>
+      </div>
       {!c ? (
         <div className="mb-8 space-y-3"><Skeleton className="h-9 w-64" /><Skeleton className="h-4 w-80" /></div>
       ) : (

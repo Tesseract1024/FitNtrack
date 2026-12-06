@@ -9,6 +9,7 @@ import '../../features/client/calendar/calendar_screen.dart';
 import '../../features/client/checkin/checkin_models.dart';
 import '../../features/client/checkin/checkin_screen.dart';
 import '../../features/client/client_shell.dart';
+import '../../features/client/health_check/health_check_screen.dart';
 import '../../features/client/models/client_models.dart';
 import '../../features/client/profile/profile_screen.dart';
 import '../../features/client/models/client_models.dart';
@@ -33,6 +34,7 @@ import '../../features/notifications/notifications.dart';
 import '../widgets/plate.dart';
 
 const clientHome = '/client/today';
+const clientHealthCheck = '/client/health-check';
 const coachHome = '/coach/today';
 
 /// Pure routing rule, kept separate so it can be unit-tested.
@@ -45,6 +47,12 @@ String? guardRedirect(SessionState s, String loc) {
       return isPublic ? null : '/login';
     case SessionPhase.signedIn:
       final user = s.user!;
+      if (user.isClient && !s.isImpersonating && !s.screeningCleared) {
+        return loc == clientHealthCheck ? null : clientHealthCheck;
+      }
+      if (loc == clientHealthCheck) {
+        return user.isAdmin ? coachHome : clientHome;
+      }
       if (loc == '/splash' || isPublic)
         return user.isAdmin ? coachHome : clientHome;
       // Role guards. While impersonating, the effective user is the CLIENT, so
@@ -72,6 +80,11 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/splash', builder: (_, __) => const _Splash()),
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
+      GoRoute(
+        path: clientHealthCheck,
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) => const HealthCheckScreen(),
+      ),
       // Shared by coach and client (each sees only their own).
       GoRoute(
           path: '/notifications',

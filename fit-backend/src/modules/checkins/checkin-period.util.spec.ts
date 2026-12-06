@@ -37,4 +37,31 @@ describe('checkinPeriodDate', () => {
     expect(expectedPeriodKeysInRange(monthly15, d('2026-11-20'), d('2026-11-29'))).toEqual([]);
     expect(expectedPeriodKeysInRange(monthly15, d('2026-11-01'), d('2026-11-29'))).toEqual(['2026-11-15']);
   });
+
+  it('WEEKLY without dueWeekday maps every date in the week to Monday', () => {
+    const rule = { frequency: CheckinFrequency.WEEKLY, dueWeekday: null, dueDayOfMonth: null };
+    // 2026-12-07 is Monday, 2026-12-13 is Sunday
+    expect(toDateOnly(checkinPeriodDate(rule, d('2026-12-07')))).toBe('2026-12-07');
+    expect(toDateOnly(checkinPeriodDate(rule, d('2026-12-09')))).toBe('2026-12-07');
+    expect(toDateOnly(checkinPeriodDate(rule, d('2026-12-13')))).toBe('2026-12-07');
+    expect(toDateOnly(checkinPeriodDate(rule, d('2026-12-06')))).toBe('2026-11-30');
+  });
+
+  it('WEEKLY with dueWeekday=7 (Sunday) maps to current or previous Sunday', () => {
+    const rule = { frequency: CheckinFrequency.WEEKLY, dueWeekday: 7, dueDayOfMonth: null };
+    expect(toDateOnly(checkinPeriodDate(rule, d('2026-12-06')))).toBe('2026-12-06');
+    expect(toDateOnly(checkinPeriodDate(rule, d('2026-12-09')))).toBe('2026-12-06');
+    expect(toDateOnly(checkinPeriodDate(rule, d('2026-12-13')))).toBe('2026-12-13');
+  });
+
+  it('expectedPeriodKeysInRange computes fair expected weekly check-in windows', () => {
+    const weeklySunday = { frequency: CheckinFrequency.WEEKLY, dueWeekday: 7, dueDayOfMonth: null };
+    // 2026-12-08 (Tue) to 2026-12-12 (Sat): Sunday 2026-12-06 was before `from`, Sunday 2026-12-13 is after `to`
+    expect(expectedPeriodKeysInRange(weeklySunday, d('2026-12-08'), d('2026-12-12'))).toEqual([]);
+    // 2026-12-01 (Tue) to 2026-12-15 (Tue): Sundays are 2026-12-06 and 2026-12-13
+    expect(expectedPeriodKeysInRange(weeklySunday, d('2026-12-01'), d('2026-12-15'))).toEqual([
+      '2026-12-06',
+      '2026-12-13',
+    ]);
+  });
 });

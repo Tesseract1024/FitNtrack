@@ -3,11 +3,11 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { Throttle } from '@nestjs/throttler';
 import { AuthenticatedUser } from '@/common/auth/jwt-payload.interface';
-import { CurrentUser, RequestMetadata, ResponseMessage, Roles } from '@/common/decorators';
+import { CurrentUser, RequestMetadata, ResponseMessage, Roles, SkipScreeningCheck } from '@/common/decorators';
 import type { RequestMeta } from '@/common/decorators/request-meta.decorator';
 import { NotImpersonatingGuard } from '@/common/guards/not-impersonating.guard';
 import { ClientsService } from './clients.service';
-import { DeleteMyAccountDto, UpdateMyProfileDto } from './dto/client.dto';
+import { DeleteMyAccountDto, UpdateMyProfileDto, UpdateMySettingsDto } from './dto/client.dto';
 
 /** Client-facing profile endpoints (also reachable by an admin impersonating a client). */
 @ApiTags('Me')
@@ -16,6 +16,7 @@ import { DeleteMyAccountDto, UpdateMyProfileDto } from './dto/client.dto';
 // request, so ADMIN here sees only the admin's own training data. Coaches train
 // too; an admin needs no second account to use the client side of the app.
 @Roles(Role.CLIENT, Role.ADMIN)
+@SkipScreeningCheck()
 @Controller('me')
 export class MeController {
   constructor(private readonly clients: ClientsService) {}
@@ -31,6 +32,19 @@ export class MeController {
   @ResponseMessage('Profile updated')
   updateProfile(@CurrentUser('id') userId: string, @Body() dto: UpdateMyProfileDto) {
     return this.clients.updateMe(userId, dto);
+  }
+
+  @Get('settings')
+  @ApiOperation({ summary: 'My theme, notification, and coaching settings' })
+  getSettings(@CurrentUser('id') userId: string) {
+    return this.clients.getMySettings(userId);
+  }
+
+  @Patch('settings')
+  @ApiOperation({ summary: 'Update my theme, notification, and coaching settings' })
+  @ResponseMessage('Settings saved')
+  updateSettings(@CurrentUser('id') userId: string, @Body() dto: UpdateMySettingsDto) {
+    return this.clients.updateMySettings(userId, dto);
   }
 
   @Post('account/delete')
