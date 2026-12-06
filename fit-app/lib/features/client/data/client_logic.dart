@@ -6,7 +6,8 @@ import '../models/client_models.dart';
 /// Rest days are neutral. Today does not break the streak until it is over.
 int computeStreak(List<ScheduleEntry> entries, DateTime today) {
   final t = dateOnly(today);
-  final past = entries.where((e) => !e.date.isAfter(t)).toList()..sort((a, b) => b.date.compareTo(a.date));
+  final past = entries.where((e) => !e.date.isAfter(t)).toList()
+    ..sort((a, b) => b.date.compareTo(a.date));
   var streak = 0;
   for (final e in past) {
     final isToday = e.date == t;
@@ -35,7 +36,8 @@ PlateStatus statusFor(ScheduleEntry e, DateTime today) {
 List<DateTime> weekOf(DateTime day) {
   final d = dateOnly(day);
   final monday = d.subtract(Duration(days: d.weekday - 1));
-  return List.generate(7, (i) => DateTime(monday.year, monday.month, monday.day + i));
+  return List.generate(
+      7, (i) => DateTime(monday.year, monday.month, monday.day + i));
 }
 
 String greeting(DateTime now) {

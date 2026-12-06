@@ -24,13 +24,18 @@ Future<bool?> showAssignSheet(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => _AssignSheet(clientId: clientId, clientName: clientName, programId: programId, programName: programName),
+      builder: (_) => _AssignSheet(
+          clientId: clientId,
+          clientName: clientName,
+          programId: programId,
+          programName: programName),
     );
 
 const _dayLetters = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 class _AssignSheet extends ConsumerStatefulWidget {
-  const _AssignSheet({this.clientId, this.clientName, this.programId, this.programName});
+  const _AssignSheet(
+      {this.clientId, this.clientName, this.programId, this.programName});
   final String? clientId, clientName, programId, programName;
   @override
   ConsumerState<_AssignSheet> createState() => _AssignState();
@@ -81,7 +86,9 @@ class _AssignState extends ConsumerState<_AssignSheet> {
       _error = null;
     });
     try {
-      await ref.read(apiProvider).post('/admin/programs/$_programId/assign', body: {
+      await ref
+          .read(apiProvider)
+          .post('/admin/programs/$_programId/assign', body: {
         'clientId': _clientId,
         'startDate': formatApiDate(_start),
         'trainingWeekdays': (_days.toList()..sort()),
@@ -95,7 +102,8 @@ class _AssignState extends ConsumerState<_AssignSheet> {
       Haptics.success();
       final m = ScaffoldMessenger.of(context);
       Navigator.of(context).pop(true);
-      m.showSnackBar(SnackBar(content: Text('$_programName assigned to $_clientName')));
+      m.showSnackBar(
+          SnackBar(content: Text('$_programName assigned to $_clientName')));
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -109,82 +117,105 @@ class _AssignState extends ConsumerState<_AssignSheet> {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 24),
+      padding: EdgeInsets.fromLTRB(
+          16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 24),
       child: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Assign a program', style: AppText.title),
-          const SizedBox(height: 4),
-          Text('The client gets their own copy. Their current program, if any, is marked completed.',
-              style: AppText.caption.copyWith(color: p.muted, fontSize: 14)),
-          const SizedBox(height: 16),
-          if (widget.clientId == null) ...[
-            Text('Client', style: AppText.label),
-            const SizedBox(height: 8),
-            _ClientPicker(selected: _clientId, onPick: (c) => setState(() {
-                  _clientId = c.id;
-                  _clientName = c.fullName;
-                })),
-            const SizedBox(height: 16),
-          ] else ...[
-            _Fixed(label: 'Client', value: _clientName ?? ''),
-            const SizedBox(height: 12),
-          ],
-          if (widget.programId == null) ...[
-            Text('Program', style: AppText.label),
-            const SizedBox(height: 8),
-            _ProgramPicker(selected: _programId, onPick: (pr) => setState(() {
-                  _programId = pr.id;
-                  _programName = pr.name;
-                })),
-            const SizedBox(height: 16),
-          ] else ...[
-            _Fixed(label: 'Program', value: _programName ?? ''),
-            const SizedBox(height: 12),
-          ],
-          Text('Starts', style: AppText.label),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _busy ? null : _pickDate,
-            icon: const Icon(Icons.event_rounded),
-            label: Text(_start == dateOnly(DateTime.now()) ? 'Today, ${shortDate(_start)}' : shortDate(_start)),
-          ),
-          const SizedBox(height: 16),
-          Text('Training days', style: AppText.label),
-          const SizedBox(height: 8),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            for (var d = 1; d <= 7; d++)
-              FilterChip(
-                label: Text(_dayLetters[d - 1]),
-                selected: _days.contains(d),
-                onSelected: _busy
-                    ? null
-                    : (on) => setState(() {
-                          on ? _days.add(d) : _days.remove(d);
-                        }),
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Assign a program', style: AppText.title),
+              const SizedBox(height: 4),
+              Text(
+                  'The client gets their own copy. Their current program, if any, is marked completed.',
+                  style:
+                      AppText.caption.copyWith(color: p.muted, fontSize: 14)),
+              const SizedBox(height: 16),
+              if (widget.clientId == null) ...[
+                Text('Client', style: AppText.label),
+                const SizedBox(height: 8),
+                _ClientPicker(
+                    selected: _clientId,
+                    onPick: (c) => setState(() {
+                          _clientId = c.id;
+                          _clientName = c.fullName;
+                        })),
+                const SizedBox(height: 16),
+              ] else ...[
+                _Fixed(label: 'Client', value: _clientName ?? ''),
+                const SizedBox(height: 12),
+              ],
+              if (widget.programId == null) ...[
+                Text('Program', style: AppText.label),
+                const SizedBox(height: 8),
+                _ProgramPicker(
+                    selected: _programId,
+                    onPick: (pr) => setState(() {
+                          _programId = pr.id;
+                          _programName = pr.name;
+                        })),
+                const SizedBox(height: 16),
+              ] else ...[
+                _Fixed(label: 'Program', value: _programName ?? ''),
+                const SizedBox(height: 12),
+              ],
+              Text('Starts', style: AppText.label),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _pickDate,
+                icon: const Icon(Icons.event_rounded),
+                label: Text(_start == dateOnly(DateTime.now())
+                    ? 'Today, ${shortDate(_start)}'
+                    : shortDate(_start)),
               ),
-          ]),
-          const SizedBox(height: 6),
-          Text('Program days run in order on these weekdays.', style: AppText.caption.copyWith(color: p.muted, fontSize: 13)),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _notes,
-            enabled: !_busy,
-            maxLines: 2,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Note for the client (optional)'),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            Text(_error!, style: AppText.body.copyWith(color: p.bad)),
-          ],
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: _busy || _clientId == null || _programId == null || _days.isEmpty ? null : _assign,
-            child: _busy
-                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
-                : const Text('Assign program'),
-          ),
-        ]),
+              const SizedBox(height: 16),
+              Text('Training days', style: AppText.label),
+              const SizedBox(height: 8),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (var d = 1; d <= 7; d++)
+                  FilterChip(
+                    label: Text(_dayLetters[d - 1]),
+                    selected: _days.contains(d),
+                    onSelected: _busy
+                        ? null
+                        : (on) => setState(() {
+                              on ? _days.add(d) : _days.remove(d);
+                            }),
+                  ),
+              ]),
+              const SizedBox(height: 6),
+              Text('Program days run in order on these weekdays.',
+                  style:
+                      AppText.caption.copyWith(color: p.muted, fontSize: 13)),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _notes,
+                enabled: !_busy,
+                maxLines: 2,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                    labelText: 'Note for the client (optional)'),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(_error!, style: AppText.body.copyWith(color: p.bad)),
+              ],
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: _busy ||
+                        _clientId == null ||
+                        _programId == null ||
+                        _days.isEmpty
+                    ? null
+                    : _assign,
+                child: _busy
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.5))
+                    : const Text('Assign program'),
+              ),
+            ]),
       ),
     );
   }
@@ -195,7 +226,10 @@ class _Fixed extends StatelessWidget {
   final String label, value;
   @override
   Widget build(BuildContext context) => Row(children: [
-        SizedBox(width: 80, child: Text(label, style: AppText.label.copyWith(color: context.palette.muted))),
+        SizedBox(
+            width: 80,
+            child: Text(label,
+                style: AppText.label.copyWith(color: context.palette.muted))),
         Expanded(child: Text(value, style: AppText.bodyStrong)),
       ]);
 }
@@ -210,16 +244,20 @@ class _ProgramPicker extends ConsumerWidget {
     final p = context.palette;
     return ref.watch(programsProvider('')).when(
           loading: () => const SkeletonBox(height: 56),
-          error: (e, _) => Text(ApiException.wrap(e).message, style: AppText.body.copyWith(color: p.bad)),
+          error: (e, _) => Text(ApiException.wrap(e).message,
+              style: AppText.body.copyWith(color: p.bad)),
           data: (list) => list.isEmpty
-              ? Text('No program templates yet. Build one on the website first.', style: AppText.body.copyWith(color: p.muted))
+              ? Text(
+                  'No program templates yet. Build one on the website first.',
+                  style: AppText.body.copyWith(color: p.muted))
               : Column(children: [
                   for (final pr in list)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 6),
                       child: _Pick(
                         title: pr.name,
-                        subtitle: '${plural(pr.days, 'day')}${pr.goal == null ? '' : '  ·  ${pr.goal}'}',
+                        subtitle:
+                            '${plural(pr.days, 'day')}${pr.goal == null ? '' : '  ·  ${pr.goal}'}',
                         selected: selected == pr.id,
                         onTap: () => onPick(pr),
                       ),
@@ -239,14 +277,20 @@ class _ClientPicker extends ConsumerWidget {
     final p = context.palette;
     return ref.watch(clientsProvider(('ACTIVE', ''))).when(
           loading: () => const SkeletonBox(height: 56),
-          error: (e, _) => Text(ApiException.wrap(e).message, style: AppText.body.copyWith(color: p.bad)),
+          error: (e, _) => Text(ApiException.wrap(e).message,
+              style: AppText.body.copyWith(color: p.bad)),
           data: (list) => list.isEmpty
-              ? Text('No active clients yet.', style: AppText.body.copyWith(color: p.muted))
+              ? Text('No active clients yet.',
+                  style: AppText.body.copyWith(color: p.muted))
               : Column(children: [
                   for (final c in list)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 6),
-                      child: _Pick(title: c.fullName, subtitle: c.username ?? c.email, selected: selected == c.id, onTap: () => onPick(c)),
+                      child: _Pick(
+                          title: c.fullName,
+                          subtitle: c.username ?? c.email,
+                          selected: selected == c.id,
+                          onTap: () => onPick(c)),
                     ),
                 ]),
         );
@@ -254,7 +298,11 @@ class _ClientPicker extends ConsumerWidget {
 }
 
 class _Pick extends StatelessWidget {
-  const _Pick({required this.title, required this.subtitle, required this.selected, required this.onTap});
+  const _Pick(
+      {required this.title,
+      required this.subtitle,
+      required this.selected,
+      required this.onTap});
   final String title, subtitle;
   final bool selected;
   final VoidCallback onTap;
@@ -272,16 +320,27 @@ class _Pick extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: selected ? p.action : p.line, width: selected ? 2 : 1),
+            border: Border.all(
+                color: selected ? p.action : p.line, width: selected ? 2 : 1),
           ),
           child: Row(children: [
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: AppText.bodyStrong),
-                Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: p.muted, fontSize: 13)),
-              ]),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: AppText.bodyStrong),
+                    Text(subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.caption
+                            .copyWith(color: p.muted, fontSize: 13)),
+                  ]),
             ),
-            Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: selected ? p.action : p.muted),
+            Icon(
+                selected
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_off_rounded,
+                color: selected ? p.action : p.muted),
           ]),
         ),
       ),

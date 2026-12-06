@@ -5,26 +5,32 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma, Role, UsernameType, UserStatus } from '@prisma/client';
 import { AuthenticatedUser } from '@/common/auth/jwt-payload.interface';
 import { RequestMeta } from '@/common/decorators/request-meta.decorator';
 import { Paginated } from '@/common/interfaces/api-response.interface';
 import { paginate } from '@/common/dto/pagination.dto';
-import { parseDateOnly } from '@/common/utils/date.util';
-import { defaultPasswordFor, phoneKey } from '@/common/utils/login.util';
+import { parseDateOnly, toDateOnly } from '@/common/utils/date.util';
+import { buildSuggestedUsernameBase, defaultPasswordFor, phoneKey } from '@/common/utils/login.util';
+import { newId } from '@/common/utils/token.util';
 import { AuditService } from '@/infrastructure/audit/audit.service';
 import { NotificationsService } from '@/infrastructure/notifications/notifications.service';
 import { PrismaService } from '@/infrastructure/prisma/prisma.service';
+import { StorageService } from '@/infrastructure/storage/storage.service';
 import { AuthService } from '../auth/auth.service';
 import { PasswordService } from '../auth/password.service';
 import { TokenService } from '../auth/token.service';
+import { buildClientExportFile, type ClientExportData, type ClientExportFormat, type ExportFileResult } from './client-export.util';
 import {
   ClientProfileDto,
   CoachNoteDto,
   CreateClientDto,
   ListClientsQueryDto,
+  ListDeletedClientsQueryDto,
   ResetClientPasswordDto,
+  RestoreClientDto,
   UpdateClientDto,
   UpdateMyProfileDto,
 } from './dto/client.dto';
@@ -43,6 +49,7 @@ const clientSelect = {
   lastLoginAt: true,
   createdAt: true,
   updatedAt: true,
+  deletedAt: true,
   profile: true,
 } satisfies Prisma.UserSelect;
 
@@ -67,6 +74,7 @@ export class ClientsService {
     private readonly passwords: PasswordService,
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
+    @Optional() private readonly storage?: StorageService,
   ) {}
 
   // ------------------------------------------------------------- admin ---
@@ -100,19 +108,48 @@ export class ClientsService {
     return paginate(items, total, query);
   }
 
-  async getById(clientId: string): Promise<ClientRecord> {
+  async listDeleted(query: ListDeletedClientsQueryDto): Promise<Paginated<ClientRecord>> {
+    const search = query.search?.trim();
+    const where: Prisma.UserWhereInput = {
+      role: Role.CLIENT,
+      deletedAt: { not: null },
+      ...(search
+        ? {
+            OR: [
+              { fullName: { contains: search, mode: 'insensitive' } },
+              { email: { contains: search, mode: 'insensitive' } },
+              { phone: { contains: search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.user.findMany({
+        where,
+        select: clientSelect,
+        orderBy: [{ deletedAt: 'desc' }, { fullName: 'asc' }],
+        skip: query.skip,
+        take: query.take,
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+    return paginate(items, total, query);
+  }
+
+  async getById(clientId: string, opts: { includeDeleted?: boolean } = {}): Promise<ClientRecord> {
     const client = await this.prisma.user.findFirst({
-      where: { id: clientId, role: Role.CLIENT, deletedAt: null },
+      where: { id: clientId, role: Role.CLIENT, ...(opts.includeDeleted ? {} : { deletedAt: null }) },
       select: clientSelect,
     });
     if (!client) throw new NotFoundException('Client not found');
     return client;
   }
 
-  /** Ensures the id belongs to a live client; used by other modules. */
-  async assertClient(clientId: string): Promise<void> {
+  /** Ensures the id belongs to a client (live by default); used by other modules. */
+  async assertClient(clientId: string, opts: { includeDeleted?: boolean } = {}): Promise<void> {
     const exists = await this.prisma.user.count({
-      where: { id: clientId, role: Role.CLIENT, deletedAt: null },
+      where: { id: clientId, role: Role.CLIENT, ...(opts.includeDeleted ? {} : { deletedAt: null }) },
     });
     if (!exists) throw new NotFoundException('Client not found');
   }
@@ -265,18 +302,17 @@ export class ClientsService {
   /**
    * "Delete my account" from the app. Does exactly what the admin's Remove
    * does: the account disappears and cannot sign in, but nothing is erased, so
-   * the coach can bring the client back with their history by adding them
-   * again with the same email. The password is asked for again so a phone left
-   * unlocked cannot delete the account.
+   * the coach can restore or permanently delete it. Confirmed by typing DELETE.
    */
-  async deleteMyAccount(user: AuthenticatedUser, password: string, meta: RequestMeta): Promise<void> {
+  async deleteMyAccount(user: AuthenticatedUser, confirmation: string, meta: RequestMeta): Promise<void> {
     const record = await this.prisma.user.findFirst({ where: { id: user.id, deletedAt: null } });
     if (!record) throw new NotFoundException('Account not found');
     if (record.role !== Role.CLIENT) {
       throw new ForbiddenException('The coach account cannot be deleted from the app');
     }
-    const ok = await this.passwords.verify(record.passwordHash, password);
-    if (!ok) throw new BadRequestException('Password is incorrect');
+    if (confirmation.trim() !== 'DELETE') {
+      throw new BadRequestException('Type DELETE to confirm');
+    }
 
     await this.notifications.notifyCoachesAbout(record.id, (name) => ({
       type: 'client_deleted_account',
@@ -298,7 +334,339 @@ export class ClientsService {
   }
 
   /**
-   * Admin-triggered reset: the password goes back to the default <username>)(713)(
+   * Restores a soft-deleted client in place, preserving user ID and all
+   * historical records and photos. Atomic conditional update prevents concurrent
+   * restore races.
+   */
+  async restore(
+    clientId: string,
+    dto: RestoreClientDto,
+    admin: AuthenticatedUser,
+    meta: RequestMeta,
+  ): Promise<ClientRecord & { login: LoginDetails | null; restored: true }> {
+    const existing = await this.prisma.user.findFirst({
+      where: { id: clientId, role: Role.CLIENT },
+    });
+    if (!existing) throw new NotFoundException('Client not found');
+    if (!existing.deletedAt) throw new BadRequestException('This client account is already active');
+
+    const { client, username, generatedPassword, passwordReset } = await this.withUniqueGuard(() =>
+      this.prisma.$transaction(async (tx) => {
+        const resolvedUsername = await this.resolveRestoredUsername(
+          tx,
+          clientId,
+          existing.fullName,
+          existing.email,
+          dto.username,
+        );
+        const shouldResetPassword = Boolean(dto.resetPassword) || !existing.passwordHash;
+        const rawPassword = shouldResetPassword ? defaultPasswordFor(resolvedUsername) : null;
+        const passwordHash = rawPassword ? await this.passwords.hash(rawPassword) : undefined;
+
+        const updated = await tx.user.updateMany({
+          where: { id: clientId, role: Role.CLIENT, deletedAt: { not: null } },
+          data: {
+            deletedAt: null,
+            status: UserStatus.ACTIVE,
+            username: resolvedUsername,
+            usernameType: UsernameType.CUSTOM,
+            ...(passwordHash ? { passwordHash, usingDefaultPassword: true } : {}),
+          },
+        });
+        if (updated.count === 0) {
+          throw new BadRequestException('This client account is already active');
+        }
+
+        const restoredClient = await tx.user.findUniqueOrThrow({
+          where: { id: clientId },
+          select: clientSelect,
+        });
+        return {
+          client: restoredClient,
+          username: resolvedUsername,
+          generatedPassword: rawPassword,
+          passwordReset: shouldResetPassword,
+        };
+      }),
+    );
+
+    await this.audit.log({
+      action: 'client.restored',
+      user: admin,
+      subjectId: client.id,
+      entityType: 'user',
+      entityId: client.id,
+      metadata: {
+        email: client.email,
+        username,
+        passwordReset,
+      },
+      meta,
+    });
+
+    return {
+      ...client,
+      login: generatedPassword ? { username, password: generatedPassword } : null,
+      restored: true,
+    };
+  }
+
+  /**
+   * Permanently deletes a client (active or soft-deleted) and all cascading
+   * records from the database, plus any stored photos in Supabase Storage.
+   */
+  async permanentDelete(clientId: string, admin: AuthenticatedUser, meta: RequestMeta): Promise<void> {
+    const existing = await this.prisma.user.findFirst({
+      where: { id: clientId, role: Role.CLIENT },
+      select: { id: true, email: true, fullName: true },
+    });
+    if (!existing) throw new NotFoundException('Client not found');
+
+    const [photos, checkinFiles] = await Promise.all([
+      this.prisma.progressPhoto.findMany({ where: { clientId }, select: { storagePath: true } }),
+      this.prisma.checkinAnswer.findMany({
+        where: { submission: { clientId }, valuePath: { not: null } },
+        select: { valuePath: true },
+      }),
+    ]);
+
+    const paths = [
+      ...photos.map((p) => p.storagePath),
+      ...checkinFiles.map((a) => a.valuePath).filter((p): p is string => Boolean(p)),
+    ];
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.delete({ where: { id: clientId } });
+    });
+
+    if (paths.length > 0 && this.storage) {
+      await this.storage.remove(paths).catch((err) => {
+        this.logger.warn(`Failed to clean up storage files for deleted client ${clientId}: ${err}`);
+      });
+    }
+
+    await this.audit.log({
+      action: 'client.permanently_deleted',
+      user: admin,
+      entityType: 'user',
+      entityId: clientId,
+      metadata: { email: existing.email, fullName: existing.fullName },
+      meta,
+    });
+  }
+
+  /** Exports all client data (active or deleted) in pdf, xlsx, docx, or csv format. */
+  async exportData(
+    clientId: string,
+    rawFormat: string,
+    admin: AuthenticatedUser,
+    meta: RequestMeta,
+  ): Promise<ExportFileResult> {
+    const normalized = rawFormat.trim().toLowerCase();
+    const format: ClientExportFormat | null =
+      normalized === 'excel'
+        ? 'xlsx'
+        : normalized === 'word'
+          ? 'docx'
+          : normalized === 'pdf' || normalized === 'xlsx' || normalized === 'docx' || normalized === 'csv'
+            ? normalized
+            : null;
+    if (!format) {
+      throw new BadRequestException('Invalid export format. Use pdf, xlsx, docx, or csv.');
+    }
+
+    const client = await this.getById(clientId, { includeDeleted: true });
+    const [assignment, sessions, measurements, dailyLogs, checkins, painReports, coachNotes] = await Promise.all([
+      this.prisma.programAssignment.findFirst({
+        where: { clientId, status: 'ACTIVE' },
+        orderBy: { startDate: 'desc' },
+        select: { startDate: true, trainingWeekdays: true, program: { select: { name: true } } },
+      }),
+      this.prisma.workoutSession.findMany({
+        where: { clientId },
+        orderBy: [{ scheduledDate: 'desc' }, { startedAt: 'desc' }],
+        take: 500,
+        include: {
+          sets: {
+            where: { completed: true },
+            select: { isWarmup: true, weightKg: true, reps: true },
+          },
+        },
+      }),
+      this.prisma.bodyMeasurement.findMany({
+        where: { clientId },
+        orderBy: { measuredAt: 'desc' },
+        take: 500,
+      }),
+      this.prisma.dailyLog.findMany({
+        where: { clientId },
+        orderBy: { logDate: 'desc' },
+        take: 500,
+      }),
+      this.prisma.checkinSubmission.findMany({
+        where: { clientId },
+        orderBy: { submittedAt: 'desc' },
+        take: 250,
+        include: { template: { select: { name: true } } },
+      }),
+      this.prisma.painReport.findMany({
+        where: { clientId },
+        orderBy: { reportedDate: 'desc' },
+        take: 250,
+        include: { exercise: { select: { name: true } } },
+      }),
+      this.prisma.coachNote.findMany({
+        where: { clientId },
+        orderBy: [{ isPinned: 'desc' }, { createdAt: 'desc' }],
+        take: 250,
+        include: { author: { select: { fullName: true } } },
+      }),
+    ]);
+
+    const numVal = (d: Prisma.Decimal | number | null | undefined): number | null =>
+      d === null || d === undefined ? null : typeof d === 'number' ? d : d.toNumber();
+
+    const exportData: ClientExportData = {
+      exportedAt: new Date().toISOString(),
+      client: {
+        id: client.id,
+        fullName: client.fullName,
+        email: client.email,
+        phone: client.phone,
+        username: client.username,
+        status: client.status,
+        timezone: client.timezone,
+        createdAt: client.createdAt.toISOString(),
+        deletedAt: client.deletedAt ? client.deletedAt.toISOString() : null,
+        profile: client.profile
+          ? {
+              dateOfBirth: client.profile.dateOfBirth ? toDateOnly(client.profile.dateOfBirth) : null,
+              gender: client.profile.gender,
+              heightCm: numVal(client.profile.heightCm),
+              startingWeightKg: numVal(client.profile.startingWeightKg),
+              goalWeightKg: numVal(client.profile.goalWeightKg),
+              goal: client.profile.goal,
+              experienceLevel: client.profile.experienceLevel,
+              injuriesNotes: client.profile.injuriesNotes,
+              emergencyContact: client.profile.emergencyContact,
+            }
+          : null,
+      },
+      program: assignment
+        ? {
+            name: assignment.program.name,
+            startDate: toDateOnly(assignment.startDate),
+            trainingWeekdays: assignment.trainingWeekdays,
+          }
+        : null,
+      sessions: sessions.map((s) => {
+        let vol = 0;
+        for (const st of s.sets) {
+          if (st.isWarmup) continue;
+          vol += (numVal(st.weightKg) ?? 0) * (st.reps ?? 0);
+        }
+        return {
+          date: toDateOnly(s.scheduledDate),
+          title: s.title,
+          status: s.status,
+          durationMin: s.durationSec ? Math.round(s.durationSec / 60) : null,
+          rating: s.rating,
+          setsLogged: s.sets.length,
+          volumeKg: Math.round(vol * 10) / 10,
+          notes: s.notes,
+        };
+      }),
+      measurements: measurements.map((m) => ({
+        date: toDateOnly(m.measuredAt),
+        weightKg: numVal(m.weightKg),
+        bodyFatPct: numVal(m.bodyFatPct),
+        waistCm: numVal(m.waistCm),
+        chestCm: numVal(m.chestCm),
+        hipsCm: numVal(m.hipsCm),
+        notes: m.notes,
+      })),
+      dailyLogs: dailyLogs.map((l) => ({
+        date: toDateOnly(l.logDate),
+        weightKg: numVal(l.weightKg),
+        steps: l.steps,
+        sleepHours: numVal(l.sleepHours),
+        waterLiters: numVal(l.waterLiters),
+        energy: l.energyLevel,
+        mood: l.moodLevel,
+        soreness: l.sorenessLevel,
+        notes: l.notes,
+      })),
+      checkins: checkins.map((c) => ({
+        date: toDateOnly(c.submittedAt),
+        templateName: c.template.name,
+        reviewed: c.reviewedAt !== null,
+        coachReply: c.coachReply,
+      })),
+      painReports: painReports.map((p) => ({
+        date: toDateOnly(p.reportedDate),
+        bodyArea: p.bodyArea,
+        severity: p.severity,
+        timing: p.timing,
+        status: p.status,
+        exerciseName: p.exercise?.name ?? null,
+        notes: p.notes,
+        coachResponse: p.coachResponse,
+      })),
+      coachNotes: coachNotes.map((n) => ({
+        date: toDateOnly(n.createdAt),
+        pinned: n.isPinned,
+        author: n.author.fullName,
+        content: n.body,
+      })),
+    };
+
+    await this.audit.log({
+      action: 'client.exported',
+      user: admin,
+      subjectId: clientId,
+      metadata: { format },
+      meta,
+    });
+
+    return buildClientExportFile(exportData, format);
+  }
+
+  private async resolveRestoredUsername(
+    tx: Prisma.TransactionClient,
+    clientId: string,
+    fullName: string,
+    email: string,
+    explicitUsername?: string,
+  ): Promise<string> {
+    if (explicitUsername) {
+      const taken = await tx.user.findFirst({
+        where: { username: explicitUsername, id: { not: clientId } },
+        select: { id: true },
+      });
+      if (taken) throw new ConflictException('That username is already taken');
+      return explicitUsername;
+    }
+
+    const base = buildSuggestedUsernameBase(fullName, email);
+    const candidates = [base];
+    for (let i = 2; i <= 50; i++) {
+      const suffix = String(i);
+      candidates.push(`${base.slice(0, 30 - suffix.length)}${suffix}`);
+    }
+    const takenRows = await tx.user.findMany({
+      where: { username: { in: candidates }, id: { not: clientId } },
+      select: { username: true },
+    });
+    const takenSet = new Set(
+      takenRows.map((r) => r.username?.toLowerCase()).filter((v): v is string => Boolean(v)),
+    );
+    const free = candidates.find((c) => !takenSet.has(c.toLowerCase()));
+    if (free) return free;
+    return `${base.slice(0, 22)}${newId().slice(0, 8)}`;
+  }
+
+  /**
+   * Admin-triggered reset: the password goes back to the default <username>#713
    * and the client is signed out everywhere. A client created by the old invite
    * link has no username yet: the admin gives one here, which also activates them.
    */
@@ -351,7 +719,7 @@ export class ClientsService {
   // ------------------------------------------------------------- notes ---
 
   async listNotes(clientId: string) {
-    await this.getById(clientId);
+    await this.getById(clientId, { includeDeleted: true });
     return this.prisma.coachNote.findMany({
       where: { clientId },
       orderBy: [{ isPinned: 'desc' }, { createdAt: 'desc' }],
@@ -367,12 +735,14 @@ export class ClientsService {
   }
 
   async updateNote(clientId: string, noteId: string, dto: Partial<CoachNoteDto>) {
+    await this.getById(clientId);
     const note = await this.prisma.coachNote.findFirst({ where: { id: noteId, clientId } });
     if (!note) throw new NotFoundException('Note not found');
     return this.prisma.coachNote.update({ where: { id: noteId }, data: dto });
   }
 
   async deleteNote(clientId: string, noteId: string): Promise<void> {
+    await this.getById(clientId);
     const { count } = await this.prisma.coachNote.deleteMany({ where: { id: noteId, clientId } });
     if (!count) throw new NotFoundException('Note not found');
   }
@@ -386,7 +756,14 @@ export class ClientsService {
   }
 
   async updateMe(userId: string, dto: UpdateMyProfileDto): Promise<ClientRecord> {
-    const { fullName, phone, timezone, ...profile } = dto;
+    const { fullName, phone, timezone, ...rawProfile } = dto;
+    // Belt-and-suspenders: never let client self-updates alter coach-owned baseline fields.
+    const {
+      startingWeightKg: _sw,
+      startedAt: _sa,
+      targetDate: _td,
+      ...profile
+    } = rawProfile as ClientProfileDto;
     const current = await this.getMe(userId);
     await this.assertPhoneFree(phone, userId, false);
     const username = await this.syncedUsername(current, undefined, phone);
@@ -467,16 +844,17 @@ export class ClientsService {
   private mapProfile(p?: ClientProfileDto): Prisma.ClientProfileCreateWithoutUserInput {
     if (!p) return {};
     return {
-      dateOfBirth: p.dateOfBirth ? parseDateOnly(p.dateOfBirth) : undefined,
+      dateOfBirth: p.dateOfBirth === null ? null : p.dateOfBirth ? parseDateOnly(p.dateOfBirth) : undefined,
       gender: p.gender,
       heightCm: p.heightCm,
       startingWeightKg: p.startingWeightKg,
       goalWeightKg: p.goalWeightKg,
+      targetDate: p.targetDate === null ? null : p.targetDate ? parseDateOnly(p.targetDate) : undefined,
       goal: p.goal,
       experienceLevel: p.experienceLevel,
       injuriesNotes: p.injuriesNotes,
       emergencyContact: p.emergencyContact,
-      startedAt: p.startedAt ? parseDateOnly(p.startedAt) : undefined,
+      startedAt: p.startedAt === null ? null : p.startedAt ? parseDateOnly(p.startedAt) : undefined,
     };
   }
 }

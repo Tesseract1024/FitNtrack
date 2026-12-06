@@ -38,6 +38,9 @@ export const programInclude = {
               thumbnailUrl: true,
               videoUrl: true,
               archivedAt: true,
+              // Lets the apps show "Workout guide (PDF)"; the file itself comes from /exercises/:id/file.
+              attachmentName: true,
+              attachmentMime: true,
             },
           },
         },

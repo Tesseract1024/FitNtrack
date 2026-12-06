@@ -82,6 +82,7 @@ function setup() {
     message: { count: jest.fn().mockResolvedValue(2), findFirst: jest.fn().mockResolvedValue({ body: 'Hi coach', createdAt: new Date(), senderId: clientId }) },
     coachNote: { findMany: jest.fn().mockResolvedValue([]) },
     progressPhoto: { count: jest.fn().mockResolvedValue(3), findFirst: jest.fn().mockResolvedValue({ takenAt: D('2026-11-10') }) },
+    painReport: { count: jest.fn().mockResolvedValue(0) },
     setLog: { findMany: jest.fn().mockResolvedValue([{ exerciseId: benchId, weightKg: dec(45), reps: 5 }]) },
   };
   const clients = { getById: jest.fn().mockResolvedValue(client) };

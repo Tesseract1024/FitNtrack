@@ -11,6 +11,7 @@ import '../../features/client/checkin/checkin_screen.dart';
 import '../../features/client/client_shell.dart';
 import '../../features/client/models/client_models.dart';
 import '../../features/client/profile/profile_screen.dart';
+import '../../features/client/models/client_models.dart';
 import '../../features/client/progress/progress_screen.dart';
 import '../../features/client/steps/steps_screen.dart';
 import '../../features/client/today/today_screen.dart';
@@ -26,6 +27,7 @@ import '../../features/coach/coach_shell.dart';
 import '../../features/coach/coach_today_screen.dart';
 import '../../features/coach/library_screen.dart';
 import '../../features/coach/program_editor_screen.dart';
+import '../../features/coach/widgets/coach_calendar_tab.dart';
 import '../../features/messages/messages.dart';
 import '../../features/notifications/notifications.dart';
 import '../widgets/plate.dart';
@@ -43,11 +45,13 @@ String? guardRedirect(SessionState s, String loc) {
       return isPublic ? null : '/login';
     case SessionPhase.signedIn:
       final user = s.user!;
-      if (loc == '/splash' || isPublic) return user.isAdmin ? coachHome : clientHome;
+      if (loc == '/splash' || isPublic)
+        return user.isAdmin ? coachHome : clientHome;
       // Role guards. While impersonating, the effective user is the CLIENT, so
       // /coach/** is unreachable by construction.
       if (user.isClient && loc.startsWith('/coach')) return clientHome;
-      if (user.isAdmin && loc.startsWith('/client')) return s.returnTo ?? coachHome;
+      if (user.isAdmin && loc.startsWith('/client'))
+        return s.returnTo ?? coachHome;
       return null;
   }
 }
@@ -63,20 +67,42 @@ final routerProvider = Provider<GoRouter>((ref) {
     navigatorKey: _rootKey,
     initialLocation: '/splash',
     refreshListenable: refresh,
-    redirect: (context, state) => guardRedirect(ref.read(sessionProvider), state.matchedLocation),
+    redirect: (context, state) =>
+        guardRedirect(ref.read(sessionProvider), state.matchedLocation),
     routes: [
       GoRoute(path: '/splash', builder: (_, __) => const _Splash()),
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
       // Shared by coach and client (each sees only their own).
-      GoRoute(path: '/notifications', parentNavigatorKey: _rootKey, builder: (_, __) => const NotificationsScreen()),
+      GoRoute(
+          path: '/notifications',
+          parentNavigatorKey: _rootKey,
+          builder: (_, __) => const NotificationsScreen()),
       StatefulShellRoute.indexedStack(
         builder: (_, __, shell) => ClientShell(shell: shell),
         branches: [
-          StatefulShellBranch(routes: [GoRoute(path: clientHome, builder: (_, __) => const TodayScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: '/client/workouts', builder: (_, __) => const WorkoutsScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: '/client/calendar', builder: (_, __) => const CalendarScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: '/client/progress', builder: (_, __) => const ProgressScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: '/client/profile', builder: (_, __) => const ProfileScreen())]),
+          StatefulShellBranch(routes: [
+            GoRoute(path: clientHome, builder: (_, __) => const TodayScreen())
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+                path: '/client/workouts',
+                builder: (_, __) => const WorkoutsScreen())
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+                path: '/client/calendar',
+                builder: (_, __) => const CalendarScreen())
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+                path: '/client/progress',
+                builder: (_, __) => const ProgressScreen())
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+                path: '/client/profile',
+                builder: (_, __) => const ProfileScreen())
+          ]),
         ],
       ),
       GoRoute(
@@ -84,13 +110,22 @@ final routerProvider = Provider<GoRouter>((ref) {
         redirect: (_, st) => st.extra is DueCheckin ? null : clientHome,
         builder: (_, st) => CheckinScreen(due: st.extra as DueCheckin),
       ),
-      GoRoute(path: '/client/workout', builder: (_, __) => const WorkoutPlayerScreen()),
+      GoRoute(
+        path: '/client/workout',
+        builder: (_, st) => WorkoutPlayerScreen(
+          initialToday: st.extra is TodayData ? st.extra as TodayData : null,
+        ),
+      ),
       GoRoute(path: '/client/steps', builder: (_, __) => const StepsScreen()),
       // Chat with the coach: opened from the icon beside the bell on Home.
-      GoRoute(path: '/client/messages', builder: (_, __) => const ClientMessagesScreen()),
+      GoRoute(
+          path: '/client/messages',
+          builder: (_, __) => const ClientMessagesScreen()),
       GoRoute(
         path: '/client/workout-complete',
-        builder: (_, st) => WorkoutCompleteScreen(summary: st.extra is FinishSummary ? st.extra as FinishSummary : null),
+        builder: (_, st) => WorkoutCompleteScreen(
+            summary:
+                st.extra is FinishSummary ? st.extra as FinishSummary : null),
       ),
       GoRoute(
         path: '/client/exercise/:id',
@@ -105,27 +140,45 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootKey,
         builder: (_, st) => CoachChatScreen(clientId: st.pathParameters['id']!),
       ),
+      GoRoute(
+        path: '/coach/calendar',
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) => const CoachCalendarScreen(),
+      ),
       // Coach. Detail pages sit under their tab's route so Back always returns
       // to the list, even after leaving "View as client".
       StatefulShellRoute.indexedStack(
         builder: (_, __, shell) => CoachShell(shell: shell),
         branches: [
-          StatefulShellBranch(routes: [GoRoute(path: coachHome, builder: (_, __) => const CoachTodayScreen())]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+                path: coachHome, builder: (_, __) => const CoachTodayScreen())
+          ]),
           StatefulShellBranch(routes: [
             GoRoute(
               path: '/coach/clients',
-              builder: (_, st) => ClientsScreen(openAdd: st.uri.queryParameters['add'] == '1'),
+              builder: (_, st) =>
+                  ClientsScreen(openAdd: st.uri.queryParameters['add'] == '1'),
               routes: [
                 GoRoute(
                   path: ':id',
                   parentNavigatorKey: _rootKey,
-                  builder: (_, st) => ClientDetailScreen(clientId: st.pathParameters['id']!),
+                  builder: (_, st) =>
+                      ClientDetailScreen(clientId: st.pathParameters['id']!),
                 ),
               ],
             ),
           ]),
-          StatefulShellBranch(routes: [GoRoute(path: '/coach/checkins', builder: (_, __) => const CoachCheckinsScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: '/coach/messages', builder: (_, __) => const CoachMessagesScreen())]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+                path: '/coach/checkins',
+                builder: (_, __) => const CoachCheckinsScreen())
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+                path: '/coach/messages',
+                builder: (_, __) => const CoachMessagesScreen())
+          ]),
           StatefulShellBranch(routes: [
             GoRoute(
               path: '/coach/library',
@@ -140,12 +193,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                 GoRoute(
                   path: 'programs/:id',
                   parentNavigatorKey: _rootKey,
-                  builder: (_, st) => ProgramDetailScreen(programId: st.pathParameters['id']!),
+                  builder: (_, st) =>
+                      ProgramDetailScreen(programId: st.pathParameters['id']!),
                   routes: [
                     GoRoute(
                       path: 'edit',
                       parentNavigatorKey: _rootKey,
-                      builder: (_, st) => ProgramEditorScreen(programId: st.pathParameters['id']!),
+                      builder: (_, st) => ProgramEditorScreen(
+                          programId: st.pathParameters['id']!),
                     ),
                   ],
                 ),

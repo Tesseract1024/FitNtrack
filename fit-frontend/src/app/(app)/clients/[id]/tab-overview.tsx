@@ -1,27 +1,54 @@
 'use client';
 
 import Link from 'next/link';
-import { Chip } from '@/components/ui';
+import { Chip, Plate } from '@/components/ui';
 import { fmtDay, fmtDayYear, WEEKDAYS, dur } from '@/lib/format';
 import type { ClientOverview } from '@/lib/types';
+import type { Tracker } from '../../tracker/types';
 
-export function OverviewTab({ o, onTab }: { o: ClientOverview; onTab: (t: 'training' | 'notes' | 'progress') => void }) {
+export function OverviewTab({ o, tracker, onTab, readOnly = false }: { o: ClientOverview; tracker?: Tracker; onTab: (t: 'training' | 'notes' | 'progress' | 'messages') => void; readOnly?: boolean }) {
   const c = o.client;
+  const m = tracker?.metrics;
   return (
-    <div className="grid gap-10 lg:grid-cols-2">
+    <div className="space-y-8">
+      {tracker && tracker.flags.length > 0 ? (
+        <ul className="flex flex-wrap gap-2" aria-label="Coaching attention flags">
+          {tracker.flags.map((f) => (
+            <li
+              key={f.text}
+              className={`inline-flex items-center gap-2 rounded-[var(--radius-control)] border px-3 py-1.5 text-[0.84rem] font-semibold ${
+                f.tone === 'red'
+                  ? 'border-[#e8c3be] bg-red-tint text-red'
+                  : f.tone === 'yellow'
+                    ? 'border-[#ebd8a8] bg-yellow-tint text-ink'
+                    : 'border-[#c5dec5] bg-green-tint text-green'
+              }`}
+            >
+              <Plate tone={f.tone} className="!h-3.5" />
+              {f.text}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      <div className="grid gap-10 lg:grid-cols-2">
       <div className="space-y-9">
         <section>
           <h2 className="section-title mb-3">Current program</h2>
           {o.program ? (
             <div className="panel p-4">
-              <Link href={`/programs/${o.program.programId}`} className="text-lg font-semibold hover:underline">{o.program.name}</Link>
+              {readOnly ? (
+                <p className="text-lg font-semibold">{o.program.name}</p>
+              ) : (
+                <Link href={`/programs/${o.program.programId}`} className="text-lg font-semibold hover:underline">{o.program.name}</Link>
+              )}
               <p className="muted mt-1 text-sm">
                 Started {fmtDayYear(o.program.startDate)}{o.program.endDate ? `, ends ${fmtDayYear(o.program.endDate)}` : ''}. Trains {o.program.trainingWeekdays.map((d) => WEEKDAYS[d - 1]).join(', ')}.
               </p>
               <button className="btn btn-text mt-2 -ml-1" onClick={() => onTab('training')}>See sessions and plan</button>
             </div>
           ) : (
-            <p className="muted">No program yet. <button className="btn btn-text" onClick={() => onTab('training')}>Assign one</button></p>
+            <p className="muted">No program yet.{!readOnly ? <> <button className="btn btn-text" onClick={() => onTab('training')}>Assign one</button></> : null}</p>
           )}
         </section>
 
@@ -33,9 +60,32 @@ export function OverviewTab({ o, onTab }: { o: ClientOverview; onTab: (t: 'train
             <dt className="muted">Days with a daily log</dt><dd className="font-semibold">{o.last30Days.dailyLogs}</dd>
             <dt className="muted">Average steps</dt><dd className="font-semibold">{o.last30Days.avgSteps?.toLocaleString('en-IN') ?? 'No data'}</dd>
             <dt className="muted">Average sleep</dt><dd className="font-semibold">{o.last30Days.avgSleepHours ? `${o.last30Days.avgSleepHours} hours` : 'No data'}</dd>
+            {m ? (
+              <>
+                <dt className="muted">Average water</dt><dd className="font-semibold">{m.avgWaterLiters != null ? `${m.avgWaterLiters} L` : 'No data'}</dd>
+                <dt className="muted">Energy / Mood</dt><dd className="font-semibold">{m.avgEnergy ?? '–'} / {m.avgMood ?? '–'} <span className="faint font-normal">(of 5)</span></dd>
+                <dt className="muted">Soreness (avg)</dt><dd className={`font-semibold ${m.avgSoreness != null && m.avgSoreness >= 4 ? 'text-red' : ''}`}>{m.avgSoreness != null ? `${m.avgSoreness}/5` : 'No data'}</dd>
+              </>
+            ) : null}
             <dt className="muted">Progress photos</dt><dd className="font-semibold">{o.photoCount}</dd>
           </dl>
         </section>
+
+        {(o.activePainReports ?? 0) > 0 ? (
+          <section className="panel border-[#e8c3be] bg-red-tint/40 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="section-title text-red">Active discomfort reports</h2>
+                <p className="muted mt-0.5 text-sm">
+                  {o.activePainReports} active {o.activePainReports === 1 ? 'report' : 'reports'} logged by this client.
+                </p>
+              </div>
+              <button type="button" className="btn btn-quiet btn-sm" onClick={() => onTab('progress')}>
+                Review reports →
+              </button>
+            </div>
+          </section>
+        ) : null}
 
         {c.profile?.goal || o.weight.goalKg ? (
           <section>
@@ -44,8 +94,22 @@ export function OverviewTab({ o, onTab }: { o: ClientOverview; onTab: (t: 'train
             {o.weight.startingKg || o.weight.goalKg ? (
               <p className="muted mt-1 text-sm">
                 {[o.weight.startingKg ? `Started at ${o.weight.startingKg} kg` : null, o.weight.currentKg ? `now ${o.weight.currentKg} kg` : null, o.weight.goalKg ? `aiming for ${o.weight.goalKg} kg` : null].filter(Boolean).join(', ')}
-                {o.weight.changeKg !== null ? ` (${o.weight.changeKg > 0 ? '+' : ''}${o.weight.changeKg} kg)` : ''}.
+                {o.weight.changeKg !== null ? ` (${o.weight.changeKg > 0 ? '+' : ''}${o.weight.changeKg} kg)` : ''}
+                {o.weight.remainingKg != null ? ` · ${o.weight.remainingKg} kg to go` : ''}
+                {o.weight.goalProgressPct != null ? ` (${o.weight.goalProgressPct}%)` : ''}
+                {o.weight.targetDate ? ` · Target ${fmtDayYear(o.weight.targetDate)}` : ''}.
               </p>
+            ) : null}
+            {o.weight.goalProgressPct != null ? (
+              <div className="mt-3 max-w-sm">
+                <div className="mb-1 flex justify-between text-xs font-semibold">
+                  <span>{o.weight.goalProgressPct}% of goal</span>
+                  {o.weight.remainingKg != null ? <span className="muted">{o.weight.remainingKg} kg to go</span> : null}
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#eceee9]">
+                  <div className="h-full rounded-full bg-green" style={{ width: `${o.weight.goalProgressPct}%` }} />
+                </div>
+              </div>
             ) : null}
           </section>
         ) : null}
@@ -81,9 +145,21 @@ export function OverviewTab({ o, onTab }: { o: ClientOverview; onTab: (t: 'train
               {[['weight', o.latestMeasurement.weightKg, 'kg'], ['body fat', o.latestMeasurement.bodyFatPct, '%'], ['waist', o.latestMeasurement.waistCm, 'cm'], ['chest', o.latestMeasurement.chestCm, 'cm'], ['hips', o.latestMeasurement.hipsCm, 'cm']]
                 .filter((x) => x[1] !== null).map((x) => `${x[0]} ${x[1]} ${x[2]}`).join(', ') || 'no values'}
             </p>
+            {o.weight.goalProgressPct != null ? (
+              <div className="mt-3 max-w-sm">
+                <div className="mb-1 flex justify-between text-xs font-semibold">
+                  <span>{o.weight.goalProgressPct}% of goal</span>
+                  {o.weight.remainingKg != null ? <span className="muted">{o.weight.remainingKg} kg to go</span> : null}
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#eceee9]">
+                  <div className="h-full rounded-full bg-green" style={{ width: `${o.weight.goalProgressPct}%` }} />
+                </div>
+              </div>
+            ) : null}
           </section>
         ) : null}
       </div>
+    </div>
     </div>
   );
 }

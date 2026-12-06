@@ -25,7 +25,8 @@ class ApiException implements Exception {
     if (e is DioException) return ApiException.fromDio(e);
     // Not a server error: keep the real cause visible while developing.
     debugPrint('[ApiException.wrap] unexpected ${e.runtimeType}: $e');
-    return const ApiException(message: 'Something went wrong. Please try again.');
+    return const ApiException(
+        message: 'Something went wrong. Please try again.');
   }
 
   factory ApiException.fromDio(DioException e) {
@@ -59,7 +60,10 @@ class ApiException implements Exception {
 
     final String msg;
     if (status == 400 || status == 422) {
-      msg = details.isNotEmpty ? details.join('\n') : (serverMsg ?? "That didn't look right. Please check and try again.");
+      msg = details.isNotEmpty
+          ? details.join('\n')
+          : (serverMsg ??
+              "That didn't look right. Please check and try again.");
     } else if (status == 401) {
       msg = serverMsg ?? 'Please sign in again.';
     } else if (status == 403) {
@@ -75,7 +79,8 @@ class ApiException implements Exception {
     } else {
       msg = serverMsg ?? 'Something went wrong. Please try again.';
     }
-    return ApiException(message: msg, statusCode: status, code: code, details: details);
+    return ApiException(
+        message: msg, statusCode: status, code: code, details: details);
   }
 
   @override

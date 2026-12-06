@@ -14,7 +14,7 @@
 * **Rate limiting**: 120 req/min per IP globally; 10/min on login, refresh and password
   reset; 5/min on forgot-password.
 * **Onboarding (accepted risk)**: the admin creates each client with a username and the
-  default password `<username>)(713)(`, which is guessable by anyone who knows the username.
+  default password `<username>#713`, which is guessable by anyone who knows the username.
   Changing it is optional by the owner's decision. Mitigations: login rate limit, generic
   failure message, audit of every failed login, `usingDefaultPassword` flag so the app can
   remind the client, admin reset signs the client out everywhere. Public invite endpoints

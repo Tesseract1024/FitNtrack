@@ -13,9 +13,9 @@ describe('Check-in photo ownership', () => {
 
   const template = {
     id: randomUUID(),
-    name: 'Weekly review',
-    frequency: 'DAILY',
-    dueWeekday: null,
+    name: 'Monthly review',
+    frequency: 'MONTHLY',
+    dueDayOfMonth: null,
     questions: [{ id: randomUUID(), label: 'Front photo', type: 'PHOTO', isRequired: true, options: [], unit: null }],
   };
   const qid = template.questions[0].id;

@@ -5,7 +5,8 @@ import '../../../core/utils/json.dart';
 import '../../auth/session_controller.dart';
 import 'checkin_models.dart';
 
-final dueCheckinsProvider = FutureProvider.autoDispose<List<DueCheckin>>((ref) async {
+final dueCheckinsProvider =
+    FutureProvider.autoDispose<List<DueCheckin>>((ref) async {
   ref.watch(sessionProvider.select((s) => s.user?.id));
   final r = await ref.watch(apiProvider).get('/me/checkins/due');
   return jlist(r.data).map(DueCheckin.fromJson).toList();

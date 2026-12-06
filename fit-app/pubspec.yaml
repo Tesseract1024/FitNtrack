@@ -20,6 +20,8 @@ dependencies:
   health: ^13.1.0
   shared_preferences: ^2.5.6
   url_launcher: ^6.3.3
+  # Exercise workout guides (PDF) open inside the app.
+  pdfrx: ^2.0.0
   # Exercise demos play inside the app (never hand off to the YouTube app).
   webview_flutter: ^4.13.0
   youtube_player_iframe: ^6.0.4

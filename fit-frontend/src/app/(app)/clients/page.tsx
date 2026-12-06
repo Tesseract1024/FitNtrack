@@ -5,11 +5,12 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { useToast } from '@/components/toast';
-import { Avatar, Chip, Empty, ErrorNote, Field, LoadingRows, PageHeader, Pager, Sheet } from '@/components/ui';
-import { apiPage, errorText, post } from '@/lib/api';
-import { relativeTime } from '@/lib/format';
+import { Avatar, Chip, Empty, ErrorNote, Field, LoadingRows, PageHeader, Pager, Sheet, Tabs } from '@/components/ui';
+import { apiPage, errorText, get, post } from '@/lib/api';
+import { fmtDayYear, relativeTime } from '@/lib/format';
 import { DEFAULT_PASSWORD_SUFFIX, defaultPassword, LoginDetailsPanel, statusLabel, statusTone, suggestUsername, usernameProblem } from '@/components/client-bits';
-import type { Client, LoginDetails, UserStatus } from '@/lib/types';
+import { fetchAllMatchingPages, filterAndPaginateStalledClients } from '@/lib/stalled-clients';
+import type { Client, LoginDetails, Overview, UserStatus } from '@/lib/types';
 
 function AddClientSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
@@ -45,6 +46,8 @@ function AddClientSheet({ open, onClose }: { open: boolean; onClose: () => void 
     onSuccess: (c) => {
       setResult({ login: c.login, name: c.fullName, restored: c.restored });
       qc.invalidateQueries({ queryKey: ['clients'] });
+      qc.invalidateQueries({ queryKey: ['deleted-clients'] });
+      qc.invalidateQueries({ queryKey: ['deleted-clients-count'] });
       qc.invalidateQueries({ queryKey: ['overview'] });
     },
     onError: (e) => setError(errorText(e)),
@@ -105,62 +108,240 @@ const FILTERS: { id: '' | UserStatus; label: string }[] = [
 function ClientsInner() {
   const router = useRouter();
   const params = useSearchParams();
+  const view: 'active' | 'deleted' = params.get('view') === 'deleted' ? 'deleted' : 'active';
   const [search, setSearch] = useState('');
   const [debounced, setDebounced] = useState('');
   const [status, setStatus] = useState<'' | UserStatus>('');
+  const [onlyStalled, setOnlyStalled] = useState(false);
   const [page, setPage] = useState(1);
+
+  const [deletedSearch, setDeletedSearch] = useState('');
+  const [deletedDebounced, setDeletedDebounced] = useState('');
+  const [deletedPage, setDeletedPage] = useState(1);
   const [adding, setAdding] = useState(params.get('add') === '1');
 
   useEffect(() => { const t = setTimeout(() => { setDebounced(search); setPage(1); }, 250); return () => clearTimeout(t); }, [search]);
+  useEffect(() => { const t = setTimeout(() => { setDeletedDebounced(deletedSearch); setDeletedPage(1); }, 250); return () => clearTimeout(t); }, [deletedSearch]);
 
   const q = useQuery({
     queryKey: ['clients', debounced, status, page],
     queryFn: () => apiPage<Client>('admin/clients', { search: debounced, status, page, pageSize: 20 }),
     placeholderData: (p) => p,
+    enabled: view === 'active' && !onlyStalled,
   });
+
+  const stalledAllQ = useQuery({
+    queryKey: ['clients-all-stalled', debounced, status],
+    queryFn: () =>
+      fetchAllMatchingPages<Client>((p, pageSize) =>
+        apiPage<Client>('admin/clients', { search: debounced, status, page: p, pageSize }),
+      ),
+    enabled: view === 'active' && onlyStalled,
+  });
+
+  const deletedCountQ = useQuery({
+    queryKey: ['deleted-clients-count'],
+    queryFn: () => apiPage<Client>('admin/clients/deleted', { page: 1, pageSize: 1 }),
+  });
+
+  const overviewQ = useQuery({
+    queryKey: ['overview'],
+    queryFn: () => get<Overview>('admin/dashboard/overview'),
+    enabled: view === 'active',
+  });
+  const plateauByClient = new Map<string, string>();
+  for (const a of overviewQ.data?.plateauAlerts ?? []) {
+    if (!plateauByClient.has(a.clientId)) plateauByClient.set(a.clientId, a.reason);
+  }
+  const stalledIds = new Set(plateauByClient.keys());
+  const stalledPaginated = onlyStalled
+    ? filterAndPaginateStalledClients(stalledAllQ.data ?? [], stalledIds, page, 20)
+    : null;
+  const activeLoading = onlyStalled ? stalledAllQ.isLoading || overviewQ.isLoading : q.isLoading;
+  const activeError = onlyStalled ? stalledAllQ.error ?? overviewQ.error : q.error;
+  const activeIsError = onlyStalled ? stalledAllQ.isError || overviewQ.isError : q.isError;
+  const activeRows = onlyStalled ? (stalledPaginated?.items ?? []) : (q.data?.items ?? []);
+  const activeMeta = onlyStalled ? stalledPaginated?.meta : q.data?.meta;
+
+  const deletedQ = useQuery({
+    queryKey: ['deleted-clients', deletedDebounced, deletedPage],
+    queryFn: () => apiPage<Client>('admin/clients/deleted', { search: deletedDebounced, page: deletedPage, pageSize: 20 }),
+    placeholderData: (p) => p,
+    enabled: view === 'deleted',
+  });
+
+  const switchView = (next: 'active' | 'deleted') => {
+    router.replace(next === 'deleted' ? '/clients?view=deleted' : '/clients', { scroll: false });
+  };
 
   return (
     <>
-      <PageHeader title="Clients" note="Everyone you coach. Only you can add clients." actions={<button className="btn btn-primary" onClick={() => setAdding(true)}>Add a client</button>} />
+      <PageHeader
+        title="Clients"
+        note="Everyone you coach. Only you can add or restore clients."
+        actions={<button className="btn btn-primary" onClick={() => setAdding(true)}>+ Add a client</button>}
+      />
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <input className="input max-w-xs" type="search" placeholder="Search name, email or username" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search clients" />
-        <div className="flex gap-1" role="group" aria-label="Filter by status">
-          {FILTERS.map((f) => (
-            <button key={f.id} aria-pressed={status === f.id} onClick={() => { setStatus(f.id); setPage(1); }}
-              className={`btn btn-sm ${status === f.id ? 'btn-primary' : 'btn-quiet'}`}>{f.label}</button>
-          ))}
-        </div>
-      </div>
+      <Tabs<'active' | 'deleted'>
+        value={view}
+        onChange={switchView}
+        items={[
+          { id: 'active', label: 'Active Clients' },
+          { id: 'deleted', label: 'Deleted Accounts', count: deletedCountQ.data?.meta.total || undefined },
+        ]}
+      />
 
-      {q.isError ? <ErrorNote error={q.error} retry={() => q.refetch()} /> : (
-        <div className="panel overflow-x-auto">
-          {q.isLoading ? <LoadingRows /> : q.data && q.data.items.length === 0 ? (
-            <Empty title={debounced || status ? 'No clients match' : 'No clients yet'} action={!debounced && !status ? <button className="btn btn-primary" onClick={() => setAdding(true)}>Add a client</button> : undefined}>
-              {debounced || status ? 'Try a different search or filter.' : 'Add your first client and share their username and password with them.'}
-            </Empty>
-          ) : (
-            <table className="ledger">
-              <thead><tr><th>Name</th><th>Status</th><th>Phone</th><th>Last sign-in</th></tr></thead>
-              <tbody>
-                {q.data?.items.map((c) => (
-                  <tr key={c.id} className="row-link" onClick={() => router.push(`/clients/${c.id}`)}>
-                    <td>
-                      <Link href={`/clients/${c.id}`} className="flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
-                        <Avatar name={c.fullName} />
-                        <span><span className="block font-semibold leading-tight">{c.fullName}</span><span className="faint block text-[0.82rem]">{c.username ?? c.email}</span></span>
-                      </Link>
-                    </td>
-                    <td><Chip tone={statusTone(c.status)}>{statusLabel(c.status)}</Chip></td>
-                    <td className="muted">{c.phone ?? ''}</td>
-                    <td className="muted whitespace-nowrap">{c.lastLoginAt ? relativeTime(c.lastLoginAt) : 'Never'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {view === 'active' ? (
+        <>
+          <div className="panel mb-5 flex flex-wrap items-center justify-between gap-3 p-3.5">
+            <input className="input max-w-xs" type="search" placeholder="Search name, email or username" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search clients" />
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
+              {FILTERS.map((f) => {
+                const selected = !onlyStalled && status === f.id;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setStatus(f.id);
+                      setOnlyStalled(false);
+                      setPage(1);
+                    }}
+                    className={`btn btn-sm ${selected ? 'btn-primary' : 'btn-quiet'}`}
+                  >
+                    {f.label}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                aria-pressed={onlyStalled}
+                onClick={() => {
+                  setOnlyStalled((v) => !v);
+                  setStatus('');
+                  setPage(1);
+                }}
+                className={`btn btn-sm ${onlyStalled ? 'btn-primary' : 'btn-quiet'}`}
+              >
+                Not progressing{plateauByClient.size ? ` (${plateauByClient.size})` : ''}
+              </button>
+            </div>
+          </div>
+
+          {activeIsError ? <ErrorNote error={activeError} retry={() => (onlyStalled ? stalledAllQ.refetch() : q.refetch())} /> : (
+            <div className="panel overflow-x-auto">
+              {activeLoading ? <LoadingRows /> : activeRows.length === 0 ? (
+                <Empty title={debounced || status || onlyStalled ? 'No clients match' : 'No clients yet'} action={!debounced && !status && !onlyStalled ? <button className="btn btn-primary" onClick={() => setAdding(true)}>Add a client</button> : undefined}>
+                  {debounced || status || onlyStalled ? 'Try a different search or filter.' : 'Add your first client and share their username and password with them.'}
+                </Empty>
+              ) : (
+                <table className="ledger">
+                  <thead><tr><th>Name</th><th>Status</th><th>Phone</th><th>Last sign-in</th></tr></thead>
+                  <tbody>
+                    {activeRows.map((c) => (
+                      <tr key={c.id} className="row-link" onClick={() => router.push(`/clients/${c.id}`)}>
+                        <td>
+                          <Link href={`/clients/${c.id}`} className="flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
+                            <Avatar name={c.fullName} />
+                            <span><span className="block font-semibold leading-tight">{c.fullName}</span><span className="faint block text-[0.82rem]">{c.username ?? c.email}</span></span>
+                          </Link>
+                        </td>
+                        <td>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Chip tone={statusTone(c.status)}>{statusLabel(c.status)}</Chip>
+                            {plateauByClient.has(c.id) ? (
+                              <span title={plateauByClient.get(c.id)}>
+                                <Chip tone="yellow">Not progressing</Chip>
+                              </span>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td className="muted">{c.phone ?? ''}</td>
+                        <td className="muted whitespace-nowrap">{c.lastLoginAt ? relativeTime(c.lastLoginAt) : 'Never'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              {activeMeta ? <Pager page={activeMeta.page} totalPages={activeMeta.totalPages} onPage={setPage} /> : null}
+            </div>
           )}
-          {q.data ? <Pager page={q.data.meta.page} totalPages={q.data.meta.totalPages} onPage={setPage} /> : null}
-        </div>
+        </>
+      ) : (
+        <>
+          <div className="panel mb-5 flex flex-wrap items-center justify-between gap-3 p-3.5">
+            <input
+              className="input max-w-xs"
+              type="search"
+              placeholder="Search deleted name, email or phone"
+              value={deletedSearch}
+              onChange={(e) => setDeletedSearch(e.target.value)}
+              aria-label="Search deleted clients"
+            />
+            <p className="muted text-xs">
+              Deleted accounts cannot sign in, while their workout history, check-ins, and photos stay preserved.
+            </p>
+          </div>
+
+          {deletedQ.isError ? <ErrorNote error={deletedQ.error} retry={() => deletedQ.refetch()} /> : (
+            <div className="panel overflow-x-auto">
+              {deletedQ.isLoading ? <LoadingRows /> : deletedQ.data && deletedQ.data.items.length === 0 ? (
+                <Empty title={deletedDebounced ? 'No deleted clients match' : 'No deleted accounts'}>
+                  {deletedDebounced
+                    ? 'Try a different name, email, or phone number.'
+                    : 'Clients who delete their account or are removed appear here with all training records preserved.'}
+                </Empty>
+              ) : (
+                <table className="ledger">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Status</th>
+                      <th>Phone</th>
+                      <th>Deleted on</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {deletedQ.data?.items.map((c) => (
+                      <tr key={c.id} className="row-link" onClick={() => router.push(`/clients/${c.id}`)}>
+                        <td>
+                          <Link href={`/clients/${c.id}`} className="flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
+                            <Avatar name={c.fullName} />
+                            <span>
+                              <span className="block font-semibold leading-tight">{c.fullName}</span>
+                              <span className="faint block text-[0.82rem]">{c.email}</span>
+                            </span>
+                          </Link>
+                        </td>
+                        <td><Chip tone="red">Deleted</Chip></td>
+                        <td className="muted">{c.phone ?? ''}</td>
+                        <td className="muted whitespace-nowrap">
+                          {c.deletedAt ? (
+                            <span title={c.deletedAt}>
+                              {fmtDayYear(c.deletedAt)} <span className="faint">({relativeTime(c.deletedAt)})</span>
+                            </span>
+                          ) : '—'}
+                        </td>
+                        <td className="text-right">
+                          <Link
+                            href={`/clients/${c.id}`}
+                            className="btn btn-quiet btn-sm"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            View &amp; Restore
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              {deletedQ.data ? <Pager page={deletedQ.data.meta.page} totalPages={deletedQ.data.meta.totalPages} onPage={setDeletedPage} /> : null}
+            </div>
+          )}
+        </>
       )}
       <AddClientSheet open={adding} onClose={() => { setAdding(false); if (params.get('add')) router.replace('/clients'); }} />
     </>

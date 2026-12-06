@@ -15,7 +15,8 @@ extension PlateStatusColor on PlateStatus {
 
 /// One vertical bar that encodes a status ("plate" motif from the website).
 class StatusPlate extends StatelessWidget {
-  const StatusPlate({super.key, required this.status, this.height = 28, this.width = 6});
+  const StatusPlate(
+      {super.key, required this.status, this.height = 28, this.width = 6});
   final PlateStatus status;
   final double height, width;
 
@@ -66,7 +67,9 @@ class PlateLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final base = onDark || p.brightness == Brightness.dark ? AppColors.white : AppColors.ink;
+    final base = onDark || p.brightness == Brightness.dark
+        ? AppColors.white
+        : AppColors.ink;
     return SizedBox(
       width: size,
       height: size,
@@ -99,5 +102,6 @@ class _LogoPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _LogoPainter old) => old.a != a || old.b != b || old.c != c;
+  bool shouldRepaint(covariant _LogoPainter old) =>
+      old.a != a || old.b != b || old.c != c;
 }

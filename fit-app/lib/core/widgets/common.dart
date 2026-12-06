@@ -6,7 +6,8 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
 /// True when the user asked the OS to reduce motion.
-bool reduceMotion(BuildContext context) => MediaQuery.of(context).disableAnimations;
+bool reduceMotion(BuildContext context) =>
+    MediaQuery.of(context).disableAnimations;
 
 class Haptics {
   const Haptics._();
@@ -18,7 +19,8 @@ class Haptics {
 
 /// Pulsing placeholder shown while data loads (no spinners on content screens).
 class SkeletonBox extends StatefulWidget {
-  const SkeletonBox({super.key, this.height = 16, this.width, this.radius = 10});
+  const SkeletonBox(
+      {super.key, this.height = 16, this.width, this.radius = 10});
   final double height, radius;
   final double? width;
 
@@ -26,8 +28,10 @@ class SkeletonBox extends StatefulWidget {
   State<SkeletonBox> createState() => _SkeletonBoxState();
 }
 
-class _SkeletonBoxState extends State<SkeletonBox> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+class _SkeletonBoxState extends State<SkeletonBox>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1100));
 
   @override
   void initState() {
@@ -70,12 +74,17 @@ class ErrorView extends StatelessWidget {
     final p = context.palette;
     final e = ApiException.wrap(error);
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            IconTile(icon: e.isOffline ? Icons.wifi_off_rounded : Icons.error_outline_rounded, color: p.muted, size: 52),
+            IconTile(
+                icon: e.isOffline
+                    ? Icons.wifi_off_rounded
+                    : Icons.error_outline_rounded,
+                color: p.muted,
+                size: 52),
             const SizedBox(height: 14),
             Text(e.message, textAlign: TextAlign.center, style: AppText.body),
             const SizedBox(height: 16),
@@ -93,7 +102,12 @@ class ErrorView extends StatelessWidget {
 
 /// The standard surface: white, rounded, a soft shadow on light (a hairline on dark).
 class AppCard extends StatelessWidget {
-  const AppCard({super.key, required this.child, this.padding = const EdgeInsets.all(18), this.onTap, this.color});
+  const AppCard(
+      {super.key,
+      required this.child,
+      this.padding = const EdgeInsets.all(14),
+      this.onTap,
+      this.color});
   final Widget child;
   final EdgeInsets padding;
   final VoidCallback? onTap;
@@ -119,7 +133,12 @@ class AppCard extends StatelessWidget {
             padding: padding,
             decoration: BoxDecoration(
               borderRadius: radius,
-              border: p.brightness == Brightness.dark && !tinted ? Border.all(color: p.line) : null,
+              border: !tinted
+                  ? Border.all(
+                      color: p.brightness == Brightness.dark
+                          ? p.line
+                          : p.line.withValues(alpha: 0.75))
+                  : null,
             ),
             child: child,
           ),
@@ -129,21 +148,24 @@ class AppCard extends StatelessWidget {
   }
 }
 
-/// An icon on a softly tinted rounded square. Used to anchor rows and cards.
+/// A crisp neutral-framed icon badge. Used to anchor rows and cards without pastel clutter.
 class IconTile extends StatelessWidget {
-  const IconTile({super.key, required this.icon, required this.color, this.size = 40});
+  const IconTile(
+      {super.key, required this.icon, required this.color, this.size = 32});
   final IconData icon;
   final Color color;
   final double size;
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: context.palette.brightness == Brightness.dark ? 0.20 : 0.11),
-        borderRadius: BorderRadius.circular(size * 0.3),
+        color: p.surfaceHigh,
+        borderRadius: BorderRadius.circular(size * 0.28),
+        border: Border.all(color: p.line.withValues(alpha: 0.9)),
       ),
       child: Icon(icon, color: color, size: size * 0.52),
     );
@@ -163,10 +185,14 @@ class ScreenTitle extends StatelessWidget {
     return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: AppText.display, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(title,
+              style: AppText.display,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis),
           if (subtitle != null) ...[
             const SizedBox(height: 3),
-            Text(subtitle!, style: AppText.body.copyWith(color: p.muted, fontSize: 14.5)),
+            Text(subtitle!,
+                style: AppText.body.copyWith(color: p.muted, fontSize: 14.5)),
           ],
         ]),
       ),
@@ -177,7 +203,10 @@ class ScreenTitle extends StatelessWidget {
 
 /// Small section heading inside a screen, with an optional action on the right.
 class SectionHeader extends StatelessWidget {
-  const SectionHeader(this.title, {super.key, this.action, this.padding = const EdgeInsets.fromLTRB(4, 8, 0, 10)});
+  const SectionHeader(this.title,
+      {super.key,
+      this.action,
+      this.padding = const EdgeInsets.fromLTRB(2, 4, 0, 8)});
   final String title;
   final Widget? action;
   final EdgeInsets padding;
@@ -187,7 +216,10 @@ class SectionHeader extends StatelessWidget {
     return Padding(
       padding: padding,
       child: Row(children: [
-        Expanded(child: Text(title, style: AppText.subtitle.copyWith(fontSize: 17))),
+        Expanded(
+            child: Text(title,
+                style: AppText.subtitle
+                    .copyWith(fontSize: 15, fontWeight: FontWeight.w700))),
         if (action != null) action!,
       ]),
     );
@@ -202,7 +234,8 @@ class NavBarFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: context.palette.line))),
+      decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: context.palette.line))),
       child: child,
     );
   }
@@ -210,7 +243,11 @@ class NavBarFrame extends StatelessWidget {
 
 /// Small, calm status notice (offline copy, queued writes...).
 class NoticeBar extends StatelessWidget {
-  const NoticeBar({super.key, required this.text, this.icon = Icons.cloud_off_rounded, this.color});
+  const NoticeBar(
+      {super.key,
+      required this.text,
+      this.icon = Icons.cloud_off_rounded,
+      this.color});
   final String text;
   final IconData icon;
   final Color? color;
@@ -222,13 +259,19 @@ class NoticeBar extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: c.withValues(alpha: p.brightness == Brightness.dark ? 0.16 : 0.08),
+        color:
+            c.withValues(alpha: p.brightness == Brightness.dark ? 0.16 : 0.08),
         borderRadius: BorderRadius.circular(AppRadius.control),
       ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(padding: const EdgeInsets.only(top: 1), child: Icon(icon, size: 19, color: c)),
+        Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 19, color: c)),
         const SizedBox(width: 10),
-        Expanded(child: Text(text, style: AppText.caption.copyWith(color: p.text, fontSize: 14, height: 1.4))),
+        Expanded(
+            child: Text(text,
+                style: AppText.caption
+                    .copyWith(color: p.text, fontSize: 14, height: 1.4))),
       ]),
     );
   }
@@ -236,7 +279,12 @@ class NoticeBar extends StatelessWidget {
 
 /// Square thumbnail (YouTube still) with a play badge when a demo exists.
 class ExerciseThumb extends StatelessWidget {
-  const ExerciseThumb({super.key, required this.url, this.size = 56, this.heroTag, this.showPlay = false});
+  const ExerciseThumb(
+      {super.key,
+      required this.url,
+      this.size = 56,
+      this.heroTag,
+      this.showPlay = false});
   final String? url;
   final double size;
   final Object? heroTag;
@@ -251,12 +299,15 @@ class ExerciseThumb extends StatelessWidget {
         width: size,
         height: size,
         child: url == null
-            ? ColoredBox(color: p.surfaceHigh, child: Icon(Icons.fitness_center_rounded, color: p.muted))
+            ? ColoredBox(
+                color: p.surfaceHigh,
+                child: Icon(Icons.fitness_center_rounded, color: p.muted))
             : Image.network(
                 url!,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) =>
-                    ColoredBox(color: p.surfaceHigh, child: Icon(Icons.fitness_center_rounded, color: p.muted)),
+                errorBuilder: (_, __, ___) => ColoredBox(
+                    color: p.surfaceHigh,
+                    child: Icon(Icons.fitness_center_rounded, color: p.muted)),
               ),
       ),
     );
@@ -266,8 +317,10 @@ class ExerciseThumb extends StatelessWidget {
         Container(
           width: size * 0.42,
           height: size * 0.42,
-          decoration: const BoxDecoration(color: Color(0x99000000), shape: BoxShape.circle),
-          child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: size * 0.3),
+          decoration: const BoxDecoration(
+              color: Color(0x99000000), shape: BoxShape.circle),
+          child: Icon(Icons.play_arrow_rounded,
+              color: Colors.white, size: size * 0.3),
         ),
       ]);
     }
@@ -275,4 +328,5 @@ class ExerciseThumb extends StatelessWidget {
   }
 }
 
-Color onColor(Color c) => c.computeLuminance() > 0.5 ? AppColors.ink : AppColors.white;
+Color onColor(Color c) =>
+    c.computeLuminance() > 0.5 ? AppColors.ink : AppColors.white;

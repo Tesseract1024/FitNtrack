@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { PainStatus, Prisma } from '@prisma/client';
 import { addDays, daysBetween, toDateOnly, todayIn } from '@/common/utils/date.util';
+import { computeWeightProgress } from '@/common/utils/goal-progress.util';
 import { PrismaService } from '@/infrastructure/prisma/prisma.service';
 import { ClientsService } from '../clients/clients.service';
 import { programDayIndexFor } from '../workouts/schedule.util';
@@ -8,6 +9,8 @@ import {
   DayLogValues,
   DaySession,
   dayState,
+  detectStrengthStagnation,
+  detectWeightPlateau,
   e1rm,
   periodMetrics,
   streaks,
@@ -64,12 +67,12 @@ export class ClientTrackerService {
   ) {}
 
   async tracker(clientId: string, rangeDays: TrackerRange) {
-    const client = await this.clients.getById(clientId);
+    const client = await this.clients.getById(clientId, { includeDeleted: true });
     const today = todayIn(client.timezone);
     const from = addDays(today, -(rangeDays - 1));
     const prevFrom = addDays(from, -rangeDays);
 
-    const [assignments, sessions, logs, checkins, measurements, unreviewed, unread, lastMessage, pinnedNotes, photoCount, lastPhoto, lastSession, lastCheckin, lastLog] =
+    const [assignments, sessions, logs, checkins, measurements, unreviewed, unread, lastMessage, pinnedNotes, photoCount, lastPhoto, lastSession, lastCheckin, lastLog, recentPainCount] =
       await Promise.all([
         this.prisma.programAssignment.findMany({
           where: { clientId, startDate: { lte: addDays(today, 14) } },
@@ -103,7 +106,9 @@ export class ClientTrackerService {
           select: { id: true, forDate: true, submittedAt: true, reviewedAt: true, coachReply: true, template: { select: { name: true } } },
           orderBy: { forDate: 'asc' },
         }),
-        this.prisma.bodyMeasurement.findMany({ where: { clientId }, orderBy: { measuredAt: 'asc' } }),
+        this.prisma.bodyMeasurement
+          .findMany({ where: { clientId }, orderBy: { measuredAt: 'desc' }, take: 365 })
+          .then((rows) => [...rows].sort((a, b) => a.measuredAt.getTime() - b.measuredAt.getTime())),
         this.prisma.checkinSubmission.count({ where: { clientId, reviewedAt: null } }),
         this.prisma.message.count({ where: { clientId, senderId: clientId, readByCoachAt: null } }),
         this.prisma.message.findFirst({ where: { clientId }, orderBy: { createdAt: 'desc' }, select: { body: true, createdAt: true, senderId: true } }),
@@ -113,6 +118,7 @@ export class ClientTrackerService {
         this.prisma.workoutSession.findFirst({ where: { clientId }, orderBy: { startedAt: 'desc' }, select: { startedAt: true } }),
         this.prisma.checkinSubmission.findFirst({ where: { clientId }, orderBy: { submittedAt: 'desc' }, select: { submittedAt: true } }),
         this.prisma.dailyLog.findFirst({ where: { clientId }, orderBy: { updatedAt: 'desc' }, select: { updatedAt: true } }),
+        this.prisma.painReport.count({ where: { clientId, status: PainStatus.ACTIVE, reportedDate: { gte: addDays(today, -29) } } }),
       ]);
 
     // ---- which program day is planned on a date
@@ -223,10 +229,11 @@ export class ClientTrackerService {
     const startingKg = num(client.profile?.startingWeightKg) ?? (measurements.find((m) => m.weightKg)?.weightKg?.toNumber() ?? allWeights[0]?.[1] ?? null);
     const goalKg = num(client.profile?.goalWeightKg);
     const currentKg = latestEver ?? startingKg;
-    let goalProgressPct: number | null = null;
-    if (startingKg !== null && goalKg !== null && currentKg !== null && startingKg !== goalKg) {
-      goalProgressPct = Math.max(0, Math.min(100, Math.round(((startingKg - currentKg) / (startingKg - goalKg)) * 100)));
-    }
+    const { goalProgressPct, remainingKg, totalChangeKg } = computeWeightProgress({
+      startingKg,
+      currentKg,
+      goalKg,
+    });
     let towardGoalInRange: number | null = null;
     if (goalKg !== null && inRange.length >= 2) {
       const first = inRange[0].value;
@@ -263,6 +270,8 @@ export class ClientTrackerService {
             session: { clientId, status: 'COMPLETED', scheduledDate: { lt: from } },
           },
           select: { exerciseId: true, weightKg: true, reps: true },
+          orderBy: [{ session: { scheduledDate: 'desc' } }],
+          take: 2000,
         })
       : [];
     const previousBest = new Map<string, number>();
@@ -324,6 +333,26 @@ export class ClientTrackerService {
     const daysSinceActivity = lastActivityAt ? Math.max(0, Math.floor((Date.now() - lastActivityAt.getTime()) / 86_400_000)) : null;
     const programEndsInDays = active?.endDate ? daysBetween(today, active.endDate) : null;
 
+    const plateauFromKey = toDateOnly(addDays(today, -35));
+    const weightPlateau = detectWeightPlateau(
+      allWeights.filter(([d]) => d >= plateauFromKey).map(([date, value]) => ({ date, value })),
+      startingKg,
+      goalKg,
+    );
+    const stalledLifts = detectStrengthStagnation(
+      sessions
+        .filter((s) => s.status === 'COMPLETED')
+        .map((s) => ({
+          date: toDateOnly(s.scheduledDate),
+          sets: s.sets.map((st) => ({
+            exerciseId: st.exerciseId,
+            name: st.exercise.name,
+            weightKg: num(st.weightKg) ?? 0,
+            reps: st.reps ?? 0,
+          })),
+        })),
+    );
+
     const flags = trackerFlags({
       daysSinceActivity,
       missedLast7: days.slice(-7).filter((d) => d.state === 'missed').length,
@@ -335,6 +364,9 @@ export class ClientTrackerService {
       prCount: lifts.filter((l) => l.isPersonalBest).length,
       weightTowardGoalKg: towardGoalInRange,
       rangeDays,
+      weightPlateau,
+      stalledLifts,
+      recurringPainCount: recentPainCount,
     });
 
     const dob = client.profile?.dateOfBirth ?? null;
@@ -377,7 +409,17 @@ export class ClientTrackerService {
       lastActivityAt,
       daysSinceActivity,
       days,
-      weight: { startingKg, currentKg, goalKg, goalProgressPct, changeInRangeKg: inRange.length >= 2 ? round(inRange[inRange.length - 1].value - inRange[0].value) : null, points: inRange },
+      weight: {
+        startingKg,
+        currentKg,
+        goalKg,
+        targetDate: client.profile?.targetDate ? toDateOnly(client.profile.targetDate) : null,
+        goalProgressPct,
+        remainingKg,
+        totalChangeKg,
+        changeInRangeKg: inRange.length >= 2 ? round(inRange[inRange.length - 1].value - inRange[0].value) : null,
+        points: inRange,
+      },
       weekly: [...weekly.values()],
       muscleSets: [...muscle.entries()].map(([group, sets]) => ({ group, sets })).sort((a, b) => b.sets - a.sets),
       lifts,

@@ -96,7 +96,7 @@ describe('AuthService', () => {
       prisma.user.findFirst.mockResolvedValue(activeUser);
       passwords.verify.mockResolvedValue(true);
       tokens.issuePair.mockResolvedValue({ accessToken: 'a', refreshToken: 'r', expiresIn: 900, tokenType: 'Bearer' });
-      const result = await service.login({ identifier: 'alice', password: 'alice)(713)(' }, meta);
+      const result = await service.login({ identifier: 'alice', password: 'alice#713' }, meta);
       expect(result.user).toMatchObject({ usingDefaultPassword: true, usernameType: UsernameType.CUSTOM });
     });
 
@@ -188,7 +188,7 @@ describe('AuthService', () => {
       prisma.user.findUniqueOrThrow.mockResolvedValue(activeUser);
       passwords.verify.mockResolvedValue(true);
       passwords.hash.mockResolvedValue('new-hash');
-      await service.changePassword(me, { currentPassword: 'alice)(713)(', newPassword: 'NewPass123' }, meta);
+      await service.changePassword(me, { currentPassword: 'alice#713', newPassword: 'NewPass123' }, meta);
       expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: 'u1' }, data: { passwordHash: 'new-hash', usingDefaultPassword: false } });
       expect(tokens.revokeAllForUser).toHaveBeenCalledWith('u1');
     });

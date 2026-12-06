@@ -14,7 +14,9 @@ export function parseDateOnly(value: string): Date {
     throw new BadRequestException(`Invalid date "${value}", expected YYYY-MM-DD`);
   }
   const d = new Date(`${value}T00:00:00.000Z`);
-  if (Number.isNaN(d.getTime())) throw new BadRequestException(`Invalid date "${value}"`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== value) {
+    throw new BadRequestException(`Invalid date "${value}"`);
+  }
   return d;
 }
 

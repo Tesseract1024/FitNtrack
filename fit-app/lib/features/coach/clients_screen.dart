@@ -17,7 +17,13 @@ import 'data/coach_models.dart';
 import 'data/coach_providers.dart';
 import 'widgets/coach_widgets.dart';
 
-const _filters = [('', 'All'), ('ACTIVE', 'Active'), ('INVITED', 'No login yet'), ('SUSPENDED', 'Suspended')];
+const _filters = [
+  ('', 'All'),
+  ('ACTIVE', 'Active'),
+  ('INVITED', 'No login yet'),
+  ('SUSPENDED', 'Suspended'),
+  ('DELETED', 'Deleted')
+];
 
 class ClientsScreen extends ConsumerStatefulWidget {
   const ClientsScreen({super.key, this.openAdd = false});
@@ -150,7 +156,9 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
                 ),
                 error: (e, _) => SliverFillRemaining(
                   hasScrollBody: false,
-                  child: ErrorView(error: e, onRetry: () => ref.invalidate(clientsProvider(key))),
+                  child: ErrorView(
+                      error: e,
+                      onRetry: () => ref.invalidate(clientsProvider(key))),
                 ),
                 data: (list) => list.isEmpty
                     ? SliverFillRemaining(
@@ -159,7 +167,9 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
                           child: Padding(
                             padding: const EdgeInsets.all(24),
                             child: Text(
-                              _query.isNotEmpty || _status.isNotEmpty ? 'No clients match.' : 'No clients yet. Tap Add client to add your first.',
+                              _query.isNotEmpty || _status.isNotEmpty
+                                  ? 'No clients match.'
+                                  : 'No clients yet. Tap Add client to add your first.',
                               textAlign: TextAlign.center,
                               style: AppText.body.copyWith(color: p.muted),
                             ),
@@ -170,7 +180,8 @@ class _ClientsScreenState extends ConsumerState<ClientsScreen> {
                         padding: EdgeInsets.fromLTRB(side, 0, side, 96),
                         sliver: SliverList.separated(
                           itemCount: list.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 8),
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 8),
                           itemBuilder: (_, i) => _ClientTile(c: list[i]),
                         ),
                       ),
@@ -197,16 +208,27 @@ class _ClientTile extends StatelessWidget {
         Initials(name: c.fullName, size: 42),
         const SizedBox(width: 12),
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(c.fullName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.bodyStrong),
-            Text(c.username ?? c.email, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: p.muted, fontSize: 13)),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(c.fullName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.bodyStrong),
+            Text(c.username ?? c.email,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.caption.copyWith(color: p.muted, fontSize: 13)),
           ]),
         ),
         const SizedBox(width: 8),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          StatusChip(labelForStatus(c.status), tone: toneForStatus(c.status)),
+          if (c.isDeleted)
+            const StatusChip('Deleted', tone: ChipTone.bad)
+          else
+            StatusChip(labelForStatus(c.status), tone: toneForStatus(c.status)),
           const SizedBox(height: 4),
-          Text(relativeTime(c.lastLoginAt, never: 'Never signed in'), style: AppText.caption.copyWith(color: p.muted, fontSize: 12)),
+          Text(relativeTime(c.lastLoginAt, never: 'Never signed in'),
+              style: AppText.caption.copyWith(color: p.muted, fontSize: 12)),
         ]),
       ]),
     );
@@ -215,7 +237,8 @@ class _ClientTile extends StatelessWidget {
 
 // ------------------------------------------------------------- add client --
 
-Future<void> showAddClientSheet(BuildContext context) => showModalBottomSheet<void>(
+Future<void> showAddClientSheet(BuildContext context) =>
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -223,7 +246,7 @@ Future<void> showAddClientSheet(BuildContext context) => showModalBottomSheet<vo
     );
 
 /// Password the backend gives new clients: username + this.
-const kDefaultPasswordSuffix = ')(713)(';
+const kDefaultPasswordSuffix = '#713';
 
 String _suggestUsername(String fullName) {
   final first = fullName.trim().split(RegExp(r'\s+')).first.toLowerCase();
@@ -269,7 +292,9 @@ class _AddClientState extends ConsumerState<_AddClientSheet> {
   String get _u => _username.text.trim().toLowerCase();
 
   Future<void> _save() async {
-    final name = _name.text.trim(), email = _email.text.trim(), phone = _phone.text.trim();
+    final name = _name.text.trim(),
+        email = _email.text.trim(),
+        phone = _phone.text.trim();
     if (name.isEmpty || email.isEmpty) {
       setState(() => _error = 'Enter a name and an email.');
       return;
@@ -284,7 +309,8 @@ class _AddClientState extends ConsumerState<_AddClientSheet> {
       return;
     }
     if (phone.isNotEmpty && !phonePattern.hasMatch(phone)) {
-      setState(() => _error = 'Enter a valid mobile number, for example +91 98765 43210.');
+      setState(() =>
+          _error = 'Enter a valid mobile number, for example +91 98765 43210.');
       return;
     }
     final weight = double.tryParse(_weight.text.trim().replaceAll(',', '.'));
@@ -337,90 +363,112 @@ class _AddClientState extends ConsumerState<_AddClientSheet> {
     final p = context.palette;
     final problem = _u.isEmpty ? null : usernameProblem(_u);
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 24),
+      padding: EdgeInsets.fromLTRB(
+          16, 0, 16, MediaQuery.of(context).viewInsets.bottom + 24),
       child: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Add a client', style: AppText.title),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _name,
-            enabled: !_busy,
-            autofocus: true,
-            textCapitalization: TextCapitalization.words,
-            textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(labelText: 'Full name'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _email,
-            enabled: !_busy,
-            keyboardType: TextInputType.emailAddress,
-            autocorrect: false,
-            textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(
-              labelText: 'Email',
-              helperText: 'To bring back a client who deleted their account, use their old email.',
-              helperMaxLines: 2,
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _username,
-            enabled: !_busy,
-            autocorrect: false,
-            enableSuggestions: false,
-            onChanged: (_) => _usernameTouched = true,
-            inputFormatters: [
-              FilteringTextInputFormatter.deny(RegExp(r'\s')),
-              LengthLimitingTextInputFormatter(30),
-              TextInputFormatter.withFunction((_, v) => v.copyWith(text: v.text.toLowerCase())),
-            ],
-            decoration: InputDecoration(
-              labelText: 'Username',
-              errorText: problem,
-              helperText: _u.isEmpty ? 'They sign in with this.' : 'Starting password: $_u$kDefaultPasswordSuffix',
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _phone,
-            enabled: !_busy,
-            keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: 'Mobile number (optional)', hintText: '+91 98765 43210'),
-          ),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(
-              child: TextField(
-                controller: _weight,
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Add a client', style: AppText.title),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _name,
                 enabled: !_busy,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Starting kg (optional)'),
+                autofocus: true,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(labelText: 'Full name'),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 2,
-              child: TextField(
-                controller: _goal,
+              const SizedBox(height: 12),
+              TextField(
+                controller: _email,
                 enabled: !_busy,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(labelText: 'Goal (optional)'),
+                keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                  helperText:
+                      'To bring back a client who deleted their account, use their old email.',
+                  helperMaxLines: 2,
+                ),
               ),
-            ),
-          ]),
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            Text(_error!, style: AppText.body.copyWith(color: p.bad)),
-          ],
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: _busy || _name.text.trim().isEmpty || _email.text.trim().isEmpty || _u.isEmpty || problem != null ? null : _save,
-            child: _busy
-                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
-                : const Text('Add client'),
-          ),
-        ]),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _username,
+                enabled: !_busy,
+                autocorrect: false,
+                enableSuggestions: false,
+                onChanged: (_) => _usernameTouched = true,
+                inputFormatters: [
+                  FilteringTextInputFormatter.deny(RegExp(r'\s')),
+                  LengthLimitingTextInputFormatter(30),
+                  TextInputFormatter.withFunction(
+                      (_, v) => v.copyWith(text: v.text.toLowerCase())),
+                ],
+                decoration: InputDecoration(
+                  labelText: 'Username',
+                  errorText: problem,
+                  helperText: _u.isEmpty
+                      ? 'They sign in with this.'
+                      : 'Starting password: $_u$kDefaultPasswordSuffix',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _phone,
+                enabled: !_busy,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                    labelText: 'Mobile number (optional)',
+                    hintText: '+91 98765 43210'),
+              ),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(
+                  child: TextField(
+                    controller: _weight,
+                    enabled: !_busy,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                        labelText: 'Starting kg (optional)'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: TextField(
+                    controller: _goal,
+                    enabled: !_busy,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration:
+                        const InputDecoration(labelText: 'Goal (optional)'),
+                  ),
+                ),
+              ]),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(_error!, style: AppText.body.copyWith(color: p.bad)),
+              ],
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: _busy ||
+                        _name.text.trim().isEmpty ||
+                        _email.text.trim().isEmpty ||
+                        _u.isEmpty ||
+                        problem != null
+                    ? null
+                    : _save,
+                child: _busy
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.5))
+                    : const Text('Add client'),
+              ),
+            ]),
       ),
     );
   }

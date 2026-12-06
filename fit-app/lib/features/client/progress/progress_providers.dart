@@ -4,20 +4,30 @@ import '../../../core/utils/json.dart';
 import '../../auth/session_controller.dart';
 import 'progress_models.dart';
 
-final weightTrendProvider = FutureProvider.autoDispose<WeightTrend>((ref) async {
+final weightTrendProvider =
+    FutureProvider.autoDispose<WeightTrend>((ref) async {
   ref.watch(sessionProvider.select((s) => s.user?.id));
   final r = await ref.watch(apiProvider).get('/me/progress/weight');
   return WeightTrend.fromJson(jmap(r.data) ?? const {});
 });
 
-final measurementsProvider = FutureProvider.autoDispose<List<Measurement>>((ref) async {
+final measurementsProvider =
+    FutureProvider.autoDispose<List<Measurement>>((ref) async {
   ref.watch(sessionProvider.select((s) => s.user?.id));
   final r = await ref.watch(apiProvider).get('/me/measurements');
   return jlist(r.data).map(Measurement.fromJson).toList();
 });
 
-final dailyLogsProvider = FutureProvider.autoDispose<List<DailyLog>>((ref) async {
+final dailyLogsProvider =
+    FutureProvider.autoDispose<List<DailyLog>>((ref) async {
   ref.watch(sessionProvider.select((s) => s.user?.id));
   final r = await ref.watch(apiProvider).get('/me/daily-logs');
   return jlist(r.data).map(DailyLog.fromJson).toList();
+});
+
+final progressPhotosProvider =
+    FutureProvider.autoDispose<List<ProgressPhoto>>((ref) async {
+  ref.watch(sessionProvider.select((s) => s.user?.id));
+  final r = await ref.watch(apiProvider).get('/me/photos');
+  return jlist(r.data).map(ProgressPhoto.fromJson).toList();
 });

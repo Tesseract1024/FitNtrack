@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { WeekPips } from '@/components/chart';
+import { ExerciseHistorySheet } from '@/components/exercise-history-sheet';
 import { SubmissionSheet } from '@/components/submission-sheet';
 import { Avatar, Empty, ErrorNote, Plate, Skeleton, type Tone } from '@/components/ui';
 import { get } from '@/lib/api';
@@ -153,6 +154,7 @@ function Flags({ t }: { t: Tracker }) {
 
 function TrackerView({ clientId, range, onRange }: { clientId: string; range: Range; onRange: (r: Range) => void }) {
   const [checkin, setCheckin] = useState<string | null>(null);
+  const [historyId, setHistoryId] = useState<string | null>(null);
   const q = useQuery({
     queryKey: ['tracker', clientId, range],
     queryFn: () => get<Tracker>(`admin/dashboard/clients/${clientId}/tracker`, { days: range }),
@@ -188,7 +190,7 @@ function TrackerView({ clientId, range, onRange }: { clientId: string; range: Ra
         <MuscleBalance t={t} />
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
-        <Lifts t={t} />
+        <Lifts t={t} onSelectExercise={setHistoryId} />
         <BodyPanel t={t} />
       </div>
       <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
@@ -200,6 +202,7 @@ function TrackerView({ clientId, range, onRange }: { clientId: string; range: Ra
         Showing {fmtDay(t.range.from)} to {fmtDay(t.range.to)}, compared with the {t.range.days} days before. Days follow the client’s time zone ({t.client.timezone}).
       </p>
       <SubmissionSheet id={checkin} onClose={() => { setCheckin(null); void q.refetch(); }} />
+      <ExerciseHistorySheet exerciseId={historyId} clientId={t.client.id} onClose={() => setHistoryId(null)} />
     </div>
   );
 }

@@ -56,7 +56,7 @@ export class CheckinQuestionDto {
 }
 
 export class CreateCheckinTemplateDto {
-  @ApiProperty({ example: 'Weekly review' })
+  @ApiProperty({ example: 'Monthly review' })
   @IsString()
   @IsNotEmpty()
   @MaxLength(120)
@@ -65,16 +65,17 @@ export class CreateCheckinTemplateDto {
 
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(1000) description?: string;
 
-  @ApiProperty({ enum: CheckinFrequency, default: CheckinFrequency.DAILY })
+  @ApiPropertyOptional({ enum: CheckinFrequency, default: CheckinFrequency.MONTHLY })
+  @IsOptional()
   @IsEnum(CheckinFrequency)
-  frequency!: CheckinFrequency;
+  frequency?: CheckinFrequency;
 
-  @ApiPropertyOptional({ example: 7, description: 'For WEEKLY: ISO weekday due (1=Mon..7=Sun)' })
+  @ApiPropertyOptional({ example: 1, description: 'Day of month due (1..31, clamped to month length)' })
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(7)
-  dueWeekday?: number;
+  @Max(31)
+  dueDayOfMonth?: number | null;
 
   @ApiPropertyOptional({ default: false, description: 'Applies to every active client' })
   @IsOptional()

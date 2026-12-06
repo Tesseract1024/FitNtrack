@@ -4,7 +4,7 @@ You are building the mobile app for **Fit N Track**, a single-coach fitness coac
 
 ## Hard constraints
 - NO nutrition, meal tracking or calorie counting, anywhere.
-- NO public registration and NO invite links. The coach adds each client with a username; the starting password is always `<username>)(713)(` (username `anil` → password `anil)(713)(`). The client signs in with those and may change them later from Profile.
+- NO public registration and NO invite links. The coach adds each client with a username; the starting password is always `<username>#713` (username `anil` → password `anil#713`). The client signs in with those and may change them later from Profile.
 - NO payments, Stripe or in-app purchases.
 - Running cost must stay at 0 rupees: no paid SDKs or services. Free packages only. Push notifications are optional and must not require a paid service.
 - Android and iOS from one codebase. Dart null safety, Flutter stable.
@@ -17,7 +17,7 @@ One app, two roles:
 ### The key feature: one-tap "Switch to client view"
 - The coach can switch into any client's view with one tap, from the client's page and from a quick switcher (search/list of clients) reachable from anywhere in the admin UI.
 - Use the backend's impersonation support (the access token carries an `act` claim). Read how it is implemented in `fit-backend` first and use that flow exactly. Do not fake it on the client side.
-- While acting as a client, the coach sees the real client experience and can do what the client can do: log workouts, submit daily check-ins, log weight/measurements, upload progress photos, and so on, on the client's behalf.
+- While acting as a client, the coach sees the real client experience and can do what the client can do: log workouts, submit monthly check-ins, log weight/measurements, upload progress photos, and so on, on the client's behalf.
 - Show an unmistakable but elegant banner or pill while impersonating ("Acting as Hunar" with an Exit button). Exiting returns to the coach's own view in one tap, restoring the previous screen and the coach's own session. Writes made while impersonating must be clearly the coach acting as the client.
 - Handle the impersonation token's lifetime and refresh correctly (the backend notes say refresh behaviour under impersonation needs care; read it and test it). Never leave the coach stuck in a client session.
 - Check the backend's "dual role on /me/**" design: the same `/me/**` endpoints serve both roles. Use that, don't duplicate screens.
@@ -26,7 +26,7 @@ One app, two roles:
 - Today dashboard: figures (trained today, checked in, waiting for review, workouts in 7 days), a "Needs you" list (check-ins to review, clients quiet for 3+ days, clients without a program, clients without a login yet), the client roster with status colour, last active, 7-day adherence, and a recent activity feed.
 - Clients: list with status filters (all/active/no login yet/suspended), search by name, email or username.
 - Add a client: name, email, **username** (required; prefill from the first name, lower-case, editable), phone, goal, starting weight. `POST /admin/clients` returns the client plus `login: { username, password }`; show both large and clear with "Copy login details" and "Share on WhatsApp". The backend returns 409 for a taken username, email or phone number; show the message next to the form.
-- Reset password: `POST /admin/clients/:id/reset-password` with `{}` puts the password back to `<username>)(713)(`, signs the client out everywhere and returns `{ username, password }`. For a legacy client with status INVITED (no login yet), send `{ "username": "..." }` to create their login ("Set up login").
+- Reset password: `POST /admin/clients/:id/reset-password` with `{}` puts the password back to `<username>#713`, signs the client out everywhere and returns `{ username, password }`. For a legacy client with status INVITED (no login yet), send `{ "username": "..." }` to create their login ("Set up login").
 - Show "Signs in as <username>" and a "Default password" badge when `usingDefaultPassword` is true. Suspend, reactivate, remove.
 - Client detail: overview figures, training tab (assigned program, logged sessions), check-ins tab (review submissions, add feedback), progress tab (weight chart, daily logs, measurements, photos), coach notes, profile.
 - Exercises library: create/edit/archive/restore, YouTube video link (show the thumbnail, open the demo).
@@ -48,7 +48,7 @@ One app, two roles:
 - Sign in, stay signed in securely, sign out.
 - Today: today's workout from the assigned plan, today's check-in, streak and a weekly view.
 - Workout logging: smooth set-by-set logging (weight, reps, RPE), a rest timer, exercise demo video, previous-session numbers shown for reference, finish/skip a workout.
-- Daily check-in forms with the coach's questions; daily log (weight, steps, sleep, energy, mood, soreness).
+- Monthly check-in forms with the coach's questions; daily log (weight, steps, sleep, energy, mood, soreness).
 - Progress: weight chart, measurements, progress photos (camera/gallery upload).
 - Profile and password change.
 

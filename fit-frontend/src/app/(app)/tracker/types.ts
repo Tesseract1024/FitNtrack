@@ -70,7 +70,7 @@ export interface Tracker {
   lastActivityAt: string | null;
   daysSinceActivity: number | null;
   days: TrackerDay[];
-  weight: { startingKg: number | null; currentKg: number | null; goalKg: number | null; goalProgressPct: number | null; changeInRangeKg: number | null; points: { date: string; value: number }[] };
+  weight: { startingKg: number | null; currentKg: number | null; goalKg: number | null; targetDate?: string | null; goalProgressPct: number | null; remainingKg?: number | null; changeInRangeKg: number | null; points: { date: string; value: number }[] };
   weekly: { weekStart: string; volumeKg: number; sessions: number; minutes: number }[];
   muscleSets: { group: string; sets: number }[];
   lifts: { exerciseId: string; name: string; muscleGroup: string; sets: number; best: { weightKg: number; reps: number; e1rm: number; date: string }; previousE1rm: number | null; isPersonalBest: boolean }[];

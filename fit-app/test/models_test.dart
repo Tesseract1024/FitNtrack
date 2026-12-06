@@ -9,7 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 double _lum(Color c) {
-  double ch(double v) => v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+  double ch(double v) =>
+      v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
   return 0.2126 * ch(c.r) + 0.7152 * ch(c.g) + 0.0722 * ch(c.b);
 }
 
@@ -52,7 +53,12 @@ void main() {
   group('models', () {
     test('TokenPair from API and storage round trip', () {
       final now = DateTime(2026, 1, 1, 10);
-      final p = TokenPair.fromApi({'accessToken': 'a', 'refreshToken': 'r', 'expiresIn': 900, 'tokenType': 'Bearer'}, now: now);
+      final p = TokenPair.fromApi({
+        'accessToken': 'a',
+        'refreshToken': 'r',
+        'expiresIn': 900,
+        'tokenType': 'Bearer'
+      }, now: now);
       expect(p.accessExpiresAt, now.add(const Duration(minutes: 15)));
       final back = TokenPair.fromStored(p.toStored());
       expect(back.accessToken, 'a');
@@ -77,8 +83,19 @@ void main() {
 
     test('LoginResult parses the login envelope data', () {
       final r = LoginResult.fromApi({
-        'tokens': {'accessToken': 'a', 'refreshToken': 'r', 'expiresIn': 900, 'tokenType': 'Bearer'},
-        'user': {'id': '1', 'email': 'e', 'fullName': 'N', 'role': 'ADMIN', 'timezone': 'Asia/Kolkata'},
+        'tokens': {
+          'accessToken': 'a',
+          'refreshToken': 'r',
+          'expiresIn': 900,
+          'tokenType': 'Bearer'
+        },
+        'user': {
+          'id': '1',
+          'email': 'e',
+          'fullName': 'N',
+          'role': 'ADMIN',
+          'timezone': 'Asia/Kolkata'
+        },
       });
       expect(r.user.isAdmin, isTrue);
       expect(r.tokens.refreshToken, 'r');
@@ -86,7 +103,11 @@ void main() {
 
     test('ImpersonationInfo expiry and persistence', () {
       final t = DateTime(2026, 1, 1, 9);
-      final i = ImpersonationInfo(clientId: 'c', clientName: 'Hunar', startedAt: t, returnLocation: '/coach/today');
+      final i = ImpersonationInfo(
+          clientId: 'c',
+          clientName: 'Hunar',
+          startedAt: t,
+          returnLocation: '/coach/today');
       expect(i.isExpiredAt(t.add(const Duration(minutes: 59))), isFalse);
       expect(i.isExpiredAt(t.add(const Duration(hours: 1))), isTrue);
       expect(ImpersonationInfo.tryParse(i.encode())?.clientName, 'Hunar');
@@ -95,8 +116,10 @@ void main() {
   });
 
   group('route guards', () {
-    const coach = SessionUser(id: 'a', email: '', fullName: 'C', role: 'ADMIN', timezone: 'x');
-    const client = SessionUser(id: 'b', email: '', fullName: 'H', role: 'CLIENT', timezone: 'x');
+    const coach = SessionUser(
+        id: 'a', email: '', fullName: 'C', role: 'ADMIN', timezone: 'x');
+    const client = SessionUser(
+        id: 'b', email: '', fullName: 'H', role: 'CLIENT', timezone: 'x');
 
     test('signed out only reaches login', () {
       const s = SessionState.signedOut();
@@ -109,12 +132,22 @@ void main() {
       expect(guardRedirect(s, '/login'), '/splash');
       expect(guardRedirect(s, '/splash'), isNull);
     });
-    test('roles are fenced; impersonation (effective CLIENT) cannot reach /coach', () {
-      expect(guardRedirect(const SessionState.signedIn(client), '/coach/today'), clientHome);
-      expect(guardRedirect(const SessionState.signedIn(coach), '/client/today'), coachHome);
-      expect(guardRedirect(const SessionState.signedIn(coach, returnTo: '/coach/clients/1'), '/client/today'), '/coach/clients/1');
-      expect(guardRedirect(const SessionState.signedIn(coach), '/login'), coachHome);
-      expect(guardRedirect(const SessionState.signedIn(client), '/splash'), clientHome);
+    test(
+        'roles are fenced; impersonation (effective CLIENT) cannot reach /coach',
+        () {
+      expect(guardRedirect(const SessionState.signedIn(client), '/coach/today'),
+          clientHome);
+      expect(guardRedirect(const SessionState.signedIn(coach), '/client/today'),
+          coachHome);
+      expect(
+          guardRedirect(
+              const SessionState.signedIn(coach, returnTo: '/coach/clients/1'),
+              '/client/today'),
+          '/coach/clients/1');
+      expect(guardRedirect(const SessionState.signedIn(coach), '/login'),
+          coachHome);
+      expect(guardRedirect(const SessionState.signedIn(client), '/splash'),
+          clientHome);
     });
   });
 

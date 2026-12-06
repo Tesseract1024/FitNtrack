@@ -23,13 +23,15 @@ class ImpersonationOverlay extends ConsumerWidget {
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // Status bar icons that match the bar behind them.
-      value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent),
+      value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+          .copyWith(statusBarColor: Colors.transparent),
       child: Column(
         children: [
           Material(
             color: p.surface,
             child: DecoratedBox(
-              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.line))),
+              decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: p.line))),
               child: SafeArea(
                 bottom: false,
                 child: Padding(
@@ -39,13 +41,17 @@ class ImpersonationOverlay extends ConsumerWidget {
                       Container(
                         width: 34,
                         height: 34,
-                        decoration: BoxDecoration(color: p.action.withValues(alpha: 0.12), shape: BoxShape.circle),
-                        child: Icon(Icons.visibility_rounded, size: 18, color: p.action),
+                        decoration: BoxDecoration(
+                            color: p.action.withValues(alpha: 0.12),
+                            shape: BoxShape.circle),
+                        child: Icon(Icons.visibility_rounded,
+                            size: 18, color: p.action),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Semantics(
-                          label: 'You are viewing the app as ${info.clientName}',
+                          label:
+                              'You are viewing the app as ${info.clientName}',
                           excludeSemantics: true,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -55,16 +61,22 @@ class ImpersonationOverlay extends ConsumerWidget {
                                 'Viewing as ${info.clientName}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: AppText.bodyStrong.copyWith(fontSize: 15, height: 1.2),
+                                style: AppText.bodyStrong
+                                    .copyWith(fontSize: 15, height: 1.2),
                               ),
-                              Text('Coach view', style: AppText.caption.copyWith(color: p.muted, fontSize: 12, height: 1.2)),
+                              Text('Coach view',
+                                  style: AppText.caption.copyWith(
+                                      color: p.muted,
+                                      fontSize: 12,
+                                      height: 1.2)),
                             ],
                           ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       TextButton.icon(
-                        onPressed: () => ref.read(sessionProvider.notifier).exitClientView(),
+                        onPressed: () =>
+                            ref.read(sessionProvider.notifier).exitClientView(),
                         icon: const Icon(Icons.logout_rounded, size: 18),
                         label: const Text('Exit'),
                         style: TextButton.styleFrom(
@@ -72,7 +84,8 @@ class ImpersonationOverlay extends ConsumerWidget {
                           backgroundColor: p.action.withValues(alpha: 0.10),
                           minimumSize: const Size(84, 44),
                           padding: const EdgeInsets.symmetric(horizontal: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(22)),
                         ),
                       ),
                     ],
@@ -83,7 +96,8 @@ class ImpersonationOverlay extends ConsumerWidget {
           ),
           Expanded(
             // The bar already covers the status bar; stop screens padding for it twice.
-            child: MediaQuery.removePadding(context: context, removeTop: true, child: child),
+            child: MediaQuery.removePadding(
+                context: context, removeTop: true, child: child),
           ),
         ],
       ),

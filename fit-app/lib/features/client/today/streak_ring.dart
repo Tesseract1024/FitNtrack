@@ -27,11 +27,16 @@ class StreakRing extends StatelessWidget {
           width: size,
           height: size,
           child: CustomPaint(
-            painter: _RingPainter(progress: v, track: p.line, color: p.celebrate),
+            painter:
+                _RingPainter(progress: v, track: p.line, color: p.celebrate),
             child: Center(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text('$days', style: AppText.numberSmall.copyWith(fontSize: size * 0.36, height: 1)),
-                Text(days == 1 ? 'day' : 'days', style: AppText.caption.copyWith(color: p.muted, fontSize: 11, height: 1.1)),
+                Text('$days',
+                    style: AppText.numberSmall
+                        .copyWith(fontSize: size * 0.36, height: 1)),
+                Text(days == 1 ? 'day' : 'days',
+                    style: AppText.caption
+                        .copyWith(color: p.muted, fontSize: 11, height: 1.1)),
               ]),
             ),
           ),
@@ -42,26 +47,30 @@ class StreakRing extends StatelessWidget {
 }
 
 class _RingPainter extends CustomPainter {
-  _RingPainter({required this.progress, required this.track, required this.color});
+  _RingPainter(
+      {required this.progress, required this.track, required this.color});
   final double progress;
   final Color track, color;
 
   @override
   void paint(Canvas canvas, Size size) {
     const stroke = 7.0;
-    final rect = Rect.fromLTWH(stroke / 2, stroke / 2, size.width - stroke, size.height - stroke);
+    final rect = Rect.fromLTWH(
+        stroke / 2, stroke / 2, size.width - stroke, size.height - stroke);
     final base = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round;
     canvas.drawArc(rect, 0, math.pi * 2, false, base..color = track);
     if (progress > 0) {
-      canvas.drawArc(rect, -math.pi / 2, math.pi * 2 * progress, false, base..color = color);
+      canvas.drawArc(rect, -math.pi / 2, math.pi * 2 * progress, false,
+          base..color = color);
     }
   }
 
   @override
-  bool shouldRepaint(covariant _RingPainter old) => old.progress != progress || old.color != color || old.track != track;
+  bool shouldRepaint(covariant _RingPainter old) =>
+      old.progress != progress || old.color != color || old.track != track;
 }
 
 // ignore: unused_element

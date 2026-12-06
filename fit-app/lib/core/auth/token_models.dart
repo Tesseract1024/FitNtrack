@@ -16,14 +16,17 @@ class TokenPair {
     return TokenPair(
       accessToken: j['accessToken'] as String,
       refreshToken: j['refreshToken'] as String,
-      accessExpiresAt: secs == null ? null : (now ?? DateTime.now()).add(Duration(seconds: secs)),
+      accessExpiresAt: secs == null
+          ? null
+          : (now ?? DateTime.now()).add(Duration(seconds: secs)),
     );
   }
 
   factory TokenPair.fromStored(Map<String, dynamic> j) => TokenPair(
         accessToken: j['a'] as String,
         refreshToken: j['r'] as String,
-        accessExpiresAt: j['e'] == null ? null : DateTime.parse(j['e'] as String),
+        accessExpiresAt:
+            j['e'] == null ? null : DateTime.parse(j['e'] as String),
       );
 
   Map<String, dynamic> toStored() => {

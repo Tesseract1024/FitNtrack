@@ -1,14 +1,15 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { CheckinTemplate, Prisma, QuestionType, Role } from '@prisma/client';
+import { CheckinFrequency, Prisma, QuestionType, Role } from '@prisma/client';
 import { AuthenticatedUser } from '@/common/auth/jwt-payload.interface';
 import { paginate } from '@/common/dto/pagination.dto';
 import { Paginated } from '@/common/interfaces/api-response.interface';
-import { addDays, isoWeekday, parseDateOnly, toDateOnly, todayIn } from '@/common/utils/date.util';
+import { parseDateOnly, toDateOnly, todayIn } from '@/common/utils/date.util';
 import { AuditService } from '@/infrastructure/audit/audit.service';
 import { PrismaService } from '@/infrastructure/prisma/prisma.service';
 import { NotificationsService } from '@/infrastructure/notifications/notifications.service';
 import { isOwnedPhotoPath } from '@/common/utils/photo-path.util';
 import { StorageService } from '@/infrastructure/storage/storage.service';
+import { checkinPeriodDate } from './checkin-period.util';
 import {
   CheckinQuestionDto,
   CreateCheckinTemplateDto,
@@ -26,7 +27,7 @@ const templateInclude = {
 export type TemplateDetail = Prisma.CheckinTemplateGetPayload<{ include: typeof templateInclude }>;
 
 const submissionInclude = {
-  template: { select: { id: true, name: true, frequency: true } },
+  template: { select: { id: true, name: true, frequency: true, dueDayOfMonth: true } },
   client: { select: { id: true, fullName: true, avatarPath: true } },
   reviewedBy: { select: { id: true, fullName: true } },
   answers: {
@@ -83,13 +84,13 @@ export class CheckinsService {
   }
 
   async createTemplate(dto: CreateCheckinTemplateDto, admin: AuthenticatedUser): Promise<TemplateDetail> {
-    this.validateTemplate(dto.frequency, dto.dueWeekday, dto.questions);
+    this.validateQuestions(dto.questions);
     const template = await this.prisma.checkinTemplate.create({
       data: {
         name: dto.name,
         description: dto.description,
-        frequency: dto.frequency,
-        dueWeekday: dto.frequency === 'WEEKLY' ? dto.dueWeekday : null,
+        frequency: dto.frequency ?? CheckinFrequency.MONTHLY,
+        dueDayOfMonth: dto.dueDayOfMonth ?? null,
         isDefault: dto.isDefault ?? false,
         questions: { create: dto.questions.map((q, i) => this.mapQuestion(q, i + 1)) },
       },
@@ -106,7 +107,10 @@ export class CheckinsService {
   async updateTemplate(id: string, dto: UpdateCheckinTemplateDto, admin: AuthenticatedUser): Promise<TemplateDetail> {
     const existing = await this.getTemplate(id);
     const frequency = dto.frequency ?? existing.frequency;
-    if (dto.questions) this.validateTemplate(frequency, dto.dueWeekday ?? existing.dueWeekday ?? undefined, dto.questions);
+    const dueDayOfMonth = dto.dueDayOfMonth === undefined ? (existing.dueDayOfMonth ?? undefined) : dto.dueDayOfMonth;
+    if (dto.questions) {
+      this.validateQuestions(dto.questions);
+    }
 
     await this.prisma.$transaction(async (tx) => {
       await tx.checkinTemplate.update({
@@ -115,7 +119,7 @@ export class CheckinsService {
           name: dto.name,
           description: dto.description,
           frequency,
-          dueWeekday: frequency === 'WEEKLY' ? (dto.dueWeekday ?? existing.dueWeekday) : null,
+          dueDayOfMonth: dueDayOfMonth ?? null,
           isDefault: dto.isDefault,
           isActive: dto.isActive,
         },
@@ -191,17 +195,16 @@ export class CheckinsService {
   }
 
   /**
-   * What is due for the client on `date`: daily templates are due every day,
-   * weekly ones on their dueWeekday (or any day if none set, keyed to the
-   * Monday of that week).
+   * What is due for the client on `date`:
+   * monthly templates are due once per monthly cycle (`dueDayOfMonth`, or 1st of month when unset).
    */
   async dueFor(clientId: string, timezone: string, dateStr?: string): Promise<DueCheckin[]> {
     const date = dateStr ? parseDateOnly(dateStr) : todayIn(timezone);
     const templates = await this.templatesFor(clientId);
     const due: { template: TemplateDetail; forDate: Date }[] = [];
     for (const t of templates) {
-      const forDate = this.periodDate(t, date);
-      if (forDate) due.push({ template: t, forDate });
+      const forDate = checkinPeriodDate(t, date);
+      due.push({ template: t, forDate });
     }
     if (due.length === 0) return [];
 
@@ -222,7 +225,7 @@ export class CheckinsService {
     if (!template) throw new BadRequestException('This check-in is not assigned to you');
 
     const requested = dto.forDate ? parseDateOnly(dto.forDate) : todayIn(timezone);
-    const forDate = this.periodDate(template, requested) ?? requested;
+    const forDate = checkinPeriodDate(template, requested);
     if (forDate > todayIn(timezone)) throw new BadRequestException('Cannot submit a check-in for a future date');
 
     // clientId is the authenticated user's id (from the JWT), never from the body.
@@ -286,9 +289,11 @@ export class CheckinsService {
 
   async listSubmissions(query: ListSubmissionsQueryDto): Promise<Paginated<SubmissionDetail>> {
     const where: Prisma.CheckinSubmissionWhereInput = {
-      // Without an explicit client filter, show clients only: a coach reviewing
-      // their own training check-ins would be noise in the queue.
-      ...(query.clientId ? { clientId: query.clientId } : { client: { role: Role.CLIENT } }),
+      // Explicit clientId allows read-only history inspection (including deleted clients);
+      // normal coach review queue excludes deleted clients and coach self-checkins.
+      ...(query.clientId
+        ? { clientId: query.clientId, client: { role: Role.CLIENT } }
+        : { client: { role: Role.CLIENT, deletedAt: null } }),
       ...(query.templateId ? { templateId: query.templateId } : {}),
       ...(query.unreviewed ? { reviewedAt: null } : {}),
       ...(query.from || query.to
@@ -309,8 +314,11 @@ export class CheckinsService {
   }
 
   async review(id: string, dto: ReviewCheckinDto, admin: AuthenticatedUser): Promise<SubmissionDetail> {
-    const existing = await this.prisma.checkinSubmission.findUnique({ where: { id } });
-    if (!existing) throw new NotFoundException('Check-in not found');
+    const existing = await this.prisma.checkinSubmission.findUnique({
+      where: { id },
+      include: { client: { select: { deletedAt: true } } },
+    });
+    if (!existing || existing.client.deletedAt) throw new NotFoundException('Check-in not found');
     const s = await this.prisma.checkinSubmission.update({
       where: { id },
       data: { reviewedAt: new Date(), reviewedById: admin.id, coachReply: dto.coachReply },
@@ -353,22 +361,7 @@ export class CheckinsService {
 
   // ------------------------------------------------------------ helpers ---
 
-  /** The calendar date a submission on `date` is attributed to, or null if nothing is due. */
-  private periodDate(t: CheckinTemplate, date: Date): Date | null {
-    if (t.frequency === 'DAILY') return date;
-    if (t.dueWeekday) {
-      // Weekly with a due day: the submission belongs to the most recent due day on/before `date`
-      const diff = (isoWeekday(date) - t.dueWeekday + 7) % 7;
-      return addDays(date, -diff);
-    }
-    // Weekly without a fixed day: attribute to Monday of the week
-    return addDays(date, -(isoWeekday(date) - 1));
-  }
-
-  private validateTemplate(frequency: string, dueWeekday: number | undefined, questions: CheckinQuestionDto[]): void {
-    if (frequency === 'DAILY' && dueWeekday) {
-      throw new BadRequestException('dueWeekday only applies to WEEKLY templates');
-    }
+  private validateQuestions(questions: CheckinQuestionDto[]): void {
     for (const q of questions) {
       if (q.type === QuestionType.SINGLE_CHOICE && (!q.options || q.options.length < 2)) {
         throw new BadRequestException(`Question "${q.label}" needs at least two options`);

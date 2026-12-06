@@ -37,7 +37,7 @@ Every feature the client asked for is implemented and covered by the smoke test:
 | Area | State |
 |---|---|
 | Auth: login, rotating refresh with reuse detection, logout, password change/reset | ✅ |
-| Admin creates each client with a username; password `<username>)(713)(`; client may change password and pick email / mobile / custom username; no self-registration (invite links removed 21 Nov 2026) | ✅ |
+| Admin creates each client with a username; password `<username>#713`; client may change password and pick email / mobile / custom username; no self-registration (invite links removed 21 Nov 2026) | ✅ |
 | Suspend / reactivate / soft-delete clients, admin-triggered password reset | ✅ |
 | **Login as any client** (impersonation) that cannot escalate to admin | ✅ |
 | Exercise library with YouTube links (id/thumbnail/embed derived server-side) | ✅ |
@@ -127,7 +127,7 @@ and the app with no changes. Consequences worth knowing:
 | **Minimum running cost (₹0 target)** | Supabase free tier only. **Email is optional** — see §5.4. No paid third-party services. |
 | **Admin assigns workouts per client** | Assigning a template **copies** it into a private client plan; see §6. |
 | **Admin adds videos by pasting a YouTube link** | `Exercise.videoUrl` accepts any YouTube URL shape; the id/thumbnail/embed URL are derived server-side. |
-| **Admin tracks daily check-ins, all clients + individually** | `/admin/dashboard/overview` (roster) + `/admin/dashboard/clients/:id` (deep dive). |
+| **Admin tracks monthly check-ins, all clients + individually** | `/admin/dashboard/overview` (roster) + `/admin/dashboard/clients/:id` (deep dive). |
 
 ### Stack
 | | |
@@ -169,7 +169,7 @@ prisma/
   schema.prisma                 650  All 20 models. Single source of truth.
   migrations/<ts>_init/            The applied migration. Its first line creates the
                                    citext extension - see the note in schema.prisma.
-  seed.ts                        78  Creates the one ADMIN + a default daily check-in. Idempotent.
+  seed.ts                        78  Creates the one ADMIN + a default monthly check-in. Idempotent.
 
 src/
   main.ts                        80  Bootstrap: helmet, compression, CORS allow-list,
@@ -505,7 +505,7 @@ npm install
 cp .env.example .env            # fill in; see docs/SETUP_CHECKLIST.md
 npm run prisma:generate
 npm run prisma:migrate -- --name init
-npm run prisma:seed             # creates the single ADMIN + default daily check-in
+npm run prisma:seed             # creates the single ADMIN + default monthly check-in
 npm run start:dev               # http://localhost:4000/api/v1 , docs at /docs
 ```
 

@@ -53,7 +53,9 @@ class WriteQueue {
     final raw = await _store.read(_key);
     if (raw == null) return [];
     try {
-      return (jsonDecode(raw) as List).map((e) => QueuedOp.fromJson(Map<String, dynamic>.from(e as Map))).toList();
+      return (jsonDecode(raw) as List)
+          .map((e) => QueuedOp.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
     } catch (_) {
       return [];
     }
@@ -83,9 +85,15 @@ class WriteQueue {
   Future<void> enqueue(QueuedOp op) async {
     final ops = await load();
     // Keep the queue small: consecutive set writes for one session merge, newest wins.
-    if (op.type == 'sets' && ops.isNotEmpty && ops.last.type == 'sets' && ops.last.payload['sessionRef'] == op.payload['sessionRef']) {
+    if (op.type == 'sets' &&
+        ops.isNotEmpty &&
+        ops.last.type == 'sets' &&
+        ops.last.payload['sessionRef'] == op.payload['sessionRef']) {
       final merged = <String, Map<String, dynamic>>{};
-      for (final s in [...(ops.last.payload['sets'] as List), ...(op.payload['sets'] as List)]) {
+      for (final s in [
+        ...(ops.last.payload['sets'] as List),
+        ...(op.payload['sets'] as List)
+      ]) {
         final m = Map<String, dynamic>.from(s as Map);
         merged['${m['exerciseId']}#${m['setNumber']}'] = m;
       }
@@ -123,13 +131,15 @@ class WriteQueue {
         await _save(ops);
         await _store.write(_mapKey, jsonEncode(map));
       }
-      return FlushResult(synced: synced, remaining: ops.length, dropped: dropped);
+      return FlushResult(
+          synced: synced, remaining: ops.length, dropped: dropped);
     } finally {
       _flushing = false;
     }
   }
 
-  String? _resolve(String ref, Map<String, String> map) => ref.startsWith('local:') ? map[ref] : ref;
+  String? _resolve(String ref, Map<String, String> map) =>
+      ref.startsWith('local:') ? map[ref] : ref;
 
   Future<void> _run(QueuedOp op, Map<String, String> map) async {
     switch (op.type) {
@@ -138,15 +148,19 @@ class WriteQueue {
         map[op.payload['localKey'] as String] = r.map['id'] as String;
       case 'sets':
         final id = _resolve(op.payload['sessionRef'] as String, map);
-        if (id == null) throw const ApiException(message: 'orphan', statusCode: 400);
-        await _api.put('/me/sessions/$id/sets', body: {'sets': op.payload['sets']});
+        if (id == null)
+          throw const ApiException(message: 'orphan', statusCode: 400);
+        await _api
+            .put('/me/sessions/$id/sets', body: {'sets': op.payload['sets']});
       case 'complete':
         final id = _resolve(op.payload['sessionRef'] as String, map);
-        if (id == null) throw const ApiException(message: 'orphan', statusCode: 400);
+        if (id == null)
+          throw const ApiException(message: 'orphan', statusCode: 400);
         await _api.post('/me/sessions/$id/complete', body: op.payload['body']);
       case 'skip':
         final id = _resolve(op.payload['sessionRef'] as String, map);
-        if (id == null) throw const ApiException(message: 'orphan', statusCode: 400);
+        if (id == null)
+          throw const ApiException(message: 'orphan', statusCode: 400);
         await _api.post('/me/sessions/$id/skip', body: op.payload['body']);
     }
   }

@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { API_URL, clearTokens, readTokens, refreshOnce, writeTokens } from '@/lib/server-session';
+import { API_URL, clearTokens, PRIVATE_NO_STORE_HEADERS, readTokens, refreshOnce, writeTokens } from '@/lib/server-session';
 
 export const dynamic = 'force-dynamic';
 
 /** Endpoints a signed-out visitor may call (the invitation page). */
 // Every API call from the site needs a signed-in admin.
-const PUBLIC: RegExp[] = [];
+const PUBLIC: RegExp[] = [/^auth\/password\/(forgot|reset)$/];
 
 async function forward(req: NextRequest, path: string[]) {
   const target = path.join('/');
@@ -43,7 +43,7 @@ async function forward(req: NextRequest, path: string[]) {
   } catch {
     return NextResponse.json(
       { success: false, statusCode: 503, error: 'UNREACHABLE', message: 'Cannot reach the Fit N Track API. Check that the backend is running.' },
-      { status: 503 },
+      { status: 503, headers: { ...PRIVATE_NO_STORE_HEADERS, Vary: 'Cookie' } },
     );
   }
 
@@ -54,10 +54,18 @@ async function forward(req: NextRequest, path: string[]) {
     res = await call(pair.accessToken);
   }
 
-  const text = await res.text();
-  return new NextResponse(text || null, {
+  const bytes = await res.arrayBuffer();
+  const headers: Record<string, string> = {
+    'content-type': res.headers.get('content-type') ?? 'application/json',
+    ...PRIVATE_NO_STORE_HEADERS,
+    Vary: 'Cookie',
+  };
+  const disposition = res.headers.get('content-disposition');
+  if (disposition) headers['content-disposition'] = disposition;
+
+  return new NextResponse(bytes.byteLength ? bytes : null, {
     status: res.status,
-    headers: { 'content-type': res.headers.get('content-type') ?? 'application/json' },
+    headers,
   });
 }
 
@@ -65,7 +73,7 @@ async function sessionExpired() {
   await clearTokens();
   return NextResponse.json(
     { success: false, statusCode: 401, error: 'SESSION_EXPIRED', message: 'Your session has ended. Sign in again.' },
-    { status: 401 },
+    { status: 401, headers: { ...PRIVATE_NO_STORE_HEADERS, Vary: 'Cookie' } },
   );
 }
 

@@ -15,8 +15,29 @@ import 'data/coach_models.dart';
 import 'data/coach_providers.dart';
 import 'widgets/coach_widgets.dart';
 
-const _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const _weekdays = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday'
+];
+const _months = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December'
+];
 
 class CoachTodayScreen extends ConsumerWidget {
   const CoachTodayScreen({super.key});
@@ -26,7 +47,10 @@ class CoachTodayScreen extends ConsumerWidget {
     ref.invalidate(activityProvider);
     ref.invalidate(unreadCountProvider);
     try {
-      await Future.wait([ref.read(overviewProvider.future), ref.read(activityProvider.future)]);
+      await Future.wait([
+        ref.read(overviewProvider.future),
+        ref.read(activityProvider.future)
+      ]);
     } catch (_) {
       // Each section shows its own error.
     }
@@ -50,21 +74,37 @@ class CoachTodayScreen extends ConsumerWidget {
           children: [
             Row(children: [
               Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${_weekdays[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}',
-                      style: AppText.label.copyWith(color: p.muted)),
-                  const SizedBox(height: 2),
-                  Text('Today', style: AppText.display),
-                ]),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                          '${_weekdays[now.weekday - 1]}, ${now.day} ${_months[now.month - 1]}',
+                          style: AppText.label.copyWith(color: p.muted)),
+                      const SizedBox(height: 2),
+                      Text('Today', style: AppText.display),
+                    ]),
+              ),
+              IconButton(
+                tooltip: 'Calendar',
+                onPressed: () => context.push('/coach/calendar'),
+                icon: Icon(Icons.calendar_month_outlined, color: p.text),
               ),
               const NotificationBell(),
               const SizedBox(width: 4),
               Semantics(
                 button: true,
-                label: 'Account',
+                label: 'Open admin menu',
                 child: InkWell(
                   customBorder: const CircleBorder(),
-                  onTap: () => _account(context, ref),
+                  onTap: () {
+                    Haptics.tap();
+                    final scaffold = Scaffold.maybeOf(context);
+                    if (scaffold != null && scaffold.hasEndDrawer) {
+                      scaffold.openEndDrawer();
+                    } else {
+                      _account(context, ref);
+                    }
+                  },
                   child: Initials(name: coach?.fullName ?? 'Coach', size: 44),
                 ),
               ),
@@ -72,7 +112,11 @@ class CoachTodayScreen extends ConsumerWidget {
             const SizedBox(height: 18),
             overview.when(
               loading: () => const _Loading(),
-              error: (e, _) => SizedBox(height: 260, child: ErrorView(error: e, onRetry: () => ref.invalidate(overviewProvider))),
+              error: (e, _) => SizedBox(
+                  height: 260,
+                  child: ErrorView(
+                      error: e,
+                      onRetry: () => ref.invalidate(overviewProvider))),
               data: (o) => _Body(o: o),
             ),
           ],
@@ -90,28 +134,32 @@ class CoachTodayScreen extends ConsumerWidget {
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(u?.fullName ?? 'Coach', style: AppText.title),
-              Text(u?.email ?? '', style: AppText.body.copyWith(color: ctx.palette.muted)),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  showChangePassword(context);
-                },
-                icon: const Icon(Icons.lock_outline_rounded),
-                label: const Text('Change password'),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  ref.read(sessionProvider.notifier).signOut();
-                },
-                icon: const Icon(Icons.logout_rounded),
-                label: const Text('Sign out'),
-              ),
-            ]),
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(u?.fullName ?? 'Coach', style: AppText.title),
+                  Text(u?.email ?? '',
+                      style: AppText.body.copyWith(color: ctx.palette.muted)),
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      showChangePassword(context);
+                    },
+                    icon: const Icon(Icons.lock_outline_rounded),
+                    label: const Text('Change password'),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      ref.read(sessionProvider.notifier).signOut();
+                    },
+                    icon: const Icon(Icons.logout_rounded),
+                    label: const Text('Sign out'),
+                  ),
+                ]),
           ),
         );
       },
@@ -136,8 +184,17 @@ class _Body extends ConsumerWidget {
             color: o.trainedToday > 0 ? p.good : null,
           ),
           FigureTile(
-            label: o.checkinsPending > 0 ? 'Checked in today, ${o.checkinsPending} pending' : 'Checked in today',
-            value: '${o.checkinsToday}',
+            label: o.checkinsWithForms > 0
+                ? (o.checkinsPending > 0
+                    ? 'Monthly check-ins, ${o.checkinsPending} pending'
+                    : 'Monthly check-ins, all done')
+                : 'Checked in today',
+            value: o.checkinsWithForms > 0
+                ? '${o.checkinsSubmittedPeriod}/${o.checkinsWithForms}'
+                : '${o.checkinsToday}',
+            color: o.checkinsWithForms > 0 && o.checkinsPending == 0
+                ? p.good
+                : null,
           ),
           FigureTile(
             label: 'Waiting for your review',
@@ -145,24 +202,36 @@ class _Body extends ConsumerWidget {
             color: o.reviewQueue > 0 ? p.dueText : null,
             onTap: () => context.go('/coach/checkins'),
           ),
-          FigureTile(label: 'Workouts in the last 7 days', value: '${o.workoutsWeek}'),
+          FigureTile(
+              label: 'Workouts in the last 7 days', value: '${o.workoutsWeek}'),
         ];
         const gap = 12.0;
         final w = (c.maxWidth - gap * (cols - 1)) / cols;
-        return Wrap(spacing: gap, runSpacing: gap, children: [for (final t in tiles) SizedBox(width: w, child: t)]);
+        return Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [for (final t in tiles) SizedBox(width: w, child: t)]);
       }),
       const SizedBox(height: 20),
       _NeedsYou(o: o),
       const SizedBox(height: 12),
-      SectionHeader('Clients', action: TextButton(onPressed: () => context.go('/coach/clients'), child: const Text('See all'))),
+      SectionHeader('Clients',
+          action: TextButton(
+              onPressed: () => context.go('/coach/clients'),
+              child: const Text('See all'))),
       if (o.roster.isEmpty)
         AppCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('No active clients yet', style: AppText.bodyStrong),
             const SizedBox(height: 4),
-            Text('Add a client and share their username and password with them.', style: AppText.body.copyWith(color: p.muted, fontSize: 15)),
+            Text(
+                'Add a client and share their username and password with them.',
+                style: AppText.body.copyWith(color: p.muted, fontSize: 15)),
             const SizedBox(height: 12),
-            FilledButton(onPressed: () => context.go('/coach/clients?add=1'), child: const Text('Add a client')),
+            FilledButton(
+                onPressed: () => context.go('/coach/clients?add=1'),
+                child: const Text('Add a client')),
           ]),
         )
       else
@@ -170,7 +239,8 @@ class _Body extends ConsumerWidget {
           padding: EdgeInsets.zero,
           child: Column(children: [
             for (var i = 0; i < o.roster.length; i++) ...[
-              if (i > 0) Divider(height: 1, color: p.line, indent: 16, endIndent: 16),
+              if (i > 0)
+                Divider(height: 1, color: p.line, indent: 16, endIndent: 16),
               _RosterTile(r: o.roster[i]),
             ],
           ]),
@@ -178,7 +248,8 @@ class _Body extends ConsumerWidget {
       const SizedBox(height: 10),
       Wrap(spacing: 14, runSpacing: 6, children: [
         const _Legend(status: PlateStatus.onTrack, text: 'Active today'),
-        const _Legend(status: PlateStatus.due, text: 'Nothing logged yet'),
+        const _Legend(
+            status: PlateStatus.due, text: 'Check-in due or not logged'),
         const _Legend(status: PlateStatus.attention, text: 'Quiet 3+ days'),
       ]),
       const SizedBox(height: 20),
@@ -196,8 +267,24 @@ class _NeedsYou extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final items = <(PlateStatus, String, VoidCallback)>[
+      for (final a in o.painAlerts)
+        (
+          PlateStatus.attention,
+          '${a.clientName}: ${a.bodyArea} (${a.severity}/10)${a.exerciseName != null ? ' · ${a.exerciseName}' : ''}',
+          () => context.push('/coach/clients/${a.clientId}'),
+        ),
+      for (final pAlert in o.plateauAlerts)
+        (
+          PlateStatus.due,
+          '${pAlert.fullName}: ${pAlert.reason}',
+          () => context.push('/coach/clients/${pAlert.clientId}'),
+        ),
       if (o.reviewQueue > 0)
-        (PlateStatus.due, '${plural(o.reviewQueue, 'check-in')} waiting for review', () => context.go('/coach/checkins')),
+        (
+          PlateStatus.due,
+          '${plural(o.reviewQueue, 'check-in')} waiting for review',
+          () => context.go('/coach/checkins')
+        ),
       for (final q in o.needsAttention)
         (
           PlateStatus.attention,
@@ -205,9 +292,17 @@ class _NeedsYou extends StatelessWidget {
           () => context.push('/coach/clients/${q.id}'),
         ),
       if (o.withoutProgram > 0)
-        (PlateStatus.due, '${plural(o.withoutProgram, 'client')} without a program', () => context.go('/coach/clients')),
+        (
+          PlateStatus.due,
+          '${plural(o.withoutProgram, 'client')} without a program',
+          () => context.go('/coach/clients')
+        ),
       if (o.invitedClients > 0)
-        (PlateStatus.none, '${plural(o.invitedClients, 'client')} without a login yet', () => context.go('/coach/clients')),
+        (
+          PlateStatus.none,
+          '${plural(o.invitedClients, 'client')} without a login yet',
+          () => context.go('/coach/clients')
+        ),
     ];
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -217,7 +312,9 @@ class _NeedsYou extends StatelessWidget {
           child: Row(children: [
             IconTile(icon: Icons.check_rounded, color: p.good, size: 44),
             const SizedBox(width: 14),
-            Expanded(child: Text('Nothing needs you right now.', style: AppText.bodyStrong)),
+            Expanded(
+                child: Text('Nothing needs you right now.',
+                    style: AppText.bodyStrong)),
           ]),
         )
       else
@@ -225,7 +322,8 @@ class _NeedsYou extends StatelessWidget {
           padding: EdgeInsets.zero,
           child: Column(children: [
             for (var i = 0; i < items.length; i++) ...[
-              if (i > 0) Divider(height: 1, color: p.line, indent: 16, endIndent: 16),
+              if (i > 0)
+                Divider(height: 1, color: p.line, indent: 16, endIndent: 16),
               InkWell(
                 onTap: items[i].$3,
                 child: Padding(
@@ -233,7 +331,9 @@ class _NeedsYou extends StatelessWidget {
                   child: Row(children: [
                     StatusPlate(status: items[i].$1, height: 22),
                     const SizedBox(width: 12),
-                    Expanded(child: Text(items[i].$2, style: AppText.bodyStrong.copyWith(fontSize: 15))),
+                    Expanded(
+                        child: Text(items[i].$2,
+                            style: AppText.bodyStrong.copyWith(fontSize: 15))),
                     Icon(Icons.chevron_right_rounded, color: p.muted),
                   ]),
                 ),
@@ -250,15 +350,18 @@ class _RosterTile extends ConsumerWidget {
   final RosterRow r;
 
   PlateStatus get _status {
-    if (r.daysSinceActivity == null || r.daysSinceActivity! >= 3) return PlateStatus.attention;
-    if (!r.checkedInToday && !r.loggedToday) return PlateStatus.due;
+    if (r.daysSinceActivity == null || r.daysSinceActivity! >= 3)
+      return PlateStatus.attention;
+    if ((!r.loggedToday && !r.checkedInToday) || r.pendingCheckins > 0)
+      return PlateStatus.due;
     return PlateStatus.onTrack;
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
-    final week = List<PlateStatus>.generate(7, (i) => i < r.workoutsThisWeek ? PlateStatus.onTrack : PlateStatus.none);
+    final week = List<PlateStatus>.generate(7,
+        (i) => i < r.workoutsThisWeek ? PlateStatus.onTrack : PlateStatus.none);
     return InkWell(
       onTap: () => context.push('/coach/clients/${r.id}'),
       child: Padding(
@@ -267,12 +370,18 @@ class _RosterTile extends ConsumerWidget {
           StatusPlate(status: _status, height: 36),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Flexible(child: Text(r.fullName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.bodyStrong)),
+                Flexible(
+                    child: Text(r.fullName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.bodyStrong)),
                 if (r.unreviewedCheckins > 0) ...[
                   const SizedBox(width: 6),
-                  StatusChip('${r.unreviewedCheckins} to review', tone: ChipTone.due),
+                  StatusChip('${r.unreviewedCheckins} to review',
+                      tone: ChipTone.due),
                 ],
               ]),
               const SizedBox(height: 2),
@@ -289,7 +398,8 @@ class _RosterTile extends ConsumerWidget {
           IconButton(
             tooltip: 'View as ${r.fullName}',
             icon: Icon(Icons.visibility_outlined, color: p.action),
-            onPressed: () => viewAsClient(context, ref, id: r.id, name: r.fullName),
+            onPressed: () =>
+                viewAsClient(context, ref, id: r.id, name: r.fullName),
           ),
         ]),
       ),
@@ -302,15 +412,46 @@ class _Legend extends StatelessWidget {
   final PlateStatus status;
   final String text;
   @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+  Widget build(BuildContext context) =>
+      Row(mainAxisSize: MainAxisSize.min, children: [
         StatusPlate(status: status, height: 12, width: 4),
         const SizedBox(width: 6),
-        Text(text, style: AppText.caption.copyWith(color: context.palette.muted, fontSize: 12)),
+        Text(text,
+            style: AppText.caption
+                .copyWith(color: context.palette.muted, fontSize: 12)),
       ]);
 }
 
-class _Activity extends ConsumerWidget {
+enum _ActivityFilter { all, workouts, logs, checkins }
+
+extension on _ActivityFilter {
+  String get label => switch (this) {
+        _ActivityFilter.all => 'All',
+        _ActivityFilter.workouts => 'Workouts',
+        _ActivityFilter.logs => 'Daily logs',
+        _ActivityFilter.checkins => 'Check-ins',
+      };
+
+  bool matches(String type) => switch (this) {
+        _ActivityFilter.all => true,
+        _ActivityFilter.workouts => type == 'workout_completed',
+        _ActivityFilter.logs => type == 'daily_log',
+        _ActivityFilter.checkins =>
+          type == 'checkin_submitted' || type == 'photo_uploaded',
+      };
+}
+
+class _Activity extends ConsumerStatefulWidget {
   const _Activity();
+
+  @override
+  ConsumerState<_Activity> createState() => _ActivityState();
+}
+
+class _ActivityState extends ConsumerState<_Activity> {
+  _ActivityFilter _filter = _ActivityFilter.all;
+  bool _expanded = false;
+  static const _collapsedCount = 5;
 
   IconData _icon(String type) => switch (type) {
         'workout_completed' => Icons.fitness_center_rounded,
@@ -320,42 +461,203 @@ class _Activity extends ConsumerWidget {
         _ => Icons.login_rounded,
       };
 
+  Color _iconColor(AppPalette p, String type) => switch (type) {
+        'workout_completed' => p.action,
+        'checkin_submitted' => p.good,
+        'photo_uploaded' => p.water,
+        _ => p.text,
+      };
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final p = context.palette;
     final feed = ref.watch(activityProvider);
     return feed.when(
       loading: () => const SkeletonBox(height: 120),
-      error: (e, _) => SizedBox(height: 180, child: ErrorView(error: e, onRetry: () => ref.invalidate(activityProvider))),
-      data: (list) => list.isEmpty
-          ? Text('When clients train, check in or log, it shows up here.', style: AppText.body.copyWith(color: p.muted, fontSize: 15))
-          : AppCard(
+      error: (e, _) => SizedBox(
+          height: 180,
+          child: ErrorView(
+              error: e, onRetry: () => ref.invalidate(activityProvider))),
+      data: (list) {
+        if (list.isEmpty) {
+          return AppCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+            child: Text(
+              'When clients train, check in or log, it shows up here.',
+              style: AppText.caption.copyWith(color: p.muted),
+            ),
+          );
+        }
+
+        final filtered = list.where((a) => _filter.matches(a.type)).toList();
+        final visible = _expanded
+            ? filtered
+            : filtered.take(_collapsedCount).toList();
+        final hasMore = filtered.length > _collapsedCount;
+
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final f in _ActivityFilter.values) ...[
+                if (f != _ActivityFilter.all) const SizedBox(width: 6),
+                Builder(builder: (_) {
+                  final active = f == _filter;
+                  final count =
+                      list.where((a) => f.matches(a.type)).length;
+                  return Material(
+                    color: active ? p.text : p.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () {
+                        Haptics.tap();
+                        setState(() {
+                          _filter = f;
+                          _expanded = false;
+                        });
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 11, vertical: 6),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                              color: active ? p.text : p.line),
+                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Text(
+                            f.label,
+                            style: AppText.caption.copyWith(
+                              color: active ? p.surface : p.text,
+                              fontWeight:
+                                  active ? FontWeight.w700 : FontWeight.w600,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            '$count',
+                            style: AppText.caption.copyWith(
+                              color: active
+                                  ? p.surface.withValues(alpha: 0.7)
+                                  : p.muted,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ]),
+          ),
+          const SizedBox(height: 10),
+          if (filtered.isEmpty)
+            AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+              child: Text(
+                'No ${_filter.label.toLowerCase()} activity yet.',
+                style: AppText.caption.copyWith(color: p.muted),
+              ),
+            )
+          else
+            AppCard(
               padding: EdgeInsets.zero,
               child: Column(children: [
-                for (var i = 0; i < list.length; i++) ...[
-                  if (i > 0) Divider(height: 1, color: p.line, indent: 56),
+                for (var i = 0; i < visible.length; i++) ...[
+                  if (i > 0)
+                    Divider(height: 1, color: p.line, indent: 58, endIndent: 14),
+                  Builder(builder: (_) {
+                    final item = visible[i];
+                    return InkWell(
+                      onTap: item.clientId.isEmpty
+                          ? null
+                          : () => context
+                              .push('/coach/clients/${item.clientId}'),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+                        child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              IconTile(
+                                icon: _icon(item.type),
+                                color: _iconColor(p, item.type),
+                                size: 32,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(children: [
+                                        Expanded(
+                                          child: Text(
+                                            item.clientName,
+                                            style: AppText.bodyStrong
+                                                .copyWith(fontSize: 13.5),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          relativeTime(item.at),
+                                          style: AppText.caption.copyWith(
+                                              color: p.muted, fontSize: 11),
+                                        ),
+                                      ]),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        item.summary,
+                                        style: AppText.caption.copyWith(
+                                            color: p.muted, fontSize: 12),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ]),
+                              ),
+                              if (item.clientId.isNotEmpty) ...[
+                                const SizedBox(width: 4),
+                                Icon(Icons.chevron_right_rounded,
+                                    size: 18, color: p.muted),
+                              ],
+                            ]),
+                      ),
+                    );
+                  }),
+                ],
+                if (hasMore) ...[
+                  Divider(height: 1, color: p.line),
                   InkWell(
-                    onTap: list[i].clientId.isEmpty ? null : () => context.push('/coach/clients/${list[i].clientId}'),
+                    onTap: () {
+                      Haptics.tap();
+                      setState(() => _expanded = !_expanded);
+                    },
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Icon(_icon(list[i].type), size: 22, color: p.muted),
-                        const SizedBox(width: 18),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text.rich(TextSpan(children: [
-                              TextSpan(text: list[i].clientName, style: AppText.bodyStrong.copyWith(fontSize: 15)),
-                              TextSpan(text: ' ${list[i].summary}', style: AppText.body.copyWith(fontSize: 15, color: p.muted)),
-                            ])),
-                            Text(relativeTime(list[i].at), style: AppText.caption.copyWith(color: p.muted, fontSize: 12)),
-                          ]),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Center(
+                        child: Text(
+                          _expanded
+                              ? 'Show less'
+                              : 'Show all (${filtered.length})',
+                          style: AppText.caption.copyWith(
+                            color: p.action,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12.5,
+                          ),
                         ),
-                      ]),
+                      ),
                     ),
                   ),
                 ],
               ]),
             ),
+        ]);
+      },
     );
   }
 }

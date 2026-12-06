@@ -15,7 +15,14 @@ import '../coach/data/coach_providers.dart';
 import '../coach/widgets/review_sheet.dart';
 
 class AppNotification {
-  const AppNotification({required this.id, required this.type, required this.title, this.body, this.link, this.read = false, this.at});
+  const AppNotification(
+      {required this.id,
+      required this.type,
+      required this.title,
+      this.body,
+      this.link,
+      this.read = false,
+      this.at});
   final String id, type, title;
   final String? body, link;
   final bool read;
@@ -32,9 +39,12 @@ class AppNotification {
       );
 }
 
-final notificationsProvider = FutureProvider.autoDispose<List<AppNotification>>((ref) async {
+final notificationsProvider =
+    FutureProvider.autoDispose<List<AppNotification>>((ref) async {
   ref.watch(sessionProvider.select((s) => s.user?.id));
-  final r = await ref.watch(apiProvider).get('/me/notifications', query: {'limit': 50});
+  final r = await ref
+      .watch(apiProvider)
+      .get('/me/notifications', query: {'limit': 50});
   return jlist(r.map['items']).map(AppNotification.fromJson).toList();
 });
 
@@ -88,8 +98,12 @@ class _NotificationBellState extends ConsumerState<NotificationBell> {
           isLabelVisible: count > 0,
           backgroundColor: p.bad,
           label: Text(count > 99 ? '99+' : '$count'),
-          child: Icon(count > 0 ? Icons.notifications_active_rounded : Icons.notifications_none_rounded,
-              color: widget.color ?? p.text, size: 26),
+          child: Icon(
+              count > 0
+                  ? Icons.notifications_active_rounded
+                  : Icons.notifications_none_rounded,
+              color: widget.color ?? p.text,
+              size: 26),
         ),
       ),
     );
@@ -104,7 +118,20 @@ String _when(DateTime? t) {
   if (d.inHours < 24) return '${d.inHours} h ago';
   if (d.inDays == 1) return 'Yesterday';
   if (d.inDays < 7) return '${d.inDays} days ago';
-  const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const m = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec'
+  ];
   return '${t.day} ${m[t.month - 1]}';
 }
 
@@ -118,11 +145,14 @@ class NotificationsScreen extends ConsumerWidget {
         'checkin_submitted' => (Icons.fact_check_rounded, p.action),
         'workout_completed' => (Icons.fitness_center_rounded, p.good),
         'workout_skipped' => (Icons.remove_circle_outline_rounded, p.dueText),
+        'pain_reported' => (Icons.healing_rounded, p.bad),
+        'pain_response' => (Icons.healing_rounded, p.good),
         'client_deleted_account' => (Icons.person_off_outlined, p.bad),
         _ => (Icons.notifications_rounded, p.muted),
       };
 
-  Future<void> _open(BuildContext context, WidgetRef ref, AppNotification n) async {
+  Future<void> _open(
+      BuildContext context, WidgetRef ref, AppNotification n) async {
     final session = ref.read(sessionProvider);
     // A coach viewing as a client only looks; the client's unread marks stay.
     if (!n.read && !session.isImpersonating) {
@@ -145,6 +175,8 @@ class NotificationsScreen extends ConsumerWidget {
       context.go('/client/workouts');
     } else if (link == 'checkins' && !isCoach) {
       context.go('/client/today');
+    } else if (link == 'progress' && !isCoach) {
+      context.go('/client/progress');
     } else if (link.startsWith('client:') && isCoach) {
       context.push('/coach/clients/${link.substring(7)}');
     } else if (link.startsWith('review:') && isCoach) {
@@ -157,7 +189,8 @@ class NotificationsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     final list = ref.watch(notificationsProvider);
-    final impersonating = ref.watch(sessionProvider.select((s) => s.isImpersonating));
+    final impersonating =
+        ref.watch(sessionProvider.select((s) => s.isImpersonating));
     final hasUnread = list.asData?.value.any((n) => !n.read) ?? false;
 
     return Scaffold(
@@ -169,11 +202,14 @@ class NotificationsScreen extends ConsumerWidget {
               onPressed: () async {
                 final messenger = ScaffoldMessenger.of(context);
                 try {
-                  await ref.read(apiProvider).post('/me/notifications/read-all');
+                  await ref
+                      .read(apiProvider)
+                      .post('/me/notifications/read-all');
                   ref.invalidate(notificationsProvider);
                   ref.invalidate(unreadCountProvider);
                 } catch (e) {
-                  messenger.showSnackBar(SnackBar(content: Text(ApiException.wrap(e).message)));
+                  messenger.showSnackBar(
+                      SnackBar(content: Text(ApiException.wrap(e).message)));
                 }
               },
               child: const Text('Mark all read'),
@@ -189,7 +225,8 @@ class NotificationsScreen extends ConsumerWidget {
           } catch (_) {}
         },
         child: list.when(
-          loading: () => ListView(padding: const EdgeInsets.all(16), children: const [
+          loading: () =>
+              ListView(padding: const EdgeInsets.all(16), children: const [
             SkeletonBox(height: 64),
             SizedBox(height: 8),
             SkeletonBox(height: 64),
@@ -197,14 +234,20 @@ class NotificationsScreen extends ConsumerWidget {
             SkeletonBox(height: 64),
           ]),
           error: (e, _) => ListView(children: [
-            SizedBox(height: 320, child: ErrorView(error: e, onRetry: () => ref.invalidate(notificationsProvider))),
+            SizedBox(
+                height: 320,
+                child: ErrorView(
+                    error: e,
+                    onRetry: () => ref.invalidate(notificationsProvider))),
           ]),
           data: (items) => items.isEmpty
               ? ListView(children: [
                   const SizedBox(height: 120),
-                  Icon(Icons.notifications_none_rounded, size: 48, color: p.muted),
+                  Icon(Icons.notifications_none_rounded,
+                      size: 48, color: p.muted),
                   const SizedBox(height: 12),
-                  Text('No notifications yet', textAlign: TextAlign.center, style: AppText.subtitle),
+                  Text('No notifications yet',
+                      textAlign: TextAlign.center, style: AppText.subtitle),
                   const SizedBox(height: 4),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -218,42 +261,69 @@ class NotificationsScreen extends ConsumerWidget {
               : ListView.separated(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   itemCount: items.length,
-                  separatorBuilder: (_, __) => Divider(height: 1, color: p.line, indent: 72),
+                  separatorBuilder: (_, __) =>
+                      Divider(height: 1, color: p.line, indent: 72),
                   itemBuilder: (_, i) {
                     final n = items[i];
                     final (icon, color) = _look(n.type, p);
                     return Material(
-                      color: n.read ? Colors.transparent : p.action.withValues(alpha: 0.06),
+                      color: n.read
+                          ? Colors.transparent
+                          : p.action.withValues(alpha: 0.06),
                       child: InkWell(
                         onTap: () => _open(context, ref, n),
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(color: color.withValues(alpha: 0.12), shape: BoxShape.circle),
-                              child: Icon(icon, color: color, size: 20),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Text(n.title, style: n.read ? AppText.body.copyWith(fontSize: 15) : AppText.bodyStrong.copyWith(fontSize: 15)),
-                                if ((n.body ?? '').isNotEmpty) ...[
-                                  const SizedBox(height: 2),
-                                  Text(n.body!, maxLines: 3, overflow: TextOverflow.ellipsis,
-                                      style: AppText.caption.copyWith(color: p.muted, fontSize: 14)),
-                                ],
-                                const SizedBox(height: 4),
-                                Text(_when(n.at), style: AppText.caption.copyWith(color: p.muted, fontSize: 12)),
+                          child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                      color: color.withValues(alpha: 0.12),
+                                      shape: BoxShape.circle),
+                                  child: Icon(icon, color: color, size: 20),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(n.title,
+                                            style: n.read
+                                                ? AppText.body
+                                                    .copyWith(fontSize: 15)
+                                                : AppText.bodyStrong
+                                                    .copyWith(fontSize: 15)),
+                                        if ((n.body ?? '').isNotEmpty) ...[
+                                          const SizedBox(height: 2),
+                                          Text(n.body!,
+                                              maxLines: 3,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: AppText.caption.copyWith(
+                                                  color: p.muted,
+                                                  fontSize: 14)),
+                                        ],
+                                        const SizedBox(height: 4),
+                                        Text(_when(n.at),
+                                            style: AppText.caption.copyWith(
+                                                color: p.muted, fontSize: 12)),
+                                      ]),
+                                ),
+                                if (!n.read)
+                                  Padding(
+                                    padding:
+                                        const EdgeInsets.only(top: 6, left: 8),
+                                    child: Container(
+                                        width: 9,
+                                        height: 9,
+                                        decoration: BoxDecoration(
+                                            color: p.action,
+                                            shape: BoxShape.circle)),
+                                  ),
                               ]),
-                            ),
-                            if (!n.read)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 6, left: 8),
-                                child: Container(width: 9, height: 9, decoration: BoxDecoration(color: p.action, shape: BoxShape.circle)),
-                              ),
-                          ]),
                         ),
                       ),
                     );

@@ -115,6 +115,7 @@ export function WeightPanel({ t }: { t: Tracker }) {
           <p className="mt-1.5 text-center text-[0.82rem]">
             Now <strong>{w.currentKg ?? '–'} kg</strong>
             {w.currentKg !== null && w.goalKg !== null ? <span className="muted">, {Math.abs(Math.round((w.currentKg - w.goalKg) * 10) / 10)} kg to go</span> : null}
+            {w.targetDate ? <span className="muted"> · Target {fmtDay(w.targetDate)}</span> : null}
           </p>
         </div>
       ) : (
@@ -216,9 +217,9 @@ export function MuscleBalance({ t }: { t: Tracker }) {
   );
 }
 
-export function Lifts({ t }: { t: Tracker }) {
+export function Lifts({ t, onSelectExercise }: { t: Tracker; onSelectExercise?: (exerciseId: string) => void }) {
   return (
-    <Panel title="Strength" note="Best set per exercise, with estimated one-rep max">
+    <Panel title="Strength" note="Best set per exercise, with estimated one-rep max (click for chart)">
       {t.lifts.length === 0 ? (
         <p className="faint py-8 text-center text-sm">No weighted sets in this window.</p>
       ) : (
@@ -226,23 +227,29 @@ export function Lifts({ t }: { t: Tracker }) {
           {t.lifts.map((l) => {
             const gain = l.previousE1rm ? Math.round((l.best.e1rm - l.previousE1rm) * 10) / 10 : null;
             return (
-              <li key={l.exerciseId} className="flex items-center justify-between gap-3 py-2">
-                <div className="min-w-0">
-                  <p className="truncate font-semibold">{l.name}</p>
-                  <p className="faint text-[0.78rem]">
-                    {l.best.weightKg} kg × {l.best.reps}, {fmtDay(l.best.date)}
-                  </p>
-                </div>
-                <div className="flex-none text-right">
-                  <p className="font-bold" style={{ fontStretch: '85%' }}>{l.best.e1rm} kg</p>
-                  {l.isPersonalBest ? (
-                    <Chip tone="green">Personal best{gain ? ` +${gain}` : ''}</Chip>
-                  ) : l.previousE1rm === null ? (
-                    <span className="faint text-[0.75rem]">First time logged</span>
-                  ) : (
-                    <span className="faint text-[0.75rem]">Best before {l.previousE1rm} kg</span>
-                  )}
-                </div>
+              <li key={l.exerciseId}>
+                <button
+                  type="button"
+                  onClick={() => onSelectExercise?.(l.exerciseId)}
+                  className="flex w-full items-center justify-between gap-3 py-2 text-left hover:bg-paper"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-ink">{l.name}</p>
+                    <p className="faint text-[0.78rem]">
+                      {l.best.weightKg} kg × {l.best.reps}, {fmtDay(l.best.date)}
+                    </p>
+                  </div>
+                  <div className="flex-none text-right">
+                    <p className="font-bold" style={{ fontStretch: '85%' }}>{l.best.e1rm} kg</p>
+                    {l.isPersonalBest ? (
+                      <Chip tone="green">Personal best{gain ? ` +${gain}` : ''}</Chip>
+                    ) : l.previousE1rm === null ? (
+                      <span className="faint text-[0.75rem]">First time logged</span>
+                    ) : (
+                      <span className="faint text-[0.75rem]">Best before {l.previousE1rm} kg</span>
+                    )}
+                  </div>
+                </button>
               </li>
             );
           })}

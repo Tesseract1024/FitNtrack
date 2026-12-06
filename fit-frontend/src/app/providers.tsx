@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
+import { PwaProvider } from '@/components/pwa-runtime';
 import { ToastProvider } from '@/components/toast';
 import { ApiError } from '@/lib/api';
 
@@ -20,7 +21,9 @@ export function Providers({ children }: { children: ReactNode }) {
   );
   return (
     <QueryClientProvider client={client}>
-      <ToastProvider>{children}</ToastProvider>
+      <PwaProvider>
+        <ToastProvider>{children}</ToastProvider>
+      </PwaProvider>
     </QueryClientProvider>
   );
 }

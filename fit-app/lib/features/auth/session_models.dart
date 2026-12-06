@@ -27,7 +27,7 @@ class SessionUser {
   /// What the user signs in with: CUSTOM, EMAIL or PHONE.
   final String usernameType;
 
-  /// True while the password is still the coach-issued `<username>)(713)(`.
+  /// True while the password is still the coach-issued `<username>#713`.
   final bool usingDefaultPassword;
   final ImpersonatorRef? impersonatedBy;
 
@@ -48,7 +48,9 @@ class SessionUser {
       timezone: (j['timezone'] ?? 'Asia/Kolkata') as String,
       avatarPath: j['avatarPath'] as String?,
       impersonatedBy: imp is Map
-          ? ImpersonatorRef(id: imp['id'] as String, fullName: (imp['fullName'] ?? '') as String)
+          ? ImpersonatorRef(
+              id: imp['id'] as String,
+              fullName: (imp['fullName'] ?? '') as String)
           : null,
     );
   }
@@ -64,7 +66,10 @@ class SessionUser {
         'timezone': timezone,
         'avatarPath': avatarPath,
         if (impersonatedBy != null)
-          'impersonatedBy': {'id': impersonatedBy!.id, 'fullName': impersonatedBy!.fullName},
+          'impersonatedBy': {
+            'id': impersonatedBy!.id,
+            'fullName': impersonatedBy!.fullName
+          },
       };
 }
 
@@ -134,7 +139,8 @@ class SessionState {
   });
 
   const SessionState.booting() : this(phase: SessionPhase.booting);
-  const SessionState.signedOut({String? notice}) : this(phase: SessionPhase.signedOut, notice: notice);
+  const SessionState.signedOut({String? notice})
+      : this(phase: SessionPhase.signedOut, notice: notice);
   const SessionState.signedIn(
     SessionUser user, {
     SessionUser? coach,

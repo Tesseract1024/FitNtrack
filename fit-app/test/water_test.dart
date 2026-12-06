@@ -9,13 +9,20 @@ import 'package:flutter_test/flutter_test.dart';
 /// Stands in for the real controller: no network, same state rules.
 class FakeWater extends WaterController {
   @override
-  WaterState build() => WaterState(day: dateOnly(DateTime.now()), liters: 1.0, goal: 2.0, loading: false, loaded: true);
+  WaterState build() => WaterState(
+      day: dateOnly(DateTime.now()),
+      liters: 1.0,
+      goal: 2.0,
+      loading: false,
+      loaded: true);
 
   @override
-  void add() => state = state.copyWith(liters: roundToStep(state.liters + kWaterStep));
+  void add() =>
+      state = state.copyWith(liters: roundToStep(state.liters + kWaterStep));
 
   @override
-  void remove() => state = state.copyWith(liters: roundToStep(state.liters - kWaterStep));
+  void remove() =>
+      state = state.copyWith(liters: roundToStep(state.liters - kWaterStep));
 }
 
 void main() {
@@ -39,7 +46,8 @@ void main() {
     test('state rules: limits, progress and goal', () {
       final day = DateTime(2026, 11, 22);
       const goal = 3.0;
-      final empty = WaterState(day: day, goal: goal, loading: false, loaded: true);
+      final empty =
+          WaterState(day: day, goal: goal, loading: false, loaded: true);
       expect(empty.canRemove, isFalse);
       expect(empty.canAdd, isTrue);
       expect(empty.remaining, 3.0);
@@ -76,7 +84,8 @@ void main() {
         child: MaterialApp(
           theme: AppTheme.light(),
           home: const Scaffold(
-            body: SingleChildScrollView(padding: EdgeInsets.all(16), child: WaterCard()),
+            body: SingleChildScrollView(
+                padding: EdgeInsets.all(16), child: WaterCard()),
           ),
         ),
       ));
@@ -84,7 +93,8 @@ void main() {
       await t.pump(const Duration(milliseconds: 700));
     }
 
-    testWidgets('+ and - change the litres by 0.5 and the goal is celebrated', (t) async {
+    testWidgets('+ and - change the litres by 0.5 and the goal is celebrated',
+        (t) async {
       await pump(t);
       expect(find.text('1'), findsOneWidget);
       expect(find.text('1 L to go'), findsOneWidget);

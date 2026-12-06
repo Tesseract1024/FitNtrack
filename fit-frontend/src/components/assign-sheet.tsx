@@ -33,7 +33,7 @@ export function AssignSheet({ open, onClose, clientId, programId, programName }:
     }),
     onSuccess: () => {
       toast.ok('Program assigned');
-      for (const k of ['client-overview', 'client-program', 'programs', 'program', 'usage', 'overview']) qc.invalidateQueries({ queryKey: [k] });
+      for (const k of ['client-overview', 'client-program', 'client-schedule', 'tracker', 'programs', 'program', 'usage', 'overview']) qc.invalidateQueries({ queryKey: [k] });
       onClose();
     },
     onError: toast.error,

@@ -34,7 +34,7 @@ flutter test
 ## Signing in
 
 There are no invite links. The coach adds a client with a username; the starting password
-is the username followed by `)(713)(` (username `anil` → password `anil)(713)(`). The coach
+is the username followed by `#713` (username `anil` → password `anil#713`). The coach
 sees both after adding the client, with **Copy** and **Send on WhatsApp**.
 
 The client signs in with their username, email or mobile number. In **Profile** they can:

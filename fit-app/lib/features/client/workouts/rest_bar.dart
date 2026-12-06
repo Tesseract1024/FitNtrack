@@ -51,7 +51,10 @@ class _RestBarState extends ConsumerState<RestBar> {
       _alerted = true;
       Haptics.heavy();
     }
-    final progress = over ? 1.0 : 1 - (left.inMilliseconds / (rest.totalSeconds * 1000)).clamp(0.0, 1.0);
+    final progress = over
+        ? 1.0
+        : 1 -
+            (left.inMilliseconds / (rest.totalSeconds * 1000)).clamp(0.0, 1.0);
     final color = over ? p.good : p.action;
 
     return Container(
@@ -68,8 +71,13 @@ class _RestBarState extends ConsumerState<RestBar> {
             width: 40,
             height: 40,
             child: Stack(alignment: Alignment.center, children: [
-              CircularProgressIndicator(value: progress, strokeWidth: 4, color: color, backgroundColor: p.line),
-              Icon(over ? Icons.check_rounded : Icons.timer_outlined, size: 18, color: color),
+              CircularProgressIndicator(
+                  value: progress,
+                  strokeWidth: 4,
+                  color: color,
+                  backgroundColor: p.line),
+              Icon(over ? Icons.check_rounded : Icons.timer_outlined,
+                  size: 18, color: color),
             ]),
           ),
           const SizedBox(width: 12),
@@ -77,16 +85,21 @@ class _RestBarState extends ConsumerState<RestBar> {
             child: Semantics(
               liveRegion: over,
               child: Text(
-                over ? 'Rest over. Go!' : 'Rest  ${formatDuration(left + const Duration(milliseconds: 900))}',
+                over
+                    ? 'Rest over. Go!'
+                    : 'Rest  ${formatDuration(left + const Duration(milliseconds: 900))}',
                 style: AppText.subtitle.copyWith(color: over ? p.good : p.text),
               ),
             ),
           ),
           if (!over)
-            TextButton(onPressed: () => ref.read(restTimerProvider.notifier).add(30), child: const Text('+30s')),
+            TextButton(
+                onPressed: () => ref.read(restTimerProvider.notifier).add(30),
+                child: const Text('+30s')),
           TextButton(
             onPressed: () => ref.read(restTimerProvider.notifier).stop(),
-            style: TextButton.styleFrom(foregroundColor: over ? AppColors.white : p.muted),
+            style:
+                TextButton.styleFrom(foregroundColor: over ? p.good : p.muted),
             child: Text(over ? 'Dismiss' : 'Skip'),
           ),
         ],

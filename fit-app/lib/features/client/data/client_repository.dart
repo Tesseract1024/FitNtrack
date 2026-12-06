@@ -70,13 +70,20 @@ class ClientRepository {
   Future<Cached<ProgramData?>> program() => _cached(
         'program',
         () => api.get('/me/program'),
-        (d) => d is Map ? ProgramData.fromJson(Map<String, dynamic>.from(d)) : null,
+        (d) => d is Map
+            ? ProgramData.fromJson(Map<String, dynamic>.from(d))
+            : null,
       );
 
-  Future<Cached<List<ScheduleEntry>>> schedule(DateTime from, DateTime to) => _cached(
+  Future<Cached<List<ScheduleEntry>>> schedule(DateTime from, DateTime to) =>
+      _cached(
         'schedule',
-        () => api.get('/me/schedule', query: {'from': formatApiDate(from), 'to': formatApiDate(to)}),
-        (d) => (d as List).whereType<Map>().map((e) => ScheduleEntry.fromJson(Map<String, dynamic>.from(e))).toList(),
+        () => api.get('/me/schedule',
+            query: {'from': formatApiDate(from), 'to': formatApiDate(to)}),
+        (d) => (d as List)
+            .whereType<Map>()
+            .map((e) => ScheduleEntry.fromJson(Map<String, dynamic>.from(e)))
+            .toList(),
       );
 
   Future<SessionData> session(String id) async {
@@ -87,7 +94,8 @@ class ClientRepository {
   // ---------------------------------------------------------------- writes --
 
   /// Returns the session reference (real id, or `local:` key when offline).
-  Future<String> ensureSession({required String? current, required Map<String, dynamic> body}) async {
+  Future<String> ensureSession(
+      {required String? current, required Map<String, dynamic> body}) async {
     if (current != null) return current;
     try {
       final r = await api.post('/me/sessions', body: body);
@@ -95,18 +103,25 @@ class ClientRepository {
     } on ApiException catch (e) {
       if (canQueue && isRetryable(e)) {
         final key = queue.newLocalSessionKey();
-        await queue.enqueue(QueuedOp(id: queue.newId(), type: 'start', payload: {'localKey': key, 'body': body}));
+        await queue.enqueue(QueuedOp(
+            id: queue.newId(),
+            type: 'start',
+            payload: {'localKey': key, 'body': body}));
         return key;
       }
       rethrow;
     }
   }
 
-  Future<SaveResult> saveSets(String sessionRef, List<Map<String, dynamic>> sets) async {
+  Future<SaveResult> saveSets(
+      String sessionRef, List<Map<String, dynamic>> sets) async {
     // If anything is already queued, queue behind it so an older write can never
     // overwrite a newer one when the queue drains.
     if (sessionRef.startsWith('local:') || await queue.hasPending()) {
-      await queue.enqueue(QueuedOp(id: queue.newId(), type: 'sets', payload: {'sessionRef': sessionRef, 'sets': sets}));
+      await queue.enqueue(QueuedOp(
+          id: queue.newId(),
+          type: 'sets',
+          payload: {'sessionRef': sessionRef, 'sets': sets}));
       return const SaveResult(queued: true);
     }
     try {
@@ -114,7 +129,10 @@ class ClientRepository {
       return const SaveResult(queued: false);
     } on ApiException catch (e) {
       if (canQueue && isRetryable(e)) {
-        await queue.enqueue(QueuedOp(id: queue.newId(), type: 'sets', payload: {'sessionRef': sessionRef, 'sets': sets}));
+        await queue.enqueue(QueuedOp(
+            id: queue.newId(),
+            type: 'sets',
+            payload: {'sessionRef': sessionRef, 'sets': sets}));
         return const SaveResult(queued: true);
       }
       rethrow;
@@ -124,10 +142,15 @@ class ClientRepository {
   Future<SaveResult> finish(String sessionRef, Map<String, dynamic> body) =>
       _terminal('complete', sessionRef, body);
 
-  Future<SaveResult> skip(String sessionRef, Map<String, dynamic> body) => _terminal('skip', sessionRef, body);
+  Future<SaveResult> skip(String sessionRef, Map<String, dynamic> body) =>
+      _terminal('skip', sessionRef, body);
 
-  Future<SaveResult> _terminal(String type, String sessionRef, Map<String, dynamic> body) async {
-    final op = QueuedOp(id: queue.newId(), type: type, payload: {'sessionRef': sessionRef, 'body': body});
+  Future<SaveResult> _terminal(
+      String type, String sessionRef, Map<String, dynamic> body) async {
+    final op = QueuedOp(
+        id: queue.newId(),
+        type: type,
+        payload: {'sessionRef': sessionRef, 'body': body});
     if (sessionRef.startsWith('local:') || await queue.hasPending()) {
       await queue.enqueue(op);
       return const SaveResult(queued: true);

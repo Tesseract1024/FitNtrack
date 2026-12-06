@@ -67,8 +67,8 @@ export class StorageService {
   private get bucketApi() {
     if (!this.client) {
       throw new ServiceUnavailableException(
-        'Photo storage is not configured on this server. Set SUPABASE_URL and ' +
-          'SUPABASE_SERVICE_ROLE_KEY to enable photo uploads.',
+        'File storage (photos and exercise files) is not configured on this server. Set SUPABASE_URL and ' +
+          'SUPABASE_SERVICE_ROLE_KEY to enable uploads.',
       );
     }
     return this.client.storage.from(this.bucket);
@@ -93,8 +93,13 @@ export class StorageService {
     return { path: data.path, uploadUrl: data.signedUrl, token: data.token, expiresInSeconds: 7200 };
   }
 
-  async getSignedReadUrl(path: string, expiresInSeconds = 3600): Promise<string> {
-    const { data, error } = await this.bucketApi.createSignedUrl(path, expiresInSeconds);
+  /** [downloadAs] makes the link save the file under that name instead of opening it inline. */
+  async getSignedReadUrl(path: string, expiresInSeconds = 3600, downloadAs?: string): Promise<string> {
+    const { data, error } = await this.bucketApi.createSignedUrl(
+      path,
+      expiresInSeconds,
+      downloadAs ? { download: downloadAs } : undefined,
+    );
     if (error || !data) {
       this.logger.error(`createSignedUrl failed for ${path}: ${error?.message}`);
       throw new InternalServerErrorException('Could not create download link');
@@ -116,16 +121,27 @@ export class StorageService {
     return result;
   }
 
-  /** Returns true when the object exists (used to confirm an upload finished). */
-  async exists(path: string): Promise<boolean> {
+  /** Returns stored object metadata if it exists, or null when missing. */
+  async getObjectInfo(path: string): Promise<{ size?: number; mimetype?: string } | null> {
     const dir = path.substring(0, path.lastIndexOf('/'));
     const file = path.substring(path.lastIndexOf('/') + 1);
     const { data, error } = await this.bucketApi.list(dir, { search: file });
     if (error) {
       this.logger.error(`list failed for ${path}: ${error.message}`);
-      return false;
+      return null;
     }
-    return (data ?? []).some((o: { name: string }) => o.name === file);
+    const found = (data ?? []).find((o: { name: string }) => o.name === file) as
+      | { name: string; metadata?: Record<string, unknown> }
+      | undefined;
+    if (!found) return null;
+    const size = typeof found.metadata?.size === 'number' ? found.metadata.size : undefined;
+    const mimetype = typeof found.metadata?.mimetype === 'string' ? found.metadata.mimetype : undefined;
+    return { size, mimetype };
+  }
+
+  /** Returns true when the object exists (used to confirm an upload finished). */
+  async exists(path: string): Promise<boolean> {
+    return (await this.getObjectInfo(path)) !== null;
   }
 
   async remove(paths: string[]): Promise<void> {

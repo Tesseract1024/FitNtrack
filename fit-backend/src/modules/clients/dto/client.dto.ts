@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
 import { Gender, UserStatus } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -53,6 +53,11 @@ export class ClientProfileDto {
   @Max(400)
   goalWeightKg?: number;
 
+  @ApiPropertyOptional({ example: '2027-03-01' })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  targetDate?: string;
+
   @ApiPropertyOptional({ example: 'Lose 8 kg and run 5k' })
   @IsOptional()
   @IsString()
@@ -84,7 +89,7 @@ export class ClientProfileDto {
 
 /**
  * Onboard a client. The account is active straight away and signs in with
- * `username` and the default password `<username>)(713)(`.
+ * `username` and the default password `<username>#713`.
  */
 export class CreateClientDto {
   @ApiProperty({ example: 'client@example.com' })
@@ -99,7 +104,7 @@ export class CreateClientDto {
   @Transform(({ value }: { value: string }) => value?.trim())
   fullName!: string;
 
-  @ApiProperty({ example: 'priya', description: USERNAME_MESSAGE + '. The starting password is <username>)(713)(.' })
+  @ApiProperty({ example: 'priya', description: USERNAME_MESSAGE + '. The starting password is <username>#713.' })
   @IsString()
   @Matches(USERNAME_RULE, { message: USERNAME_MESSAGE })
   @Matches(/[a-z]/, { message: USERNAME_MESSAGE })
@@ -166,7 +171,11 @@ export class UpdateClientDto {
 }
 
 /** What a client may edit about themselves (no admin-only fields). */
-export class UpdateMyProfileDto extends PartialType(ClientProfileDto) {
+export class UpdateMyProfileDto extends OmitType(PartialType(ClientProfileDto), [
+  'startingWeightKg',
+  'startedAt',
+  'targetDate',
+] as const) {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
@@ -185,13 +194,13 @@ export class UpdateMyProfileDto extends PartialType(ClientProfileDto) {
   timezone?: string;
 }
 
-/** Confirms "Delete my account" with the current password. */
+/** Confirms "Delete my account" by typing DELETE. */
 export class DeleteMyAccountDto {
-  @ApiProperty({ description: 'Current password, to confirm' })
+  @ApiProperty({ description: 'Must be "DELETE" to confirm account deletion', example: 'DELETE' })
   @IsString()
-  @IsNotEmpty({ message: 'Enter your password to confirm' })
-  @MaxLength(128)
-  password!: string;
+  @IsNotEmpty({ message: 'Type DELETE to confirm' })
+  @MaxLength(32)
+  confirmation!: string;
 }
 
 export class ListClientsQueryDto extends PaginationQueryDto {
@@ -205,6 +214,35 @@ export class ListClientsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsEnum(UserStatus)
   status?: UserStatus;
+}
+
+export class ListDeletedClientsQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ description: 'Search deleted clients by name, email or phone' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+}
+
+export class RestoreClientDto {
+  @ApiPropertyOptional({
+    example: 'priya',
+    description: 'Optional custom username. Auto-generated if omitted.',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
+  @IsString({ message: USERNAME_MESSAGE })
+  @Matches(USERNAME_RULE, { message: USERNAME_MESSAGE })
+  @Matches(/[a-z]/, { message: USERNAME_MESSAGE })
+  username?: string;
+
+  @ApiPropertyOptional({
+    default: false,
+    description: 'Set true to reset password to <username>#713 on restore',
+  })
+  @IsOptional()
+  @IsBoolean()
+  resetPassword?: boolean;
 }
 
 export class CoachNoteDto {

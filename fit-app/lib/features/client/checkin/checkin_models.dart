@@ -33,21 +33,25 @@ class CheckinQuestion {
         label: js(j['label']) ?? '',
         type: _type(js(j['type'])),
         helpText: js(j['helpText']),
-        options: (j['options'] is List) ? (j['options'] as List).whereType<String>().toList() : const [],
+        options: (j['options'] is List)
+            ? (j['options'] as List).whereType<String>().toList()
+            : const [],
         unit: js(j['unit']),
         isRequired: jb(j['isRequired'], or: true),
       );
 }
 
 class CheckinAnswer {
-  const CheckinAnswer({required this.questionId, this.number, this.text, this.boolean});
+  const CheckinAnswer(
+      {required this.questionId, this.number, this.text, this.boolean});
   final String questionId;
   final double? number;
   final String? text;
   final bool? boolean;
 
   factory CheckinAnswer.fromJson(Map<String, dynamic> j) => CheckinAnswer(
-        questionId: (js(j['questionId']) ?? jmap(j['question'])?['id'] ?? '') as String,
+        questionId:
+            (js(j['questionId']) ?? jmap(j['question'])?['id'] ?? '') as String,
         number: jd(j['valueNumber']),
         text: js(j['valueText']),
         boolean: j['valueBool'] is bool ? j['valueBool'] as bool : null,
@@ -55,13 +59,19 @@ class CheckinAnswer {
 }
 
 class CheckinSubmission {
-  const CheckinSubmission({required this.id, this.answers = const [], this.clientNotes, this.coachReply, this.reviewed = false});
+  const CheckinSubmission(
+      {required this.id,
+      this.answers = const [],
+      this.clientNotes,
+      this.coachReply,
+      this.reviewed = false});
   final String id;
   final List<CheckinAnswer> answers;
   final String? clientNotes, coachReply;
   final bool reviewed;
 
-  factory CheckinSubmission.fromJson(Map<String, dynamic> j) => CheckinSubmission(
+  factory CheckinSubmission.fromJson(Map<String, dynamic> j) =>
+      CheckinSubmission(
         id: js(j['id']) ?? '',
         answers: jlist(j['answers']).map(CheckinAnswer.fromJson).toList(),
         clientNotes: js(j['clientNotes']),
@@ -74,13 +84,16 @@ class DueCheckin {
   const DueCheckin({
     required this.templateId,
     required this.name,
+    required this.frequency,
     required this.forDate,
     required this.questions,
     this.description,
+    this.dueDayOfMonth,
     this.submission,
   });
-  final String templateId, name;
+  final String templateId, name, frequency;
   final String? description;
+  final int? dueDayOfMonth;
   final DateTime forDate;
   final List<CheckinQuestion> questions;
   final CheckinSubmission? submission;
@@ -93,12 +106,17 @@ class DueCheckin {
     return DueCheckin(
       templateId: js(t['id']) ?? '',
       name: js(t['name']) ?? 'Check-in',
+      frequency: js(t['frequency']) ?? 'MONTHLY',
       description: js(t['description']),
-      forDate: parseDateOnly(js(j['forDate']) ?? DateTime.now().toIso8601String()),
+      dueDayOfMonth: ji(t['dueDayOfMonth']),
+      forDate:
+          parseDateOnly(js(j['forDate']) ?? DateTime.now().toIso8601String()),
       questions: jlist(t['questions'])
           .where((q) => q['isActive'] != false)
           .map(CheckinQuestion.fromJson)
-          .where((q) => q.type != QuestionType.photo) // photo uploads need storage; skipped for now
+          .where((q) =>
+              q.type !=
+              QuestionType.photo) // photo uploads need storage; skipped for now
           .toList(),
       submission: sub == null ? null : CheckinSubmission.fromJson(sub),
     );

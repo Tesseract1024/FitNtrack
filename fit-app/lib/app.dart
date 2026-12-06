@@ -48,7 +48,8 @@ class _FitAppState extends ConsumerState<FitApp> with WidgetsBindingObserver {
         ref.invalidate(clientUnreadMessagesProvider);
         ref.invalidate(coachUnreadMessagesProvider);
         // Steps moved while the app was in the background.
-        if (ref.read(sessionProvider).user?.isClient == true) ref.read(stepsProvider.notifier).reload();
+        if (ref.read(sessionProvider).user?.isClient == true)
+          ref.read(stepsProvider.notifier).reload();
       }
     }
   }
@@ -69,7 +70,8 @@ class _FitAppState extends ConsumerState<FitApp> with WidgetsBindingObserver {
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.system,
       routerConfig: ref.watch(routerProvider),
-      builder: (context, child) => ImpersonationOverlay(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) =>
+          ImpersonationOverlay(child: child ?? const SizedBox.shrink()),
     );
   }
 }

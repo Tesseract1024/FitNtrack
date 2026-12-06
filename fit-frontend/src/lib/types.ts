@@ -22,6 +22,7 @@ export interface ClientProfile {
   heightCm: number | null;
   startingWeightKg: number | null;
   goalWeightKg: number | null;
+  targetDate: string | null;
   goal: string | null;
   experienceLevel: string | null;
   injuriesNotes: string | null;
@@ -34,7 +35,7 @@ export interface Client {
   email: string;
   username: string | null;
   usernameType: UsernameType;
-  /** Still signing in with the admin-issued username)(713)( */
+  /** Still signing in with the admin-issued username#713 */
   usingDefaultPassword: boolean;
   fullName: string;
   phone: string | null;
@@ -44,6 +45,7 @@ export interface Client {
   lastLoginAt: string | null;
   createdAt: string;
   updatedAt: string;
+  deletedAt?: string | null;
   profile: ClientProfile | null;
 }
 
@@ -51,6 +53,11 @@ export interface Client {
 export interface LoginDetails {
   username: string;
   password: string;
+}
+
+export interface RestoreClientResult extends Client {
+  login: LoginDetails | null;
+  restored: true;
 }
 
 export interface CoachNote {
@@ -71,6 +78,8 @@ export interface RosterRow {
   lastLoginAt: string | null;
   lastActivityAt: string | null;
   checkedInToday: boolean;
+  checkedInThisPeriod: boolean;
+  pendingCheckins: number;
   loggedToday: boolean;
   workoutsThisWeek: number;
   unreviewedCheckins: number;
@@ -81,9 +90,12 @@ export interface Overview {
   date: string;
   clients: { active: number; invited: number; suspended: number; withoutProgram: number };
   today: { checkinsSubmitted: number; dailyLogs: number; workoutsCompleted: number; checkinsPending: number };
+  checkins: { submittedThisPeriod: number; pendingThisPeriod: number; totalClientsWithForms: number; submittedToday: number };
   week: { workoutsCompleted: number };
   reviewQueue: number;
   needsAttention: { id: string; fullName: string; lastActivityAt: string | null; daysSinceActivity: number | null }[];
+  painAlerts?: { id: string; clientId: string; clientName: string; bodyArea: string; severity: number; exerciseName: string | null; reportedDate: string }[];
+  plateauAlerts?: { clientId: string; fullName: string; kind: 'weight' | 'strength' | 'pain'; reason: string }[];
   roster: RosterRow[];
 }
 
@@ -100,14 +112,15 @@ export interface ClientOverview {
   program: { assignmentId: string; programId: string; name: string; startDate: string; endDate: string | null; trainingWeekdays: number[] } | null;
   last30Days: {
     workouts: { scheduled: number; completed: number; skipped: number; adherencePct: number | null };
-    checkins: { dailySubmitted: number; compliancePct: number };
+    checkins: { submitted: number; expected: number; monthlySubmitted: number; compliancePct: number };
     dailyLogs: number;
     avgSteps: number | null;
     avgSleepHours: number | null;
   };
   streakDays: number;
-  weight: { startingKg: number | null; currentKg: number | null; goalKg: number | null; changeKg: number | null };
+  weight: { startingKg: number | null; currentKg: number | null; goalKg: number | null; targetDate?: string | null; changeKg: number | null; remainingKg?: number | null; goalProgressPct?: number | null };
   unreviewedCheckins: number;
+  activePainReports?: number;
   photoCount: number;
   latestMeasurement: Measurement | null;
   recentSessions: { id: string; title: string; scheduledDate: string; status: string; durationSec: number | null; rating: number | null; _count: { sets: number } }[];
@@ -134,6 +147,20 @@ export interface Exercise {
   embedUrl?: string | null;
   tags: string[];
   archivedAt: string | null;
+  /** Workout guide file (PDF / Excel / CSV), if one is attached. */
+  attachment: ExerciseFile | null;
+}
+
+export interface ExerciseFile {
+  name: string;
+  mimeType: string;
+  sizeBytes: number | null;
+  kind: 'pdf' | 'spreadsheet';
+}
+
+export interface ExerciseFileLink extends ExerciseFile {
+  url: string;
+  expiresInSeconds: number;
 }
 
 export interface DayExercise {
@@ -148,7 +175,7 @@ export interface DayExercise {
   restSeconds: number | null;
   tempo: string | null;
   notes: string | null;
-  exercise: { id: string; name: string; muscleGroup: MuscleGroup; equipment: string | null; thumbnailUrl: string | null; youtubeVideoId: string | null; archivedAt: string | null };
+  exercise: { id: string; name: string; muscleGroup: MuscleGroup; equipment: string | null; thumbnailUrl: string | null; youtubeVideoId: string | null; archivedAt: string | null; attachmentName?: string | null; attachmentMime?: string | null };
 }
 
 export interface ProgramDay {
@@ -251,8 +278,8 @@ export interface CheckinTemplate {
   id: string;
   name: string;
   description: string | null;
-  frequency: 'DAILY' | 'WEEKLY';
-  dueWeekday: number | null;
+  frequency: 'MONTHLY';
+  dueDayOfMonth: number | null;
   isDefault: boolean;
   isActive: boolean;
   questions: CheckinQuestion[];
@@ -334,7 +361,9 @@ export interface SessionRow {
   durationSec: number | null;
   rating: number | null;
   notes: string | null;
-  sets: { id: string; exerciseId: string; setNumber: number; reps: number | null; weightKg: number | null; rpe: number | null; isWarmup: boolean; completed: boolean; exercise: { id: string; name: string } }[];
+  programDay?: { id: string; dayNumber: number; name: string } | null;
+  assignment?: { id: string; program: { id: string; name: string } } | null;
+  sets: { id: string; exerciseId: string; setNumber: number; reps: number | null; weightKg: number | null; durationSec?: number | null; distanceM?: number | null; rpe: number | null; isWarmup: boolean; completed: boolean; notes?: string | null; exercise: { id: string; name: string } }[];
 }
 
 export interface ChatMessage {
@@ -357,4 +386,130 @@ export interface Conversation {
   client: { id: string; fullName: string; status: UserStatus; username: string | null };
   lastMessage: { body: string; createdAt: string; fromCoach: boolean } | null;
   unread: number;
+}
+
+export interface ClientSessionSet {
+  id: string;
+  exerciseId: string;
+  setNumber: number;
+  reps: number | null;
+  weightKg: number | null;
+  durationSec: number | null;
+  distanceM: number | null;
+  rpe: number | null;
+  isWarmup: boolean;
+  completed: boolean;
+  notes: string | null;
+  exercise: {
+    id: string;
+    name: string;
+    muscleGroup: MuscleGroup;
+    equipment?: string | null;
+    thumbnailUrl?: string | null;
+    youtubeVideoId?: string | null;
+    attachmentName?: string | null;
+    attachmentMime?: string | null;
+  };
+}
+
+export interface ClientSessionDetail {
+  id: string;
+  clientId: string;
+  assignmentId: string | null;
+  programDayId: string | null;
+  scheduledDate: string;
+  title: string;
+  status: 'IN_PROGRESS' | 'COMPLETED' | 'SKIPPED';
+  startedAt: string;
+  completedAt: string | null;
+  durationSec: number | null;
+  rating: number | null;
+  notes: string | null;
+  programDay?: { id: string; dayNumber: number; name: string } | null;
+  assignment?: { id: string; program: { id: string; name: string } } | null;
+  sets: ClientSessionSet[];
+}
+
+export interface TodayWorkout {
+  date: string;
+  assignment: { id: string; programId: string; programName: string } | null;
+  programDay: ProgramDay | null;
+  session: ClientSessionDetail | null;
+  previous: Record<string, { date: string; sets: { setNumber: number; reps: number | null; weightKg: number | null }[] }>;
+}
+
+export interface ActiveProgramAssignment {
+  id: string;
+  programId: string;
+  startDate: string;
+  endDate: string | null;
+  trainingWeekdays: number[];
+  notes: string | null;
+  program: ProgramDetail;
+}
+
+export interface DueCheckin {
+  template: CheckinTemplate;
+  forDate: string;
+  submission: Submission | null;
+}
+
+export interface ExerciseHistory {
+  exercise: { id: string; name: string; muscleGroup: MuscleGroup; youtubeVideoId: string | null };
+  best: { weightKg: number; reps: number; date: string; estimated1Rm: number } | null;
+  sessions: {
+    sessionId: string;
+    date: string;
+    sets: { id: string; setNumber: number; reps: number | null; weightKg: number | null; rpe: number | null }[];
+  }[];
+}
+
+export interface ClientWeightTrend {
+  startingWeightKg: number | null;
+  currentWeightKg: number | null;
+  goalWeightKg: number | null;
+  targetDate: string | null;
+  changeKg: number | null;
+  totalChangeKg: number | null;
+  remainingKg: number | null;
+  goalProgressPct: number | null;
+  points: { date: string; weightKg: number }[];
+}
+
+export type PainTiming = 'DURING_WORKOUT' | 'AFTER_WORKOUT' | 'GENERAL';
+export type PainStatus = 'ACTIVE' | 'RESOLVED';
+
+export interface PainReport {
+  id: string;
+  clientId: string;
+  sessionId: string | null;
+  exerciseId: string | null;
+  reportedDate: string;
+  bodyArea: string;
+  severity: number;
+  timing: PainTiming;
+  notes: string | null;
+  status: PainStatus;
+  coachResponse: string | null;
+  respondedAt: string | null;
+  resolvedAt: string | null;
+  createdAt: string;
+  exercise: { id: string; name: string; muscleGroup: MuscleGroup } | null;
+  session: { id: string; title: string; scheduledDate: string } | null;
+  respondedBy: { id: string; fullName: string } | null;
+}
+
+export interface ClientNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface NotificationsResult {
+  items: ClientNotification[];
+  unreadCount: number;
 }

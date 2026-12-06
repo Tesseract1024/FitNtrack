@@ -12,7 +12,8 @@ class ApiResult {
   final Map<String, dynamic>? meta;
 
   List<dynamic> get list => data is List ? data as List<dynamic> : const [];
-  Map<String, dynamic> get map => data is Map ? Map<String, dynamic>.from(data as Map) : const {};
+  Map<String, dynamic> get map =>
+      data is Map ? Map<String, dynamic>.from(data as Map) : const {};
 }
 
 Dio buildBareDio(String baseUrl) => Dio(BaseOptions(
@@ -27,10 +28,12 @@ Dio buildBareDio(String baseUrl) => Dio(BaseOptions(
 /// trigger itself.
 RefreshCall buildRefreshCall(Dio bare) => (String refreshToken) async {
       try {
-        final res = await bare.post('/auth/refresh', data: {'refreshToken': refreshToken});
+        final res = await bare
+            .post('/auth/refresh', data: {'refreshToken': refreshToken});
         final body = res.data;
         if (body is Map && body['data'] is Map) {
-          return TokenPair.fromApi(Map<String, dynamic>.from(body['data'] as Map));
+          return TokenPair.fromApi(
+              Map<String, dynamic>.from(body['data'] as Map));
         }
         throw const RefreshRejected();
       } on DioException catch (e) {
@@ -42,7 +45,8 @@ RefreshCall buildRefreshCall(Dio bare) => (String refreshToken) async {
 
 /// Adds the bearer token and, on a 401, refreshes ONCE (single-flight) and retries.
 class AuthInterceptor extends Interceptor {
-  AuthInterceptor({required this.vault, required this.refresher, required this.dio});
+  AuthInterceptor(
+      {required this.vault, required this.refresher, required this.dio});
 
   final TokenVault vault;
   final TokenRefresher refresher;
@@ -62,7 +66,8 @@ class AuthInterceptor extends Interceptor {
   }
 
   @override
-  Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
+  Future<void> onError(
+      DioException err, ErrorInterceptorHandler handler) async {
     final req = err.requestOptions;
     final sent = req.extra['sentToken'] as String?;
     final slotName = req.extra['slot'] as String?;
@@ -121,7 +126,8 @@ class Api {
       final m = res.data;
       if (m is Map && m['success'] == true) {
         final meta = m['meta'];
-        return ApiResult(m['data'], meta is Map ? Map<String, dynamic>.from(meta) : null);
+        return ApiResult(
+            m['data'], meta is Map ? Map<String, dynamic>.from(meta) : null);
       }
       return const ApiResult(null, null);
     } on DioException catch (e) {
@@ -129,9 +135,13 @@ class Api {
     }
   }
 
-  Future<ApiResult> get(String path, {Map<String, dynamic>? query}) => request('GET', path, query: query);
-  Future<ApiResult> post(String path, {Object? body}) => request('POST', path, body: body);
-  Future<ApiResult> put(String path, {Object? body}) => request('PUT', path, body: body);
-  Future<ApiResult> patch(String path, {Object? body}) => request('PATCH', path, body: body);
+  Future<ApiResult> get(String path, {Map<String, dynamic>? query}) =>
+      request('GET', path, query: query);
+  Future<ApiResult> post(String path, {Object? body}) =>
+      request('POST', path, body: body);
+  Future<ApiResult> put(String path, {Object? body}) =>
+      request('PUT', path, body: body);
+  Future<ApiResult> patch(String path, {Object? body}) =>
+      request('PATCH', path, body: body);
   Future<ApiResult> delete(String path) => request('DELETE', path);
 }

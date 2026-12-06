@@ -1,8 +1,11 @@
 import 'server-only';
 import { cookies } from 'next/headers';
+import { ACCESS_COOKIE, decodeJwtClaims, REFRESH_COOKIE } from './jwt-claims';
 
-export const ACCESS_COOKIE = 'fnt_access';
-export const REFRESH_COOKIE = 'fnt_refresh';
+export { ACCESS_COOKIE, PRIVATE_NO_STORE_HEADERS, REFRESH_COOKIE } from './jwt-claims';
+
+const COACH_ACCESS_COOKIE = 'ft_coach_access';
+const COACH_REFRESH_COOKIE = 'ft_coach_refresh';
 
 export const API_URL = (process.env.API_URL ?? 'http://localhost:4000/api/v1').replace(/\/$/, '');
 
@@ -22,6 +25,10 @@ export async function readTokens() {
   };
 }
 
+export function readJwtRole(token?: string | null): 'ADMIN' | 'CLIENT' | null {
+  return decodeJwtClaims(token)?.role ?? null;
+}
+
 export async function writeTokens(pair: TokenPair) {
   const jar = await cookies();
   const base = { httpOnly: true, sameSite: 'lax' as const, secure, path: '/' };
@@ -34,6 +41,31 @@ export async function clearTokens() {
   const jar = await cookies();
   jar.delete(ACCESS_COOKIE);
   jar.delete(REFRESH_COOKIE);
+  jar.delete(COACH_ACCESS_COOKIE);
+  jar.delete(COACH_REFRESH_COOKIE);
+}
+
+export async function saveCoachTokensBackup(access: string, refresh: string | null) {
+  const jar = await cookies();
+  const base = { httpOnly: true, sameSite: 'lax' as const, secure, path: '/' };
+  jar.set(COACH_ACCESS_COOKIE, access, { ...base, maxAge: 60 * 60 * 24 });
+  if (refresh) {
+    jar.set(COACH_REFRESH_COOKIE, refresh, { ...base, maxAge: 60 * 60 * 24 * 30 });
+  }
+}
+
+export async function readCoachTokensBackup() {
+  const jar = await cookies();
+  return {
+    access: jar.get(COACH_ACCESS_COOKIE)?.value ?? null,
+    refresh: jar.get(COACH_REFRESH_COOKIE)?.value ?? null,
+  };
+}
+
+export async function clearCoachTokensBackup() {
+  const jar = await cookies();
+  jar.delete(COACH_ACCESS_COOKIE);
+  jar.delete(COACH_REFRESH_COOKIE);
 }
 
 /**

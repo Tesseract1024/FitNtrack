@@ -6,13 +6,30 @@ import { NotificationsService } from '@/infrastructure/notifications/notificatio
 import { ProgramsService } from '../programs/programs.service';
 import { CompleteSessionDto, SaveSetsDto, SkipSessionDto, StartSessionDto } from './dto/workout.dto';
 import { programDayIndexFor } from './schedule.util';
+import { e1rm } from '../dashboard/tracker.logic';
+
+const num = (d: Prisma.Decimal | number | null | undefined): number | null =>
+  d === null || d === undefined ? null : typeof d === 'number' ? d : d.toNumber();
 
 const sessionInclude = {
   programDay: { select: { id: true, dayNumber: true, name: true } },
   assignment: { select: { id: true, program: { select: { id: true, name: true } } } },
   sets: {
     orderBy: [{ exerciseId: 'asc' }, { setNumber: 'asc' }],
-    include: { exercise: { select: { id: true, name: true, muscleGroup: true } } },
+    include: {
+      exercise: {
+        select: {
+          id: true,
+          name: true,
+          muscleGroup: true,
+          equipment: true,
+          thumbnailUrl: true,
+          youtubeVideoId: true,
+          attachmentName: true,
+          attachmentMime: true,
+        },
+      },
+    },
   },
 } satisfies Prisma.WorkoutSessionInclude;
 
@@ -92,36 +109,72 @@ export class WorkoutsService {
   async today(clientId: string, timezone: string, dateStr?: string) {
     const date = dateStr ? parseDateOnly(dateStr) : todayIn(timezone);
     const assignment = await this.programs.activeAssignmentFor(clientId);
-    if (!assignment) return { date: toDateOnly(date), assignment: null, programDay: null, session: null, previous: {} };
 
-    const days = assignment.program.days;
-    const idx = programDayIndexFor(
-      {
-        startDate: assignment.startDate,
-        endDate: assignment.endDate,
-        trainingWeekdays: assignment.trainingWeekdays,
-        dayIds: days.map((d) => d.id),
-      },
-      date,
-    );
+    const days = assignment?.program.days ?? [];
+    const idx = assignment
+      ? programDayIndexFor(
+          {
+            startDate: assignment.startDate,
+            endDate: assignment.endDate,
+            trainingWeekdays: assignment.trainingWeekdays,
+            dayIds: days.map((d) => d.id),
+          },
+          date,
+        )
+      : null;
     const programDay = idx === null ? null : days[idx];
 
-    const session = programDay
+    const programSession = programDay
       ? await this.prisma.workoutSession.findFirst({
           where: { clientId, scheduledDate: date, programDayId: programDay.id },
           include: sessionInclude,
         })
       : null;
 
-    const previous = programDay ? await this.lastPerformance(clientId, programDay.exercises.map((e) => e.exerciseId)) : {};
+    // Never replace a scheduled programmed session with a custom session.
+    // On rest days / off-days / no-program, surface an in-progress custom session
+    // first, else the latest completed custom session on that date. On training
+    // days without a started programmed session, only surface an active
+    // IN_PROGRESS custom session so completed custom work never hides today's plan.
+    let session = programSession;
+    if (!session) {
+      const allowCompletedCustom = !programDay || programDay.isRestDay;
+      session = await this.findCustomSessionForDate(clientId, date, allowCompletedCustom);
+    }
+
+    const exerciseIds = [
+      ...(programDay ? programDay.exercises.map((e) => e.exerciseId) : []),
+      ...(session ? session.sets.map((s) => s.exerciseId) : []),
+    ];
+    const previous = exerciseIds.length > 0 ? await this.lastPerformance(clientId, [...new Set(exerciseIds)]) : {};
 
     return {
       date: toDateOnly(date),
-      assignment: { id: assignment.id, programId: assignment.programId, programName: assignment.program.name },
+      assignment: assignment
+        ? { id: assignment.id, programId: assignment.programId, programName: assignment.program.name }
+        : null,
       programDay,
       session,
       previous,
     };
+  }
+
+  private async findCustomSessionForDate(
+    clientId: string,
+    scheduledDate: Date,
+    includeCompleted: boolean,
+  ): Promise<SessionDetail | null> {
+    const inProgress = await this.prisma.workoutSession.findFirst({
+      where: { clientId, scheduledDate, programDayId: null, status: 'IN_PROGRESS' },
+      include: sessionInclude,
+      orderBy: { startedAt: 'desc' },
+    });
+    if (inProgress || !includeCompleted) return inProgress;
+    return this.prisma.workoutSession.findFirst({
+      where: { clientId, scheduledDate, programDayId: null, status: 'COMPLETED' },
+      include: sessionInclude,
+      orderBy: [{ completedAt: 'desc' }, { startedAt: 'desc' }],
+    });
   }
 
   // ----------------------------------------------------------- sessions ---
@@ -141,19 +194,217 @@ export class WorkoutsService {
     return session;
   }
 
+  /**
+   * Rich coach-facing breakdown for a single session: prescribed vs logged
+   * sets, total volume, per-exercise volume delta vs the client's previous
+   * completed session, and Personal Best (PB) flags.
+   */
+  async getCoachSessionDetail(sessionId: string) {
+    const session = await this.prisma.workoutSession.findUnique({
+      where: { id: sessionId },
+      include: {
+        ...sessionInclude,
+        programDay: {
+          select: {
+            id: true,
+            dayNumber: true,
+            name: true,
+            exercises: {
+              orderBy: { sortOrder: 'asc' },
+              include: {
+                exercise: {
+                  select: {
+                    id: true,
+                    name: true,
+                    muscleGroup: true,
+                    equipment: true,
+                    thumbnailUrl: true,
+                    youtubeVideoId: true,
+                    attachmentName: true,
+                    attachmentMime: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!session) throw new NotFoundException('Session not found');
+
+    const setsByExercise = new Map<string, typeof session.sets>();
+    for (const s of session.sets) {
+      const list = setsByExercise.get(s.exerciseId) ?? [];
+      list.push(s);
+      setsByExercise.set(s.exerciseId, list);
+    }
+
+    type PrescribedMeta = {
+      exerciseId: string;
+      name: string;
+      muscleGroup: string;
+      equipment: string | null;
+      targetSets: number | null;
+      targetReps: string | null;
+      targetWeightKg: number | null;
+      targetRpe: number | null;
+      notes: string | null;
+    };
+
+    const ordered: PrescribedMeta[] = [];
+    const seen = new Set<string>();
+    for (const pe of session.programDay?.exercises ?? []) {
+      seen.add(pe.exerciseId);
+      ordered.push({
+        exerciseId: pe.exerciseId,
+        name: pe.exercise.name,
+        muscleGroup: pe.exercise.muscleGroup,
+        equipment: pe.exercise.equipment ?? null,
+        targetSets: pe.targetSets,
+        targetReps: pe.targetReps,
+        targetWeightKg: num(pe.targetWeightKg),
+        targetRpe: num(pe.targetRpe),
+        notes: pe.notes ?? null,
+      });
+    }
+    for (const s of session.sets) {
+      if (seen.has(s.exerciseId)) continue;
+      seen.add(s.exerciseId);
+      ordered.push({
+        exerciseId: s.exerciseId,
+        name: s.exercise.name,
+        muscleGroup: s.exercise.muscleGroup,
+        equipment: s.exercise.equipment ?? null,
+        targetSets: null,
+        targetReps: null,
+        targetWeightKg: null,
+        targetRpe: null,
+        notes: null,
+      });
+    }
+
+    const exerciseIds = ordered.map((e) => e.exerciseId);
+    const earlierSets = exerciseIds.length
+      ? await this.prisma.setLog.findMany({
+          where: {
+            exerciseId: { in: exerciseIds },
+            completed: true,
+            isWarmup: false,
+            session: {
+              clientId: session.clientId,
+              status: SessionStatus.COMPLETED,
+              id: { not: session.id },
+              scheduledDate: { lte: session.scheduledDate },
+            },
+          },
+          select: {
+            exerciseId: true,
+            sessionId: true,
+            weightKg: true,
+            reps: true,
+            session: { select: { scheduledDate: true } },
+          },
+          orderBy: [{ session: { scheduledDate: 'desc' } }, { setNumber: 'asc' }],
+          take: 2000,
+        })
+      : [];
+
+    const prevSessionIdByEx = new Map<string, string>();
+    const prevVolumeByEx = new Map<string, number>();
+    const prevBestE1rmByEx = new Map<string, number>();
+
+    for (const row of earlierSets) {
+      const w = num(row.weightKg) ?? 0;
+      const reps = row.reps ?? 0;
+      const est = e1rm(w, reps);
+      if (est > (prevBestE1rmByEx.get(row.exerciseId) ?? 0)) {
+        prevBestE1rmByEx.set(row.exerciseId, est);
+      }
+      const firstPrevSession = prevSessionIdByEx.get(row.exerciseId) ?? row.sessionId;
+      if (!prevSessionIdByEx.has(row.exerciseId)) {
+        prevSessionIdByEx.set(row.exerciseId, firstPrevSession);
+      }
+      if (row.sessionId === firstPrevSession) {
+        prevVolumeByEx.set(row.exerciseId, (prevVolumeByEx.get(row.exerciseId) ?? 0) + w * reps);
+      }
+    }
+
+    let totalVolumeKg = 0;
+    let prescribedSets = 0;
+    let loggedSets = 0;
+
+    const exercises = ordered.map((meta, idx) => {
+      const exSets = (setsByExercise.get(meta.exerciseId) ?? []).sort((a, b) => a.setNumber - b.setNumber);
+      let volumeKg = 0;
+      let bestE1rmInSession = 0;
+      for (const s of exSets) {
+        if (!s.completed) continue;
+        loggedSets++;
+        if (s.isWarmup) continue;
+        const w = num(s.weightKg) ?? 0;
+        const reps = s.reps ?? 0;
+        volumeKg += w * reps;
+        const est = e1rm(w, reps);
+        if (est > bestE1rmInSession) bestE1rmInSession = est;
+      }
+      volumeKg = Math.round(volumeKg * 10) / 10;
+      totalVolumeKg += volumeKg;
+      if (meta.targetSets) prescribedSets += meta.targetSets;
+
+      const prevVolRaw = prevVolumeByEx.get(meta.exerciseId);
+      const previousVolumeKg = prevVolRaw !== undefined ? Math.round(prevVolRaw * 10) / 10 : null;
+      const volumeDeltaKg = previousVolumeKg !== null ? Math.round((volumeKg - previousVolumeKg) * 10) / 10 : null;
+      const prevBest = prevBestE1rmByEx.get(meta.exerciseId) ?? 0;
+      const isPb = bestE1rmInSession > 0 && prevBest > 0 && bestE1rmInSession > prevBest;
+
+      return {
+        letter: idx < 26 ? String.fromCharCode(65 + idx) : String(idx + 1),
+        ...meta,
+        volumeKg,
+        previousVolumeKg,
+        volumeDeltaKg,
+        isPb,
+        sets: exSets.map((s) => ({
+          id: s.id,
+          setNumber: s.setNumber,
+          reps: s.reps,
+          weightKg: num(s.weightKg),
+          rpe: num(s.rpe),
+          durationSec: s.durationSec,
+          distanceM: s.distanceM,
+          isWarmup: s.isWarmup,
+          completed: s.completed,
+          notes: s.notes,
+        })),
+      };
+    });
+
+    if (prescribedSets === 0) prescribedSets = Math.max(loggedSets, session.sets.length);
+
+    return {
+      ...session,
+      summary: {
+        totalVolumeKg: Math.round(totalVolumeKg * 10) / 10,
+        loggedSets,
+        prescribedSets,
+      },
+      exercises,
+    };
+  }
+
   async startSession(clientId: string, timezone: string, dto: StartSessionDto): Promise<SessionDetail> {
     const scheduledDate = dto.scheduledDate ? parseDateOnly(dto.scheduledDate) : todayIn(timezone);
     const assignment = await this.programs.activeAssignmentFor(clientId);
 
     let programDayId: string | null = null;
-    let title = dto.title ?? 'Custom workout';
+    let title = dto.title?.trim() || 'Custom workout';
 
     if (dto.programDayId) {
       const day = assignment?.program.days.find((d) => d.id === dto.programDayId);
       if (!day) throw new BadRequestException('That day is not part of your current program');
       programDayId = day.id;
       title = day.name;
-    } else if (!dto.title && assignment) {
+    } else if (!dto.title?.trim() && assignment) {
       const days = assignment.program.days;
       const idx = programDayIndexFor(
         {
@@ -170,24 +421,41 @@ export class WorkoutsService {
       }
     }
 
-    if (programDayId) {
-      // Resume rather than duplicate
-      const existing = await this.prisma.workoutSession.findFirst({
-        where: { clientId, scheduledDate, programDayId, status: { in: ['IN_PROGRESS', 'COMPLETED'] } },
+    return this.prisma.$transaction(async (tx) => {
+      if (programDayId) {
+        // Resume rather than duplicate
+        const existing = await tx.workoutSession.findFirst({
+          where: { clientId, scheduledDate, programDayId, status: { in: ['IN_PROGRESS', 'COMPLETED'] } },
+          include: sessionInclude,
+        });
+        if (existing) return existing;
+      } else {
+        // Resume an existing IN_PROGRESS custom session with the same title on this date
+        // rather than creating duplicates, while never reopening COMPLETED sessions.
+        const existingCustom = await tx.workoutSession.findFirst({
+          where: {
+            clientId,
+            scheduledDate,
+            programDayId: null,
+            status: 'IN_PROGRESS',
+            title: { equals: title, mode: 'insensitive' },
+          },
+          include: sessionInclude,
+          orderBy: { startedAt: 'desc' },
+        });
+        if (existingCustom) return existingCustom;
+      }
+
+      return tx.workoutSession.create({
+        data: {
+          clientId,
+          assignmentId: programDayId ? assignment?.id : null,
+          programDayId,
+          scheduledDate,
+          title,
+        },
         include: sessionInclude,
       });
-      if (existing) return existing;
-    }
-
-    return this.prisma.workoutSession.create({
-      data: {
-        clientId,
-        assignmentId: programDayId ? assignment?.id : null,
-        programDayId,
-        scheduledDate,
-        title,
-      },
-      include: sessionInclude,
     });
   }
 
@@ -241,20 +509,38 @@ export class WorkoutsService {
   async completeSession(sessionId: string, clientId: string, dto: CompleteSessionDto): Promise<SessionDetail> {
     const session = await this.getSession(sessionId, clientId);
     if (session.status === 'SKIPPED') throw new BadRequestException('Session was skipped');
+
+    const isAlreadyCompleted = session.status === 'COMPLETED';
     const completedAt = new Date();
-    const done = await this.prisma.workoutSession.update({
-      where: { id: sessionId },
-      data: {
-        status: 'COMPLETED',
-        completedAt,
-        durationSec: dto.durationSec ?? Math.round((completedAt.getTime() - session.startedAt.getTime()) / 1000),
-        rating: dto.rating,
-        notes: dto.notes,
-      },
-      include: sessionInclude,
+    const computedDurationSec = Math.round((completedAt.getTime() - session.startedAt.getTime()) / 1000);
+
+    const { done, firstCompletion } = await this.prisma.$transaction(async (tx) => {
+      const transitioned = isAlreadyCompleted
+        ? { count: 0 }
+        : await tx.workoutSession.updateMany({
+            where: { id: sessionId, status: 'IN_PROGRESS' },
+            data: { status: 'COMPLETED' },
+          });
+
+      const updated = await tx.workoutSession.update({
+        where: { id: sessionId },
+        data: {
+          status: 'COMPLETED',
+          ...(isAlreadyCompleted ? {} : { completedAt }),
+          ...(dto.durationSec !== undefined
+            ? { durationSec: dto.durationSec }
+            : isAlreadyCompleted
+              ? {}
+              : { durationSec: computedDurationSec }),
+          ...(dto.rating !== undefined ? { rating: dto.rating } : {}),
+          ...(dto.notes !== undefined ? { notes: dto.notes } : {}),
+        },
+        include: sessionInclude,
+      });
+      return { done: updated, firstCompletion: !isAlreadyCompleted && transitioned.count === 1 };
     });
     // Only the first completion notifies (finishing again just updates notes/rating).
-    if (session.status !== 'COMPLETED') {
+    if (firstCompletion) {
       const mins = done.durationSec ? Math.round(done.durationSec / 60) : null;
       await this.notifications.notifyCoachesAbout(clientId, (name) => ({
         type: 'workout_completed',
@@ -329,7 +615,7 @@ export class WorkoutsService {
       const w = s.weightKg?.toNumber() ?? 0;
       const r = s.reps ?? 0;
       if (w <= 0 || r <= 0) continue;
-      const e1rm = Math.round(w * (1 + r / 30) * 10) / 10; // Epley
+      const e1rm = r === 1 ? Math.round(w * 10) / 10 : Math.round(w * (1 + r / 30) * 10) / 10; // Epley
       if (!best || e1rm > best.estimated1Rm) {
         best = { weightKg: w, reps: r, date: toDateOnly(s.session.scheduledDate), estimated1Rm: e1rm };
       }
@@ -343,23 +629,29 @@ export class WorkoutsService {
     const result: Record<string, { date: string; sets: { setNumber: number; reps: number | null; weightKg: number | null }[] }> = {};
     if (exerciseIds.length === 0) return result;
 
-    const recent = await this.prisma.setLog.findMany({
-      where: { exerciseId: { in: exerciseIds }, isWarmup: false, session: { clientId, status: 'COMPLETED' } },
-      include: { session: { select: { id: true, scheduledDate: true } } },
-      orderBy: [{ session: { scheduledDate: 'desc' } }, { setNumber: 'asc' }],
-      take: exerciseIds.length * 30,
-    });
+    const perExercise = await Promise.all(
+      exerciseIds.map((exerciseId) =>
+        this.prisma.setLog.findMany({
+          where: { exerciseId, isWarmup: false, session: { clientId, status: 'COMPLETED' } },
+          include: { session: { select: { id: true, scheduledDate: true } } },
+          orderBy: [{ session: { scheduledDate: 'desc' } }, { setNumber: 'asc' }],
+          take: 30,
+        }),
+      ),
+    );
 
-    const latestSession: Record<string, string> = {};
-    for (const s of recent) {
-      latestSession[s.exerciseId] ??= s.session.id;
-      if (latestSession[s.exerciseId] !== s.session.id) continue;
-      result[s.exerciseId] ??= { date: toDateOnly(s.session.scheduledDate), sets: [] };
-      result[s.exerciseId].sets.push({
-        setNumber: s.setNumber,
-        reps: s.reps,
-        weightKg: s.weightKg?.toNumber() ?? null,
-      });
+    for (const recent of perExercise) {
+      let latestSessionId: string | undefined;
+      for (const s of recent) {
+        latestSessionId ??= s.session.id;
+        if (latestSessionId !== s.session.id) continue;
+        result[s.exerciseId] ??= { date: toDateOnly(s.session.scheduledDate), sets: [] };
+        result[s.exerciseId].sets.push({
+          setNumber: s.setNumber,
+          reps: s.reps,
+          weightKg: s.weightKg?.toNumber() ?? null,
+        });
+      }
     }
     return result;
   }

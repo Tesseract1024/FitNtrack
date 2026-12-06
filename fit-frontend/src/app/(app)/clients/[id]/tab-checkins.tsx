@@ -8,7 +8,7 @@ import { apiPage } from '@/lib/api';
 import { fmtDayYear } from '@/lib/format';
 import type { Submission } from '@/lib/types';
 
-export function CheckinsTab({ clientId }: { clientId: string }) {
+export function CheckinsTab({ clientId, readOnly = false }: { clientId: string; readOnly?: boolean }) {
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<string | null>(null);
   const q = useQuery({ queryKey: ['submissions', 'client', clientId, page], queryFn: () => apiPage<Submission>('admin/checkins/submissions', { clientId, page, pageSize: 15 }), placeholderData: (p) => p });
@@ -27,7 +27,7 @@ export function CheckinsTab({ clientId }: { clientId: string }) {
         </table>
       )}
       {q.data ? <Pager page={q.data.meta.page} totalPages={q.data.meta.totalPages} onPage={setPage} /> : null}
-      <SubmissionSheet id={open} onClose={() => setOpen(null)} />
+      <SubmissionSheet id={open} onClose={() => setOpen(null)} readOnly={readOnly} />
     </div>
   );
 }

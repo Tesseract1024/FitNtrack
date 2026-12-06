@@ -8,9 +8,12 @@ describe('date.util', () => {
     expect(toDateOnly(d)).toBe('2026-11-17');
   });
 
-  it('rejects malformed dates', () => {
+  it('rejects malformed and calendar-rollover dates', () => {
     expect(() => parseDateOnly('17/11/2026')).toThrow(BadRequestException);
     expect(() => parseDateOnly('2026-13-40')).toThrow(BadRequestException);
+    expect(() => parseDateOnly('2026-02-29')).toThrow(BadRequestException);
+    expect(() => parseDateOnly('2026-02-31')).toThrow(BadRequestException);
+    expect(() => parseDateOnly('2026-04-31')).toThrow(BadRequestException);
   });
 
   it('computes today in a timezone', () => {

@@ -1,18 +1,67 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { MuscleGroup } from '@prisma/client';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsEnum,
+  IsIn,
+  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUrl,
+  Max,
   MaxLength,
+  Min,
+  ValidateNested,
 } from 'class-validator';
 import { PaginationQueryDto } from '@/common/dto/pagination.dto';
+import { EXERCISE_FILE_TYPES, MAX_EXERCISE_FILE_BYTES } from '@/common/utils/exercise-file.util';
+
+/** Step 1 of attaching a file: ask for a signed upload link. */
+export class RequestExerciseFileUploadDto {
+  @ApiProperty({ example: 'Hip mobility routine.pdf' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  fileName!: string;
+
+  @ApiProperty({ enum: Object.keys(EXERCISE_FILE_TYPES), example: 'application/pdf' })
+  @IsIn(Object.keys(EXERCISE_FILE_TYPES), { message: 'Only PDF, Excel (.xlsx, .xls) and CSV files can be attached' })
+  mimeType!: string;
+
+  @ApiProperty({ example: 482133, description: `Bytes, at most ${MAX_EXERCISE_FILE_BYTES}` })
+  @IsInt()
+  @Min(1)
+  @Max(MAX_EXERCISE_FILE_BYTES, { message: 'Files can be up to 15 MB' })
+  sizeBytes!: number;
+}
+
+/** Step 3: the uploaded file, sent with create/update. */
+export class ExerciseAttachmentDto {
+  @ApiProperty({ example: 'library/0b8c...-....pdf', description: 'path returned by the upload request' })
+  @IsString()
+  @MaxLength(200)
+  path!: string;
+
+  @ApiProperty({ example: 'Hip mobility routine.pdf' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  name!: string;
+
+  @ApiProperty({ enum: Object.keys(EXERCISE_FILE_TYPES) })
+  @IsIn(Object.keys(EXERCISE_FILE_TYPES))
+  mimeType!: string;
+
+  @ApiProperty()
+  @IsInt()
+  @Min(1)
+  @Max(MAX_EXERCISE_FILE_BYTES)
+  sizeBytes!: number;
+}
 
 export class CreateExerciseDto {
   @ApiProperty({ example: 'Barbell back squat' })
@@ -68,6 +117,16 @@ export class CreateExerciseDto {
   @IsString({ each: true })
   @MaxLength(30, { each: true })
   tags?: string[];
+
+  @ApiPropertyOptional({
+    type: ExerciseAttachmentDto,
+    nullable: true,
+    description: 'A workout guide file uploaded first via POST /admin/exercises/file-upload-url. On update, null removes it.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ExerciseAttachmentDto)
+  attachment?: ExerciseAttachmentDto | null;
 }
 
 export class UpdateExerciseDto extends PartialType(CreateExerciseDto) {}

@@ -153,6 +153,96 @@ export interface Flag {
   text: string;
 }
 
+export interface WeightPlateauResult {
+  status: 'plateau' | 'regression';
+  deltaTowardGoalKg: number;
+  spanDays: number;
+}
+
+export interface StrengthStagnationResult {
+  exerciseId: string;
+  name: string;
+  latestE1rm: number;
+  previousBestE1rm: number;
+  exposures: number;
+}
+
+const isoDaysBetween = (fromIso: string, toIso: string): number =>
+  Math.round((new Date(`${toIso}T00:00:00Z`).getTime() - new Date(`${fromIso}T00:00:00Z`).getTime()) / 86_400_000);
+
+/**
+ * Detects weight plateau (< 0.2 kg progress over 21+ days) or regression
+ * (> 0.5 kg away from goal) when a client has >= 3 weight readings.
+ */
+export function detectWeightPlateau(
+  points: { date: string; value: number }[],
+  startingKg: number | null,
+  goalKg: number | null,
+): WeightPlateauResult | null {
+  if (goalKg === null || !Number.isFinite(goalKg) || points.length < 3) return null;
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (!Number.isFinite(first.value) || !Number.isFinite(last.value)) return null;
+  const spanDays = isoDaysBetween(first.date, last.date);
+  if (spanDays < 21) return null;
+
+  const baseline = startingKg !== null && Number.isFinite(startingKg) ? startingKg : first.value;
+  if (goalKg === baseline) return null;
+
+  const losing = goalKg < baseline;
+  // Goal already achieved or exceeded: maintaining at/beyond target is not a plateau.
+  if (losing ? last.value <= goalKg : last.value >= goalKg) return null;
+
+  const towardGoal = Math.round((losing ? first.value - last.value : last.value - first.value) * 10) / 10;
+  if (towardGoal < -0.5) return { status: 'regression', deltaTowardGoalKg: towardGoal, spanDays };
+  if (towardGoal < 0.2) return { status: 'plateau', deltaTowardGoalKg: towardGoal, spanDays };
+  return null;
+}
+
+/**
+ * Detects lifts with >= 3 distinct session exposures where the latest Epley
+ * e1RM has stalled or declined relative to the prior 2+ exposures.
+ */
+export function detectStrengthStagnation(
+  sessions: {
+    date: string;
+    sets: { exerciseId: string; name: string; weightKg: number; reps: number }[];
+  }[],
+): StrengthStagnationResult[] {
+  const byEx = new Map<string, { name: string; byDate: Map<string, number> }>();
+  for (const s of sessions) {
+    for (const st of s.sets) {
+      const est = e1rm(st.weightKg, st.reps);
+      if (est <= 0) continue;
+      const entry = byEx.get(st.exerciseId) ?? { name: st.name, byDate: new Map<string, number>() };
+      const cur = entry.byDate.get(s.date) ?? 0;
+      if (est > cur) entry.byDate.set(s.date, est);
+      byEx.set(st.exerciseId, entry);
+    }
+  }
+
+  const stalled: StrengthStagnationResult[] = [];
+  for (const [exerciseId, info] of byEx.entries()) {
+    const ordered = [...info.byDate.entries()].sort(([a], [b]) => a.localeCompare(b));
+    if (ordered.length < 3) continue;
+    const values = ordered.map(([, v]) => v);
+    const latest = values[values.length - 1];
+    const prev1 = values[values.length - 2];
+    const prev2 = values[values.length - 3];
+    const previousBest = Math.max(...values.slice(0, -1));
+    if ((latest <= prev1 && prev1 <= prev2) || (latest < previousBest && latest <= prev1)) {
+      stalled.push({
+        exerciseId,
+        name: info.name,
+        latestE1rm: latest,
+        previousBestE1rm: previousBest,
+        exposures: ordered.length,
+      });
+    }
+  }
+  return stalled.sort((a, b) => b.exposures - a.exposures);
+}
+
 export interface FlagInput {
   daysSinceActivity: number | null;
   missedLast7: number;
@@ -164,6 +254,9 @@ export interface FlagInput {
   prCount: number;
   weightTowardGoalKg: number | null;
   rangeDays: number;
+  weightPlateau?: WeightPlateauResult | null;
+  stalledLifts?: StrengthStagnationResult[];
+  recurringPainCount?: number;
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -177,10 +270,23 @@ export function trackerFlags(f: FlagInput): Flag[] {
   if (f.daysSinceActivity === null) red.push({ tone: 'red', text: 'Hasn’t logged anything yet' });
   else if (f.daysSinceActivity >= 3) red.push({ tone: 'red', text: `No activity for ${f.daysSinceActivity} days` });
   if (f.missedLast7 >= 2) red.push({ tone: 'red', text: `Missed ${plural(f.missedLast7, 'planned workout')} in the last 7 days` });
+  if (f.weightPlateau?.status === 'regression') {
+    red.push({ tone: 'red', text: `Weight moving away from goal (${f.weightPlateau.deltaTowardGoalKg} kg over ${f.weightPlateau.spanDays}d)` });
+  }
+  if ((f.recurringPainCount ?? 0) >= 2) {
+    red.push({ tone: 'red', text: `${f.recurringPainCount} pain reports in the last 30 days` });
+  }
 
   if (!f.hasProgram) yellow.push({ tone: 'yellow', text: 'No program assigned' });
   else if (f.programEndsInDays !== null && f.programEndsInDays >= 0 && f.programEndsInDays <= 7) {
     yellow.push({ tone: 'yellow', text: f.programEndsInDays === 0 ? 'Program ends today' : `Program ends in ${plural(f.programEndsInDays, 'day')}` });
+  }
+  if (f.weightPlateau?.status === 'plateau') {
+    yellow.push({ tone: 'yellow', text: `Weight plateaued (${f.weightPlateau.deltaTowardGoalKg >= 0 ? '+' : ''}${f.weightPlateau.deltaTowardGoalKg} kg over ${f.weightPlateau.spanDays}d)` });
+  }
+  if (f.stalledLifts && f.stalledLifts.length > 0) {
+    const names = f.stalledLifts.slice(0, 2).map((l) => l.name).join(', ');
+    yellow.push({ tone: 'yellow', text: `Strength stalled on ${names}` });
   }
   if (f.unreviewedCheckins > 0) yellow.push({ tone: 'yellow', text: `${plural(f.unreviewedCheckins, 'check-in')} waiting for your review` });
   if (f.unreadMessages > 0) yellow.push({ tone: 'yellow', text: `${plural(f.unreadMessages, 'unread message')}` });

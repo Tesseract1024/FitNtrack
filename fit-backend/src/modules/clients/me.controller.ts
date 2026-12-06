@@ -41,9 +41,9 @@ export class MeController {
   @ApiOperation({
     summary: 'Delete my account (clients only)',
     description:
-      'Confirm with the current password. The account is removed exactly like the admin Remove action: ' +
+      'Confirm by typing DELETE. The account is removed exactly like the admin Remove action: ' +
       'signed out everywhere, cannot sign in, username released. Nothing is erased: the coach can restore ' +
-      'the client, with their history, by adding them again with the same email.',
+      'the client, with their history, from Deleted Accounts.',
   })
   @ResponseMessage('Your account has been deleted')
   async deleteMyAccount(
@@ -51,7 +51,7 @@ export class MeController {
     @Body() dto: DeleteMyAccountDto,
     @RequestMetadata() meta: RequestMeta,
   ) {
-    await this.clients.deleteMyAccount(user, dto.password, meta);
+    await this.clients.deleteMyAccount(user, dto.confirmation, meta);
     return null;
   }
 }

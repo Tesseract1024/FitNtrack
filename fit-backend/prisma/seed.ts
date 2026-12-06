@@ -1,6 +1,6 @@
 /* eslint-disable no-console */
 /**
- * Seeds the single ADMIN (owner) account and a default daily check-in
+ * Seeds the single ADMIN (owner) account and a default monthly check-in
  * template. Safe to run repeatedly: it never overwrites an existing admin
  * password and never duplicates the default template.
  *
@@ -47,22 +47,23 @@ async function seedDefaultCheckin(): Promise<void> {
 
   await prisma.checkinTemplate.create({
     data: {
-      name: 'Daily check-in',
-      description: 'Quick daily accountability check-in.',
-      frequency: CheckinFrequency.DAILY,
+      name: 'Monthly check-in',
+      description: 'Monthly progress review and accountability check-in.',
+      frequency: CheckinFrequency.MONTHLY,
+      dueDayOfMonth: 1,
       isDefault: true,
       questions: {
         create: [
-          { sortOrder: 1, label: 'Did you complete today\'s workout?', type: QuestionType.BOOLEAN },
-          { sortOrder: 2, label: 'Energy level', type: QuestionType.SCALE, isMetric: true },
-          { sortOrder: 3, label: 'Sleep quality', type: QuestionType.SCALE, isMetric: true },
-          { sortOrder: 4, label: 'Hunger / cravings', type: QuestionType.SCALE, isMetric: true, isRequired: false },
-          { sortOrder: 5, label: 'Anything you want your coach to know?', type: QuestionType.TEXT, isRequired: false },
+          { sortOrder: 1, label: 'Did you stay consistent with your workouts this month?', type: QuestionType.BOOLEAN },
+          { sortOrder: 2, label: 'Overall energy level this month', type: QuestionType.SCALE, isMetric: true },
+          { sortOrder: 3, label: 'Average sleep quality', type: QuestionType.SCALE, isMetric: true },
+          { sortOrder: 4, label: 'How satisfied are you with your progress?', type: QuestionType.SCALE, isMetric: true, isRequired: false },
+          { sortOrder: 5, label: 'Biggest wins & anything your coach should focus on next month', type: QuestionType.TEXT, isRequired: false },
         ],
       },
     },
   });
-  console.log('Created default daily check-in template.');
+  console.log('Created default monthly check-in template.');
 }
 
 async function main(): Promise<void> {

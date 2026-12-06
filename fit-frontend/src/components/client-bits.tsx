@@ -8,7 +8,7 @@ export const statusLabel = (s: UserStatus) => (s === 'ACTIVE' ? 'Active' : s ===
 
 /** Same rule as the backend: 3-30 of a-z 0-9 . _ - , starts with a letter or number, has a letter. */
 /** Starting password = username + this. Must match DEFAULT_PASSWORD_SUFFIX in the backend. */
-export const DEFAULT_PASSWORD_SUFFIX = ')(713)(';
+export const DEFAULT_PASSWORD_SUFFIX = '#713';
 export const defaultPassword = (username: string) => `${username}${DEFAULT_PASSWORD_SUFFIX}`;
 
 export const USERNAME_RULE = /^[a-z0-9][a-z0-9._-]{2,29}$/;
@@ -28,11 +28,13 @@ export const suggestUsername = (fullName: string): string =>
 export function LoginDetailsPanel({ login, name, intro }: { login: LoginDetails; name: string; intro: string }) {
   const [copied, setCopied] = useState(false);
   const first = name.split(' ')[0];
+  const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : '';
   const msg =
     `Hi ${first}, here is your Fit N Track login.\n` +
+    (loginUrl ? `Open in Safari / Browser: ${loginUrl}\n` : '') +
     `Username: ${login.username}\n` +
     `Password: ${login.password}\n` +
-    'You can change your username and password from your profile in the app.';
+    'You can add Fit N Track to your iPhone Home Screen and change your username or password after signing in.';
   return (
     <div className="space-y-4">
       <p className="text-sm">{intro}</p>
