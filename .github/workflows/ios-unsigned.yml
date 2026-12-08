@@ -1,0 +1,56 @@
+name: Build Unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      dart_defines:
+        description: Optional --dart-define flags (e.g. --dart-define=API_URL=https://api.example.com)
+        required: false
+        default: ''
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - 'fit-app/**'
+      - '.github/workflows/ios-unsigned.yml'
+
+jobs:
+  build-ios-unsigned:
+    name: Build unsigned .ipa (macOS)
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: fit-app
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Build unsigned iOS release
+        run: |
+          flutter build ios --release --no-codesign ${{ github.event.inputs.dart_defines }}
+
+      - name: Package Runner.app into unsigned IPA
+        run: |
+          rm -rf build/ipa-staging
+          mkdir -p build/ipa-staging/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa-staging/Payload/
+          cd build/ipa-staging
+          zip -qry ../fitntrack-unsigned.ipa Payload
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fitntrack-unsigned-ipa
+          path: fit-app/build/fitntrack-unsigned.ipa
+          retention-days: 14
