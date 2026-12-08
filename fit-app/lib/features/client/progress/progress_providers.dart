@@ -25,6 +25,20 @@ final dailyLogsProvider =
   return jlist(r.data).map(DailyLog.fromJson).toList();
 });
 
+final weeklyLogProvider =
+    FutureProvider.autoDispose<({String weekStart, String weekEnd, DailyLog? log})>(
+        (ref) async {
+  ref.watch(sessionProvider.select((s) => s.user?.id));
+  final r = await ref.watch(apiProvider).get('/me/weekly-log');
+  final map = jmap(r.data) ?? const {};
+  final rawLog = jmap(map['log']);
+  return (
+    weekStart: js(map['weekStart']) ?? '',
+    weekEnd: js(map['weekEnd']) ?? '',
+    log: rawLog == null ? null : DailyLog.fromJson(rawLog),
+  );
+});
+
 final progressPhotosProvider =
     FutureProvider.autoDispose<List<ProgressPhoto>>((ref) async {
   ref.watch(sessionProvider.select((s) => s.user?.id));

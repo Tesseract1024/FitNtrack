@@ -57,6 +57,20 @@ export class MeTrackingController {
     return null;
   }
 
+  // weekly log
+  @Get('weekly-log')
+  @ApiOperation({ summary: 'My current-week activity log (Monday-Sunday)' })
+  weeklyLog(@CurrentUser() user: AuthenticatedUser) {
+    return this.tracking.getWeeklyLog(user.id, user.timezone);
+  }
+
+  @Put('weekly-log')
+  @ApiOperation({ summary: 'Create or update the weekly activity log for the current week' })
+  @ResponseMessage('Weekly log saved')
+  upsertWeeklyLog(@CurrentUser() user: AuthenticatedUser, @Body() dto: UpsertDailyLogDto) {
+    return this.tracking.upsertWeeklyLog(user.id, user.timezone, dto);
+  }
+
   // measurements
   @Get('measurements')
   measurements(@CurrentUser() user: AuthenticatedUser, @Query() q: DateRangeQueryDto) {

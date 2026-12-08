@@ -3,7 +3,7 @@
 import clsx from 'clsx';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { LineChart } from '@/components/chart';
+import { BarChart } from '@/components/chart';
 import { Chip } from '@/components/ui';
 import { fmtDay, relativeTime, titleCase } from '@/lib/format';
 import type { Metrics, Tracker } from './types';
@@ -96,7 +96,7 @@ export function WeightPanel({ t }: { t: Tracker }) {
   const hasGoal = w.goalKg !== null && w.startingKg !== null;
   return (
     <Panel title="Weight" note={w.changeInRangeKg !== null ? `${w.changeInRangeKg > 0 ? '+' : ''}${w.changeInRangeKg} kg over these ${t.range.days} days` : 'Readings from daily logs and measurements'}>
-      <LineChart points={w.points} unit="kg" goal={w.goalKg} height={210} emptyText={`No weight logged in the last ${t.range.days} days`} />
+      <BarChart points={w.points} unit="kg" goal={w.goalKg} height={210} emptyText={`No weight logged in the last ${t.range.days} days`} />
       {hasGoal ? (
         <div className="mt-4">
           <div className="flex items-baseline justify-between text-[0.82rem]">
@@ -394,6 +394,69 @@ export function UpNext({ t }: { t: Tracker }) {
           <p className="muted text-sm">No program assigned.</p>
           <Link href={`/clients/${t.client.id}?tab=training`} className="btn btn-primary btn-sm mt-3">Assign a program</Link>
         </div>
+      )}
+    </Panel>
+  );
+}
+
+export function CompletedWorkoutsPanel({
+  t,
+  onOpenSession,
+}: {
+  t: Tracker;
+  onOpenSession: (sessionId: string) => void;
+}) {
+  const completed = t.days
+    .filter((d) => d.session?.status === 'COMPLETED')
+    .slice()
+    .reverse();
+
+  return (
+    <Panel
+      title="Completed workouts"
+      note={completed.length ? `${completed.length} ${completed.length === 1 ? 'session' : 'sessions'} in the last ${t.range.days} days (click for full set breakdown)` : undefined}
+    >
+      {completed.length === 0 ? (
+        <p className="faint py-8 text-center text-sm">No completed workouts in this window.</p>
+      ) : (
+        <ul className="divide-y divide-rule">
+          {completed.slice(0, 12).map((d) => {
+            const s = d.session!;
+            const mins = s.durationSec ? Math.round(s.durationSec / 60) : null;
+            return (
+              <li key={s.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpenSession(s.id)}
+                  className="flex w-full items-center justify-between gap-3 py-2.5 text-left hover:bg-paper"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-ink">{s.title}</p>
+                    <p className="faint text-[0.78rem]">
+                      {[
+                        fmtDay(d.date),
+                        mins ? `${mins} min` : null,
+                        `${s.sets} ${s.sets === 1 ? 'set' : 'sets'}`,
+                        s.rating ? `${s.rating}/5` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  </div>
+                  <div className="flex flex-none items-center gap-3 text-right">
+                    <div>
+                      <p className="font-bold text-ink" style={{ fontStretch: '85%' }}>
+                        {s.volumeKg > 0 ? `${s.volumeKg.toLocaleString('en-IN')} kg` : 'Done'}
+                      </p>
+                      <p className="faint text-[0.72rem]">{s.volumeKg > 0 ? 'lifted' : 'bodyweight'}</p>
+                    </div>
+                    <span className="text-xs font-semibold text-blue">Breakdown →</span>
+                  </div>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </Panel>
   );

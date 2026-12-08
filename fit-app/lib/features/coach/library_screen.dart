@@ -376,6 +376,7 @@ class _ExerciseState extends ConsumerState<_ExerciseSheet> {
       TextEditingController(text: widget.exercise?.description ?? '');
   late String _muscle = widget.exercise?.muscleGroup ?? 'CHEST';
   bool _busy = false;
+  bool _playingPreview = false;
   String? _error;
 
   @override
@@ -512,20 +513,98 @@ class _ExerciseState extends ConsumerState<_ExerciseSheet> {
                     labelText: 'YouTube link (optional)',
                     helperText: 'Clients see the demo inside their workout.'),
               ),
-              if (editing && (widget.exercise!.videoUrl ?? '').isNotEmpty)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: () => playDemo(
-                      context,
-                      title: widget.exercise!.name,
-                      videoId: widget.exercise!.youtubeVideoId,
-                      url: widget.exercise!.videoUrl,
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _video,
+                builder: (_, val, __) {
+                  final raw = val.text.trim();
+                  if (raw.isEmpty) return const SizedBox.shrink();
+                  final ytId = youtubeId(url: raw);
+                  if (ytId == null) {
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        'Enter a valid YouTube, Shorts, or youtu.be link to preview.',
+                        style: AppText.caption.copyWith(color: p.dueText),
+                      ),
+                    );
+                  }
+                  final thumbUrl = 'https://img.youtube.com/vi/$ytId/hqdefault.jpg';
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.control),
+                      child: AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: _playingPreview
+                            ? InlineDemoPlayer(videoId: ytId)
+                            : InkWell(
+                                onTap: () =>
+                                    setState(() => _playingPreview = true),
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    Image.network(
+                                      thumbUrl,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => Container(
+                                        color: p.surfaceHigh,
+                                        child: Icon(Icons.ondemand_video_rounded,
+                                            size: 40, color: p.muted),
+                                      ),
+                                    ),
+                                    Container(
+                                      color: Colors.black.withValues(alpha: 0.25),
+                                    ),
+                                    Center(
+                                      child: Container(
+                                        width: 52,
+                                        height: 52,
+                                        decoration: BoxDecoration(
+                                          color: Colors.black
+                                              .withValues(alpha: 0.72),
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                              color: Colors.white
+                                                  .withValues(alpha: 0.8),
+                                              width: 1.5),
+                                        ),
+                                        child: const Icon(
+                                          Icons.play_arrow_rounded,
+                                          color: Colors.white,
+                                          size: 30,
+                                        ),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      left: 10,
+                                      bottom: 10,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: Colors.black
+                                              .withValues(alpha: 0.7),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          'Tap to play inline',
+                                          style: AppText.caption.copyWith(
+                                            color: Colors.white,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                      ),
                     ),
-                    icon: const Icon(Icons.play_circle_outline_rounded),
-                    label: const Text('Watch the demo'),
-                  ),
-                ),
+                  );
+                },
+              ),
               const SizedBox(height: 12),
               TextField(
                 controller: _description,

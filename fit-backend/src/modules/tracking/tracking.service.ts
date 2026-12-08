@@ -43,6 +43,56 @@ export class TrackingService {
     if (!count) throw new NotFoundException('No log for that date');
   }
 
+  private currentWeekBounds(timezone: string) {
+    const today = todayIn(timezone);
+    const dow = today.getUTCDay();
+    const diffToMon = dow === 0 ? -6 : 1 - dow;
+    const weekStart = new Date(today.getTime() + diffToMon * 86_400_000);
+    const weekEnd = new Date(weekStart.getTime() + 6 * 86_400_000);
+    return {
+      today,
+      weekStart,
+      weekEnd,
+      weekStartIso: weekStart.toISOString().slice(0, 10),
+      weekEndIso: weekEnd.toISOString().slice(0, 10),
+    };
+  }
+
+  async getWeeklyLog(clientId: string, timezone: string) {
+    const { weekStart, weekEnd, weekStartIso, weekEndIso } = this.currentWeekBounds(timezone);
+    const logs = await this.prisma.dailyLog.findMany({
+      where: { clientId, logDate: { gte: weekStart, lte: weekEnd } },
+      orderBy: { logDate: 'desc' },
+      take: 1,
+    });
+    return {
+      weekStart: weekStartIso,
+      weekEnd: weekEndIso,
+      log: logs[0] ?? null,
+    };
+  }
+
+  async upsertWeeklyLog(clientId: string, timezone: string, dto: UpsertDailyLogDto) {
+    const { today, weekStart, weekEnd, weekStartIso, weekEndIso } = this.currentWeekBounds(timezone);
+    const existing = await this.prisma.dailyLog.findFirst({
+      where: { clientId, logDate: { gte: weekStart, lte: weekEnd } },
+      orderBy: { logDate: 'desc' },
+      select: { logDate: true },
+    });
+    const targetDate = existing?.logDate ?? today;
+    const { logDate: _ignored, ...data } = dto;
+    const saved = await this.prisma.dailyLog.upsert({
+      where: { clientId_logDate: { clientId, logDate: targetDate } },
+      create: { clientId, logDate: targetDate, ...data },
+      update: data,
+    });
+    return {
+      weekStart: weekStartIso,
+      weekEnd: weekEndIso,
+      log: saved,
+    };
+  }
+
   // ------------------------------------------------------- measurements ---
 
   async createMeasurement(clientId: string, dto: CreateMeasurementDto) {

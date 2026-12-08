@@ -167,7 +167,21 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               aria-expanded={mobileOpen || desktopOpen}
               className="absolute right-0 top-0 flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-neutral-300 transition-colors hover:bg-white/10 hover:text-white"
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <span className={clsx(mobileOpen ? 'hidden' : 'flex', desktopOpen ? 'lg:hidden' : 'lg:flex', 'items-center justify-center')}>
+                <BrandMark />
+              </span>
+              <svg
+                className={clsx(mobileOpen ? 'block' : 'hidden', desktopOpen ? 'lg:block' : 'lg:hidden')}
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
                 <line x1="3" y1="6" x2="21" y2="6" />
                 <line x1="3" y1="12" x2="21" y2="12" />
                 <line x1="3" y1="18" x2="21" y2="18" />

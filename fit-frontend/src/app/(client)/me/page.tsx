@@ -65,16 +65,32 @@ export default function ClientHomePage() {
     queryKey: ['me-daily-logs', today],
     queryFn: () => get<DailyLog[]>('me/daily-logs', { from: addDaysISO(today, -6), to: today }),
   });
+  const weeklyLogQ = useQuery({
+    queryKey: ['me-weekly-log'],
+    queryFn: () => get<{ weekStart: string; weekEnd: string; log: DailyLog | null }>('me/weekly-log'),
+  });
   const due = useQuery({ queryKey: ['me-checkins-due'], queryFn: () => get<DueCheckin[]>('me/checkins/due') });
   const weight = useQuery({
     queryKey: ['me-weight-trend', 90],
     queryFn: () => get<ClientWeightTrend>('me/progress/weight', { from: addDaysISO(today, -90), to: today }),
   });
 
+  const { weekStart, weekEnd } = useMemo(() => {
+    if (weeklyLogQ.data?.weekStart && weeklyLogQ.data?.weekEnd) {
+      return { weekStart: weeklyLogQ.data.weekStart, weekEnd: weeklyLogQ.data.weekEnd };
+    }
+    const d = new Date(`${today}T00:00:00`);
+    const day = d.getDay();
+    const diffToMon = day === 0 ? -6 : 1 - day;
+    const start = addDaysISO(today, diffToMon);
+    return { weekStart: start, weekEnd: addDaysISO(start, 6) };
+  }, [today, weeklyLogQ.data]);
+
+  const weeklyLog = weeklyLogQ.data?.log ?? null;
   const todayLog = useMemo(() => (logs.data ?? []).find((l) => l.logDate.slice(0, 10) === today) ?? null, [logs.data, today]);
   const [waterGoal] = useState(3.0);
 
-  // Daily log quick form state
+  // Weekly log quick form state
   const [weightKg, setWeightKg] = useState('');
   const [steps, setSteps] = useState('');
   const [sleepHours, setSleepHours] = useState('');
@@ -85,15 +101,16 @@ export default function ClientHomePage() {
   const [notes, setNotes] = useState('');
 
   useEffect(() => {
-    setWeightKg(todayLog?.weightKg != null ? String(todayLog.weightKg) : '');
-    setSteps(todayLog?.steps != null ? String(todayLog.steps) : '');
-    setSleepHours(todayLog?.sleepHours != null ? String(todayLog.sleepHours) : '');
-    setActiveMinutes(todayLog?.activeMinutes != null ? String(todayLog.activeMinutes) : '');
-    setEnergy(todayLog?.energyLevel ?? null);
-    setMood(todayLog?.moodLevel ?? null);
-    setSoreness(todayLog?.sorenessLevel ?? null);
-    setNotes(todayLog?.notes ?? '');
-  }, [todayLog]);
+    const src = weeklyLog;
+    setWeightKg(src?.weightKg != null ? String(src.weightKg) : '');
+    setSteps(src?.steps != null ? String(src.steps) : '');
+    setSleepHours(src?.sleepHours != null ? String(src.sleepHours) : '');
+    setActiveMinutes(src?.activeMinutes != null ? String(src.activeMinutes) : '');
+    setEnergy(src?.energyLevel ?? null);
+    setMood(src?.moodLevel ?? null);
+    setSoreness(src?.sorenessLevel ?? null);
+    setNotes(src?.notes ?? '');
+  }, [weeklyLog]);
 
   const waterMut = useMutation({
     mutationFn: (nextLiters: number) => put<DailyLog>('me/daily-logs', { logDate: today, waterLiters: nextLiters }),
@@ -105,8 +122,7 @@ export default function ClientHomePage() {
 
   const saveLogMut = useMutation({
     mutationFn: () =>
-      put<DailyLog>('me/daily-logs', {
-        logDate: today,
+      put<{ weekStart: string; weekEnd: string; log: DailyLog }>('me/weekly-log', {
         weightKg: weightKg.trim() !== '' ? Number(weightKg) : null,
         steps: steps.trim() !== '' ? Number(steps) : null,
         sleepHours: sleepHours.trim() !== '' ? Number(sleepHours) : null,
@@ -117,7 +133,8 @@ export default function ClientHomePage() {
         notes: notes.trim() !== '' ? notes.trim() : null,
       }),
     onSuccess: () => {
-      toast.ok('Daily log saved');
+      toast.ok('Weekly log saved');
+      qc.invalidateQueries({ queryKey: ['me-weekly-log'] });
       qc.invalidateQueries({ queryKey: ['me-daily-logs'] });
       qc.invalidateQueries({ queryKey: ['me-weight-trend'] });
       qc.invalidateQueries({ queryKey: ['me-metrics'] });
@@ -135,6 +152,21 @@ export default function ClientHomePage() {
 
   const streak = useMemo(() => computeStreak(schedule.data ?? [], today), [schedule.data, today]);
   const weekStrip = useMemo(() => (schedule.data ?? []).filter((e) => e.date >= addDaysISO(today, -3) && e.date <= addDaysISO(today, 3)), [schedule.data, today]);
+  const weekStats = useMemo(() => {
+    let completed = 0;
+    let skipped = 0;
+    let plannedWorkouts = 0;
+    for (const e of weekStrip) {
+      if (e.session?.status === 'COMPLETED') completed++;
+      else if (e.session?.status === 'SKIPPED') skipped++;
+      if ((e.programDay && !e.programDay.isRestDay) || e.session?.status === 'COMPLETED') {
+        plannedWorkouts++;
+      }
+    }
+    const remaining = Math.max(0, plannedWorkouts - completed - skipped);
+    const pct = plannedWorkouts > 0 ? Math.min(100, Math.round((completed / plannedWorkouts) * 100)) : 0;
+    return { completed, skipped, plannedWorkouts, remaining, pct };
+  }, [weekStrip]);
   const pendingDue = (due.data ?? []).filter((d) => !d.submission);
 
   const w = workout.data;
@@ -267,65 +299,153 @@ export default function ClientHomePage() {
             )}
           </section>
 
-          {/* 7-Day Schedule Strip */}
+          {/* 7-Day Schedule Strip + Visual Weekly Progress Indicator */}
           <section aria-labelledby="week-strip">
             <div className="mb-3 flex items-center justify-between">
               <h2 id="week-strip" className="section-title">Your Week</h2>
               <Link href="/me/workouts" className="btn btn-text text-xs">Full schedule →</Link>
             </div>
-            <div className="panel grid grid-cols-2 divide-y divide-rule sm:grid-cols-7 sm:divide-x sm:divide-y-0">
-              {weekStrip.map((entry) => {
-                const badge = dayBadge(entry, today);
-                const isToday = entry.date === today;
-                return (
-                  <div key={entry.date} className={clsx('p-3.5 text-center', isToday && 'bg-blue-tint/50')}>
-                    <p className={clsx('text-xs font-bold uppercase', isToday ? 'text-blue-deep' : 'text-ink-3')}>
-                      {fmtDay(entry.date)}
-                    </p>
-                    <div className="my-2 flex justify-center">
-                      <Plate tone={badge.tone} className="!h-4" />
-                    </div>
-                    <p className="truncate text-xs font-semibold text-ink">
-                      {entry.programDay ? entry.programDay.name : 'Off'}
-                    </p>
-                    <p className="mt-0.5 text-[0.72rem] font-medium text-ink-3">{badge.label}</p>
+            <div className="panel overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-rule bg-surface-2/40 px-4 py-3.5">
+                <div className="flex items-center gap-3.5">
+                  {/* Circular SVG progress ring */}
+                  <div className="relative flex h-11 w-11 shrink-0 items-center justify-center">
+                    <svg className="h-11 w-11 -rotate-90" viewBox="0 0 44 44" aria-hidden="true">
+                      <circle
+                        cx="22"
+                        cy="22"
+                        r="18"
+                        fill="none"
+                        stroke="var(--color-rule-strong)"
+                        strokeWidth="4"
+                      />
+                      <circle
+                        cx="22"
+                        cy="22"
+                        r="18"
+                        fill="none"
+                        stroke={weekStats.pct >= 100 ? 'var(--color-green)' : 'var(--color-blue)'}
+                        strokeWidth="4"
+                        strokeLinecap="round"
+                        strokeDasharray={113.1}
+                        strokeDashoffset={113.1 - (113.1 * weekStats.pct) / 100}
+                      />
+                    </svg>
+                    <span className="absolute text-[0.68rem] font-extrabold text-ink">{weekStats.pct}%</span>
                   </div>
-                );
-              })}
+                  <div>
+                    <p className="text-sm font-bold text-ink">1-Week Workout Progress</p>
+                    <p className="muted text-xs">
+                      {weekStats.plannedWorkouts > 0
+                        ? `${weekStats.completed} of ${weekStats.plannedWorkouts} workouts completed`
+                        : `${weekStats.completed} workouts completed this week`}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-[0.72rem] font-semibold">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-surface px-2.5 py-1 text-ink-2">
+                    <span className="h-2 w-2 rounded-full bg-green" />
+                    {weekStats.completed} Done
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-surface px-2.5 py-1 text-ink-2">
+                    <span className="h-2 w-2 rounded-full bg-blue" />
+                    {weekStats.remaining} Planned
+                  </span>
+                  {weekStats.skipped > 0 ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-surface px-2.5 py-1 text-red">
+                      <span className="h-2 w-2 rounded-full bg-red" />
+                      {weekStats.skipped} Skipped
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 divide-y divide-rule sm:grid-cols-7 sm:divide-x sm:divide-y-0">
+                {weekStrip.map((entry) => {
+                  const badge = dayBadge(entry, today);
+                  const isToday = entry.date === today;
+                  const isDone = entry.session?.status === 'COMPLETED';
+                  const isSkipped = entry.session?.status === 'SKIPPED';
+                  const isWorkout = Boolean(entry.programDay && !entry.programDay.isRestDay);
+                  const barClass = isDone
+                    ? 'bg-green'
+                    : isSkipped
+                      ? 'bg-red/80'
+                      : isToday && isWorkout
+                        ? 'bg-blue'
+                        : isWorkout
+                          ? 'bg-blue/35'
+                          : isToday
+                            ? 'bg-blue/25'
+                            : 'bg-rule-strong';
+                  return (
+                    <Link
+                      key={entry.date}
+                      href="/me/workouts"
+                      className={clsx('block p-3.5 text-center transition-colors hover:bg-surface-2/60', isToday && 'bg-blue-tint/50')}
+                    >
+                      <p className={clsx('text-xs font-bold uppercase', isToday ? 'text-blue-deep' : 'text-ink-3')}>
+                        {fmtDay(entry.date)}
+                      </p>
+                      <div className="my-2.5 px-1">
+                        <div className={clsx('h-2 w-full rounded-full transition-colors', barClass)} />
+                      </div>
+                      <p className="truncate text-xs font-semibold text-ink">
+                        {entry.programDay ? entry.programDay.name : 'Off'}
+                      </p>
+                      <p className={clsx('mt-0.5 text-[0.72rem] font-medium', isDone ? 'text-green' : isSkipped ? 'text-red' : 'text-ink-3')}>
+                        {isDone ? '✓ Done' : badge.label}
+                      </p>
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
           </section>
 
-          {/* Daily Activity Log Form */}
-          <section aria-labelledby="daily-log">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 id="daily-log" className="section-title">Today&apos;s Daily Log</h2>
-              <span className="text-xs font-medium text-ink-3">Synced straight to your coach</span>
+          {/* Weekly Activity Log Form */}
+          <section aria-labelledby="weekly-log">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 id="weekly-log" className="section-title">Weekly Log</h2>
+                <span className="rounded-full border border-rule bg-surface-2/60 px-2.5 py-0.5 text-xs font-semibold text-ink-2">
+                  {fmtDay(weekStart)} – {fmtDay(weekEnd)}
+                </span>
+              </div>
+              {weeklyLog ? (
+                <span className="rounded-full bg-green-tint px-2.5 py-0.5 text-xs font-semibold text-green">
+                  ✓ Logged this week
+                </span>
+              ) : (
+                <span className="text-xs font-medium text-ink-3">Synced straight to your coach</span>
+              )}
             </div>
-            <form onSubmit={submitDailyLog} className="panel space-y-4 p-5">
+            <form onSubmit={submitDailyLog} className="panel space-y-5 p-5">
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <label className="block">
                   <span className="label mb-1 block">Weight (kg)</span>
                   <input className="input" inputMode="decimal" placeholder="e.g. 74.5" value={weightKg} onChange={(e) => setWeightKg(e.target.value)} />
                 </label>
                 <label className="block">
-                  <span className="label mb-1 block">Steps</span>
+                  <span className="label mb-1 block">Avg. daily steps</span>
                   <input className="input" inputMode="numeric" placeholder="e.g. 8500" value={steps} onChange={(e) => setSteps(e.target.value)} />
                 </label>
                 <label className="block">
-                  <span className="label mb-1 block">Sleep (hours)</span>
+                  <span className="label mb-1 block">Avg. sleep (hours)</span>
                   <input className="input" inputMode="decimal" placeholder="e.g. 7.5" value={sleepHours} onChange={(e) => setSleepHours(e.target.value)} />
                 </label>
                 <label className="block">
-                  <span className="label mb-1 block">Active minutes</span>
-                  <input className="input" inputMode="numeric" placeholder="e.g. 45" value={activeMinutes} onChange={(e) => setActiveMinutes(e.target.value)} />
+                  <span className="label mb-1 block">Weekly active minutes</span>
+                  <input className="input" inputMode="numeric" placeholder="e.g. 180" value={activeMinutes} onChange={(e) => setActiveMinutes(e.target.value)} />
                 </label>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-3">
                 {([
-                  ['Energy (1–5)', energy, setEnergy],
-                  ['Mood (1–5)', mood, setMood],
-                  ['Soreness (1–5)', soreness, setSoreness],
+                  ['Energy this week (1–5)', energy, setEnergy],
+                  ['Mood this week (1–5)', mood, setMood],
+                  ['Soreness this week (1–5)', soreness, setSoreness],
                 ] as const).map(([label, val, setter]) => (
                   <div key={label}>
                     <span className="label mb-1.5 block">{label}</span>
@@ -349,13 +469,16 @@ export default function ClientHomePage() {
               </div>
 
               <label className="block">
-                <span className="label mb-1 block">Notes for today</span>
-                <input className="input" placeholder="How did energy, sleep or recovery feel today?" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} />
+                <span className="label mb-1 block">Weekly notes</span>
+                <input className="input" placeholder="How did your workouts, energy, sleep or recovery feel this week?" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} />
               </label>
 
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-4">
+                <span className="faint text-xs">
+                  {weeklyLog ? `Last updated ${fmtDay(weeklyLog.logDate.slice(0, 10))}` : 'Log once a week — update anytime.'}
+                </span>
                 <button type="submit" className="btn btn-primary" disabled={saveLogMut.isPending}>
-                  {saveLogMut.isPending ? 'Saving…' : 'Save Daily Log'}
+                  {saveLogMut.isPending ? 'Saving…' : weeklyLog ? 'Update Weekly Log' : 'Save Weekly Log'}
                 </button>
               </div>
             </form>
@@ -365,7 +488,7 @@ export default function ClientHomePage() {
         {/* Right Column: Water Tracker + Due Check-ins + Weight Goal */}
         <div className="space-y-6">
           {/* Interactive Water Tracker */}
-          <div className="rounded-[var(--radius-panel)] bg-ink p-5 text-white shadow-sm">
+          <div className="rounded-[var(--radius-panel)] bg-[#111214] p-5 text-white shadow-sm">
             <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-neutral-300">
               <span>Hydration Tracker</span>
               <span>Goal: {waterGoal.toFixed(1)} L</span>

@@ -2,11 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { InstallAppSettingsCard } from '@/components/pwa-install';
 import { useToast } from '@/components/toast';
-import { Chip, ConfirmSheet, ErrorNote, Field, LoadingRows, PageHeader } from '@/components/ui';
+import { Avatar, Chip, ConfirmSheet, ErrorNote, Field, LoadingRows, PageHeader } from '@/components/ui';
 import { errorText, get, patch, post } from '@/lib/api';
 import { useMe } from '@/lib/hooks';
 import { clearAppCaches } from '@/lib/pwa';
@@ -14,6 +15,67 @@ import type { Client, UsernameType } from '@/lib/types';
 
 const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
 const USERNAME_RULE = /^[a-z0-9][a-z0-9._-]{1,28}[a-z0-9]$/;
+
+function getStrength(pw: string): { score: number; label: string; tone: string } {
+  if (!pw) return { score: 0, label: '', tone: 'bg-surface-2' };
+  let score = 0;
+  if (pw.length >= 8) score++;
+  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score++;
+  if (/\d/.test(pw)) score++;
+  if (/[^A-Za-z0-9]/.test(pw) || pw.length >= 12) score++;
+  if (score <= 1) return { score: 1, label: 'Weak', tone: 'bg-red' };
+  if (score === 2) return { score: 2, label: 'Fair', tone: 'bg-yellow' };
+  if (score === 3) return { score: 3, label: 'Good', tone: 'bg-blue' };
+  return { score: 4, label: 'Strong', tone: 'bg-green' };
+}
+
+function PasswordInput({
+  value,
+  onChange,
+  visible,
+  onToggleVisible,
+  invalid,
+  required,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  visible: boolean;
+  onToggleVisible: () => void;
+  invalid?: boolean;
+  required?: boolean;
+}) {
+  return (
+    <div className="relative">
+      <input
+        className="input pr-11"
+        type={visible ? 'text' : 'password'}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={invalid}
+        required={required}
+      />
+      <button
+        type="button"
+        onClick={onToggleVisible}
+        aria-label={visible ? 'Hide password' : 'Show password'}
+        className="absolute inset-y-0 right-1.5 flex items-center rounded-[var(--radius-control)] px-2 text-ink-3 hover:text-ink"
+      >
+        {visible ? (
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+            <line x1="1" y1="1" x2="23" y2="23" />
+          </svg>
+        ) : (
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        )}
+      </button>
+    </div>
+  );
+}
 
 export default function ClientProfilePage() {
   const me = useMe();
@@ -172,14 +234,60 @@ export default function ClientProfilePage() {
 
   return (
     <>
-      <PageHeader title="Profile & Account" note="Update your details, choose how you sign in, or change your password." />
+      <PageHeader
+        title="Profile & Account"
+        note="Update your details, choose how you sign in, or change your password."
+        actions={
+          <Link href="/me/settings" className="btn btn-quiet">
+            Preferences &amp; Settings
+          </Link>
+        }
+      />
 
       {profileQ.isLoading ? (
         <div className="panel"><LoadingRows rows={6} /></div>
       ) : profileQ.isError ? (
         <ErrorNote error={profileQ.error} retry={() => profileQ.refetch()} />
       ) : c ? (
-        <div className="grid gap-8 lg:grid-cols-2">
+        <>
+          {/* Profile Summary Banner */}
+          <section className="panel mb-6 flex flex-wrap items-center justify-between gap-4 p-6">
+            <div className="flex items-center gap-4">
+              <Avatar name={c.fullName} size={60} />
+              <div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2 className="text-xl font-extrabold tracking-tight">{c.fullName}</h2>
+                  <Chip tone="green">Active</Chip>
+                  {c.usingDefaultPassword ? <Chip tone="yellow">Default password</Chip> : null}
+                </div>
+                <p className="muted mt-1 text-sm">
+                  {c.username ? `@${c.username}` : 'Athlete'} · {c.email}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              {c.profile?.heightCm != null ? (
+                <div className="rounded-[var(--radius-control)] border border-rule bg-surface-2/60 px-3.5 py-2 text-sm">
+                  <span className="faint block text-[0.7rem] font-semibold uppercase tracking-wider">Height</span>
+                  <span className="font-bold text-ink">{c.profile.heightCm} cm</span>
+                </div>
+              ) : null}
+              {c.profile?.startingWeightKg != null ? (
+                <div className="rounded-[var(--radius-control)] border border-rule bg-surface-2/60 px-3.5 py-2 text-sm">
+                  <span className="faint block text-[0.7rem] font-semibold uppercase tracking-wider">Start</span>
+                  <span className="font-bold text-ink">{c.profile.startingWeightKg} kg</span>
+                </div>
+              ) : null}
+              {c.profile?.goalWeightKg != null ? (
+                <div className="rounded-[var(--radius-control)] border border-rule bg-surface-2/60 px-3.5 py-2 text-sm">
+                  <span className="faint block text-[0.7rem] font-semibold uppercase tracking-wider">Goal</span>
+                  <span className="font-bold text-ink">{c.profile.goalWeightKg} kg</span>
+                </div>
+              ) : null}
+            </div>
+          </section>
+
+          <div className="grid gap-6 lg:grid-cols-2">
           {/* Personal & Goal Details */}
           <section className="panel p-6">
             <h2 className="section-title mb-1">Personal Details</h2>
@@ -316,21 +424,9 @@ export default function ClientProfilePage() {
 
             {/* Change Password */}
             <section className="panel p-6">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="section-title">Change Password</h2>
-                  <p className="muted text-xs">Signs out all devices after updating.</p>
-                </div>
-                {!isImpersonating ? (
-                  <button
-                    type="button"
-                    onClick={() => suggestPwd.mutate()}
-                    disabled={suggestPwd.isPending}
-                    className="btn btn-quiet btn-sm"
-                  >
-                    Suggest strong password
-                  </button>
-                ) : null}
+              <div className="mb-3">
+                <h2 className="section-title">Change Password</h2>
+                <p className="muted text-xs">Signs out all devices after updating.</p>
               </div>
 
               {isImpersonating ? (
@@ -340,22 +436,93 @@ export default function ClientProfilePage() {
               ) : (
                 <form onSubmit={onChangePassword} className="space-y-3.5">
                   <Field label="Current password">
-                    <input className="input" type={showPwd ? 'text' : 'password'} value={curPwd} onChange={(e) => setCurPwd(e.target.value)} required />
+                    <PasswordInput
+                      value={curPwd}
+                      onChange={setCurPwd}
+                      visible={showPwd}
+                      onToggleVisible={() => setShowPwd((v) => !v)}
+                      required
+                    />
                   </Field>
                   <Field
                     label="New password"
-                    hint="At least 8 chars with uppercase, lowercase, and a number"
                     error={pwdBad ? 'Must be 8+ chars with uppercase, lowercase, and a number.' : undefined}
                   >
-                    <input className="input" type={showPwd ? 'text' : 'password'} value={newPwd} onChange={(e) => setNewPwd(e.target.value)} required />
-                  </Field>
-                  <Field label="Confirm new password" error={pwdMismatch ? 'Passwords do not match.' : undefined}>
-                    <input className="input" type={showPwd ? 'text' : 'password'} value={confirmPwd} onChange={(e) => setConfirmPwd(e.target.value)} required />
+                    <PasswordInput
+                      value={newPwd}
+                      onChange={setNewPwd}
+                      visible={showPwd}
+                      onToggleVisible={() => setShowPwd((v) => !v)}
+                      invalid={pwdBad}
+                      required
+                    />
                   </Field>
 
-                  <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-ink-2">
-                    <input type="checkbox" checked={showPwd} onChange={(e) => setShowPwd(e.target.checked)} /> Show passwords
-                  </label>
+                  <div className="rounded-[var(--radius-control)] border border-rule bg-surface-2/35 p-3.5">
+                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => suggestPwd.mutate()}
+                          disabled={suggestPwd.isPending}
+                          className="btn btn-quiet btn-sm"
+                        >
+                          {suggestPwd.isPending ? 'Generating…' : 'Suggest strong password'}
+                        </button>
+                        {newPwd ? (
+                          <button
+                            type="button"
+                            className="btn btn-text btn-sm"
+                            onClick={async () => {
+                              try {
+                                await navigator.clipboard.writeText(newPwd);
+                                toast.ok('Password copied');
+                              } catch {
+                                toast.error('Could not copy to clipboard');
+                              }
+                            }}
+                          >
+                            Copy
+                          </button>
+                        ) : null}
+                      </div>
+                      {getStrength(newPwd).label ? (
+                        <span className="text-xs font-bold text-ink">{getStrength(newPwd).label}</span>
+                      ) : null}
+                    </div>
+                    <div className="mb-2.5 grid grid-cols-4 gap-1.5" aria-hidden="true">
+                      {[1, 2, 3, 4].map((step) => (
+                        <span
+                          key={step}
+                          className={`h-1.5 rounded-full transition-colors ${
+                            getStrength(newPwd).score >= step ? getStrength(newPwd).tone : 'bg-rule-strong'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                      <span className={newPwd.length >= 8 ? 'font-semibold text-green' : 'faint'}>
+                        {newPwd.length >= 8 ? '✓' : '○'} 8+ chars
+                      </span>
+                      <span className={/[a-z]/.test(newPwd) && /[A-Z]/.test(newPwd) ? 'font-semibold text-green' : 'faint'}>
+                        {/[a-z]/.test(newPwd) && /[A-Z]/.test(newPwd) ? '✓' : '○'} Upper &amp; lower
+                      </span>
+                      <span className={/\d/.test(newPwd) ? 'font-semibold text-green' : 'faint'}>
+                        {/\d/.test(newPwd) ? '✓' : '○'} Number
+                      </span>
+                    </div>
+                  </div>
+
+                  <Field label="Confirm new password" error={pwdMismatch ? 'Passwords do not match.' : undefined}>
+                    <PasswordInput
+                      value={confirmPwd}
+                      onChange={setConfirmPwd}
+                      visible={showPwd}
+                      onToggleVisible={() => setShowPwd((v) => !v)}
+                      invalid={pwdMismatch}
+                      required
+                    />
+                  </Field>
 
                   {pwdErr ? <p role="alert" className="text-xs font-semibold text-red">{pwdErr}</p> : null}
 
@@ -391,6 +558,7 @@ export default function ClientProfilePage() {
             ) : null}
           </div>
         </div>
+        </>
       ) : null}
 
       <ConfirmSheet

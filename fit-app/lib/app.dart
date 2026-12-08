@@ -12,6 +12,7 @@ import 'features/client/impersonation_banner.dart';
 import 'features/client/steps/steps_controller.dart';
 import 'features/messages/messages.dart';
 import 'features/notifications/notifications.dart';
+import 'features/settings/settings_provider.dart';
 
 class FitApp extends ConsumerStatefulWidget {
   const FitApp({super.key});
@@ -63,12 +64,13 @@ class _FitAppState extends ConsumerState<FitApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final themeMode = ref.watch(settingsProvider.select((s) => s.themeMode));
     return MaterialApp.router(
       title: 'Fit N Track',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
-      themeMode: ThemeMode.system,
+      themeMode: themeMode,
       routerConfig: ref.watch(routerProvider),
       builder: (context, child) =>
           ImpersonationOverlay(child: child ?? const SizedBox.shrink()),

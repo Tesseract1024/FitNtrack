@@ -83,7 +83,7 @@ function Drop() {
 type Cell = { date: string; day: TrackerDay | null; upcoming: string | null };
 type LedgerStatusFilter = 'all' | DayState;
 
-export function Ledger({ days, upcoming, onOpenCheckin }: { days: TrackerDay[]; upcoming: { date: string; title: string }[]; onOpenCheckin: (id: string) => void }) {
+export function Ledger({ days, upcoming, onOpenCheckin, onOpenSession }: { days: TrackerDay[]; upcoming: { date: string; title: string }[]; onOpenCheckin: (id: string) => void; onOpenSession?: (id: string) => void }) {
   const n = days.length;
   const compact = n > 31;
   const [selected, setSelected] = useState(days[n - 1]?.date ?? '');
@@ -328,7 +328,7 @@ export function Ledger({ days, upcoming, onOpenCheckin }: { days: TrackerDay[]; 
         </div>
       </div>
 
-      {selectedDay ? <DayCard day={selectedDay} onOpenCheckin={onOpenCheckin} /> : null}
+      {selectedDay ? <DayCard day={selectedDay} onOpenCheckin={onOpenCheckin} onOpenSession={onOpenSession} /> : null}
     </section>
   );
 }
@@ -351,7 +351,7 @@ function Reading({ label, value }: { label: string; value: string | null }) {
   );
 }
 
-function DayCard({ day, onOpenCheckin }: { day: TrackerDay; onOpenCheckin: (id: string) => void }) {
+function DayCard({ day, onOpenCheckin, onOpenSession }: { day: TrackerDay; onOpenCheckin: (id: string) => void; onOpenSession?: (id: string) => void }) {
   const s = day.session;
   const l = day.log;
   return (
@@ -385,10 +385,19 @@ function DayCard({ day, onOpenCheckin }: { day: TrackerDay; onOpenCheckin: (id: 
         ) : day.state === 'missed' ? (
           <p className="muted mt-3 text-sm">Nothing logged for this planned workout.</p>
         ) : null}
-        {day.checkin ? (
-          <button type="button" className="btn btn-quiet btn-sm mt-3" onClick={() => onOpenCheckin(day.checkin!.id)}>
-            {day.checkin.reviewed ? 'Open check-in' : 'Review check-in'}
-          </button>
+        {s || day.checkin ? (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {s && onOpenSession ? (
+              <button type="button" className="btn btn-quiet btn-sm" onClick={() => onOpenSession(s.id)}>
+                View workout breakdown
+              </button>
+            ) : null}
+            {day.checkin ? (
+              <button type="button" className="btn btn-quiet btn-sm" onClick={() => onOpenCheckin(day.checkin!.id)}>
+                {day.checkin.reviewed ? 'Open check-in' : 'Review check-in'}
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
       {l ? (

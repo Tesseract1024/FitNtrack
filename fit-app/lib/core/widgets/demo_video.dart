@@ -9,7 +9,12 @@ import '../theme/app_theme.dart';
 String? youtubeId({String? id, String? url}) {
   if (id != null && id.trim().isNotEmpty) return id.trim();
   if (url == null || url.trim().isEmpty) return null;
-  return YoutubePlayerController.convertUrlToId(url.trim());
+  final trimmed = url.trim();
+  final parsed = YoutubePlayerController.convertUrlToId(trimmed);
+  if (parsed != null && parsed.isNotEmpty) return parsed;
+  final shorts = RegExp(r'youtube\.com/shorts/([A-Za-z0-9_-]{6,})')
+      .firstMatch(trimmed);
+  return shorts?.group(1);
 }
 
 /// Opens the exercise demo inside the app. Nothing here ever opens the
@@ -20,6 +25,84 @@ Future<void> playDemo(BuildContext context,
     builder: (_) => DemoVideoScreen(
         title: title, videoId: youtubeId(id: videoId, url: url)),
   ));
+}
+
+class InlineDemoPlayer extends StatefulWidget {
+  const InlineDemoPlayer({
+    super.key,
+    required this.videoId,
+    this.autoPlay = true,
+  });
+
+  final String videoId;
+  final bool autoPlay;
+
+  @override
+  State<InlineDemoPlayer> createState() => _InlineDemoPlayerState();
+}
+
+class _InlineDemoPlayerState extends State<InlineDemoPlayer> {
+  late final YoutubePlayerController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = YoutubePlayerController.fromVideoId(
+      videoId: widget.videoId,
+      autoPlay: widget.autoPlay,
+      params: const YoutubePlayerParams(
+        showFullscreenButton: true,
+        strictRelatedVideos: true,
+        showVideoAnnotations: false,
+        privacyEnhancedMode: true,
+        enableCaption: false,
+        playsInline: true,
+      ),
+    );
+    _controller.webViewController
+        .setNavigationDelegate(NavigationDelegate(onNavigationRequest: _stayInApp));
+  }
+
+  @override
+  void didUpdateWidget(covariant InlineDemoPlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.videoId != widget.videoId) {
+      _controller.loadVideoById(videoId: widget.videoId);
+    }
+  }
+
+  NavigationDecision _stayInApp(NavigationRequest request) {
+    final uri = Uri.tryParse(request.url);
+    if (uri == null) return NavigationDecision.prevent;
+    if (uri.scheme == 'about' || uri.scheme == 'data' || uri.scheme == 'blob') {
+      return NavigationDecision.navigate;
+    }
+    if (uri.scheme != 'https' && uri.scheme != 'http') {
+      return NavigationDecision.prevent;
+    }
+    final host = uri.host.toLowerCase();
+    final leavesForYoutube = host == 'youtu.be' ||
+        (host.endsWith('youtube.com') && !uri.path.startsWith('/embed'));
+    if (leavesForYoutube) return NavigationDecision.prevent;
+    if (request.isMainFrame && !host.endsWith('youtube-nocookie.com')) {
+      return NavigationDecision.prevent;
+    }
+    return NavigationDecision.navigate;
+  }
+
+  @override
+  void dispose() {
+    _controller.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return YoutubePlayer(
+      controller: _controller,
+      backgroundColor: Colors.black,
+    );
+  }
 }
 
 class DemoVideoScreen extends StatefulWidget {

@@ -30,8 +30,13 @@ const config: NextConfig = {
   poweredByHeader: false,
   images: { unoptimized: true },
   devIndicators: false,
-  // To open the dev site from a phone on the same Wi-Fi, set DEV_ORIGINS to the laptop's IP (comma separated).
-  allowedDevOrigins: (process.env.DEV_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+  // Allow local tunnel & LAN dev origins so Next.js 16 serves /_next/* assets during remote mobile testing.
+  allowedDevOrigins: [
+    '*.trycloudflare.com',
+    '*.ngrok-free.app',
+    '*.ngrok.io',
+    ...(process.env.DEV_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+  ],
   async headers() {
     return [
       {

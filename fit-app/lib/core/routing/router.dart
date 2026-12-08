@@ -12,7 +12,6 @@ import '../../features/client/client_shell.dart';
 import '../../features/client/health_check/health_check_screen.dart';
 import '../../features/client/models/client_models.dart';
 import '../../features/client/profile/profile_screen.dart';
-import '../../features/client/models/client_models.dart';
 import '../../features/client/progress/progress_screen.dart';
 import '../../features/client/steps/steps_screen.dart';
 import '../../features/client/today/today_screen.dart';
@@ -24,11 +23,13 @@ import '../../features/client/workouts/workouts_screen.dart';
 import '../../features/coach/client_detail_screen.dart';
 import '../../features/coach/clients_screen.dart';
 import '../../features/coach/coach_checkins_screen.dart';
+import '../../features/coach/coach_progress_screen.dart';
 import '../../features/coach/coach_shell.dart';
 import '../../features/coach/coach_today_screen.dart';
 import '../../features/coach/library_screen.dart';
 import '../../features/coach/program_editor_screen.dart';
 import '../../features/coach/widgets/coach_calendar_tab.dart';
+import '../../features/settings/settings_screen.dart';
 import '../../features/messages/messages.dart';
 import '../../features/notifications/notifications.dart';
 import '../widgets/plate.dart';
@@ -154,9 +155,19 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, st) => CoachChatScreen(clientId: st.pathParameters['id']!),
       ),
       GoRoute(
-        path: '/coach/calendar',
+        path: '/coach/messages',
         parentNavigatorKey: _rootKey,
-        builder: (_, __) => const CoachCalendarScreen(),
+        builder: (_, __) => const CoachMessagesScreen(),
+      ),
+      GoRoute(
+        path: '/coach/progress',
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) => const CoachProgressScreen(),
+      ),
+      GoRoute(
+        path: '/settings',
+        parentNavigatorKey: _rootKey,
+        builder: (_, __) => const SettingsScreen(),
       ),
       // Coach. Detail pages sit under their tab's route so Back always returns
       // to the list, even after leaving "View as client".
@@ -184,13 +195,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           ]),
           StatefulShellBranch(routes: [
             GoRoute(
-                path: '/coach/checkins',
-                builder: (_, __) => const CoachCheckinsScreen())
+                path: '/coach/calendar',
+                builder: (_, __) => const CoachCalendarScreen())
           ]),
           StatefulShellBranch(routes: [
             GoRoute(
-                path: '/coach/messages',
-                builder: (_, __) => const CoachMessagesScreen())
+                path: '/coach/checkins',
+                builder: (_, __) => const CoachCheckinsScreen())
           ]),
           StatefulShellBranch(routes: [
             GoRoute(

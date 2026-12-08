@@ -58,8 +58,8 @@ export default function ProgramsPage() {
       />
 
       {hasDraft ? (
-        <div className="panel mb-6 flex flex-wrap items-center justify-between gap-3 border-amber-300 bg-amber-50/70 px-4 py-3 text-sm">
-          <span>You have an unfinished new program draft saved locally.</span>
+        <div className="panel mb-6 flex flex-wrap items-center justify-between gap-3 border-yellow/40 bg-yellow-tint px-4 py-3 text-sm">
+          <span className="font-medium text-ink">You have an unfinished new program draft saved locally.</span>
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -77,10 +77,35 @@ export default function ProgramsPage() {
       ) : null}
 
       <div className="panel mb-6 flex flex-wrap items-center justify-between gap-3 p-3.5">
-        <input className="input max-w-xs" type="search" placeholder="Search programs" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search programs" />
-        <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-ink-2">
-          <input type="checkbox" checked={archived} onChange={(e) => { setArchived(e.target.checked); setPage(1); }} /> Show archived
-        </label>
+        <div className="flex flex-1 flex-wrap items-center gap-3">
+          <input
+            className="input w-full sm:w-72"
+            type="search"
+            placeholder="Search programs…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search programs"
+          />
+          {(search || archived) ? (
+            <button
+              type="button"
+              className="btn btn-text btn-sm"
+              onClick={() => { setSearch(''); setDebounced(''); setArchived(false); setPage(1); }}
+            >
+              Clear filters
+            </button>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-4">
+          {q.data ? (
+            <span className="faint text-xs font-semibold">
+              {q.data.meta.total} {q.data.meta.total === 1 ? 'program' : 'programs'}
+            </span>
+          ) : null}
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-ink-2">
+            <input type="checkbox" checked={archived} onChange={(e) => { setArchived(e.target.checked); setPage(1); }} /> Show archived
+          </label>
+        </div>
       </div>
 
       {q.isError ? <ErrorNote error={q.error} retry={() => q.refetch()} /> : q.isLoading ? (
@@ -107,18 +132,31 @@ export default function ProgramsPage() {
                       {p.archivedAt ? <Chip>Archived</Chip> : null}
                     </div>
                   </div>
-                  <p className="line-clamp-2 text-sm text-ink-2">{p.goal || 'Training program template'}</p>
-                  <div className="mt-4 flex items-center justify-between text-xs font-semibold text-ink-2">
-                    <div className="flex items-center gap-4">
-                      <span><strong className="text-ink">{p._count.days}</strong> {p._count.days === 1 ? 'day' : 'days'}</span>
-                      <span><strong className="text-ink">{p._count.snapshots}</strong> {p._count.snapshots === 1 ? 'client' : 'clients'}</span>
+                  <p className="line-clamp-2 min-h-[2.5rem] text-sm text-ink-2">
+                    {p.goal || 'Training program template'}
+                  </p>
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-[var(--radius-control)] border border-rule bg-surface-2/60 px-2.5 py-1 text-xs font-semibold text-ink-2">
+                        <strong className="text-ink">{p._count.days}</strong> {p._count.days === 1 ? 'day' : 'days'}
+                      </span>
+                      <span
+                        className={`rounded-[var(--radius-control)] border px-2.5 py-1 text-xs font-semibold ${
+                          p._count.snapshots > 0
+                            ? 'border-green/25 bg-green-tint text-green'
+                            : 'border-rule bg-surface-2/60 text-ink-2'
+                        }`}
+                      >
+                        <strong className={p._count.snapshots > 0 ? 'text-green' : 'text-ink'}>{p._count.snapshots}</strong>{' '}
+                        {p._count.snapshots === 1 ? 'client' : 'clients'}
+                      </span>
                     </div>
-                    <span className="faint">{fmtDay(p.updatedAt)}</span>
+                    <span className="faint text-xs font-medium">Updated {fmtDay(p.updatedAt)}</span>
                   </div>
                 </Link>
 
                 <div className="mt-4 flex items-center justify-between gap-2 border-t border-rule pt-3.5">
-                  <Link href={`/programs/${p.id}`} className="btn btn-quiet btn-sm">Edit</Link>
+                  <Link href={`/programs/${p.id}`} className="btn btn-quiet btn-sm">Open &amp; edit</Link>
                   {p.archivedAt ? (
                     <button type="button" className="btn btn-text btn-sm" disabled={restore.isPending} onClick={() => restore.mutate(p.id)}>
                       Restore

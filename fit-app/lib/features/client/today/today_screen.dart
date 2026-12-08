@@ -61,6 +61,7 @@ class TodayScreen extends ConsumerWidget {
     ref.invalidate(pendingOpsProvider);
     ref.invalidate(dueCheckinsProvider);
     ref.invalidate(dailyLogsProvider);
+    ref.invalidate(weeklyLogProvider);
     ref.invalidate(unreadCountProvider);
     ref.invalidate(clientUnreadMessagesProvider);
     ref.invalidate(weightTrendProvider);
@@ -210,6 +211,19 @@ class _WeekStrip extends StatelessWidget {
     final days = weekOf(today);
     const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
+    var completed = 0;
+    var planned = 0;
+    for (final d in days) {
+      final e = entries.where((x) => x.date == d).firstOrNull;
+      if (e != null) {
+        final s = statusFor(e, today);
+        if (s == PlateStatus.onTrack) completed++;
+        if (e.isTrainingDay || s == PlateStatus.onTrack) planned++;
+      }
+    }
+    final pct = planned > 0 ? (completed / planned).clamp(0.0, 1.0) : 0.0;
+    final pctInt = (pct * 100).round();
+
     return AppCard(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
       child: Column(children: [
@@ -291,6 +305,46 @@ class _WeekStrip extends StatelessWidget {
                 );
               }),
           ],
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          decoration: BoxDecoration(
+            color: p.surfaceHigh,
+            borderRadius: BorderRadius.circular(AppRadius.control),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
+                Text(
+                  planned > 0
+                      ? '$completed of $planned workouts done'
+                      : '$completed workouts done this week',
+                  style: AppText.caption.copyWith(
+                      color: p.text, fontWeight: FontWeight.w600),
+                ),
+                const Spacer(),
+                Text(
+                  '$pctInt%',
+                  style: AppText.caption.copyWith(
+                      color: pct >= 1.0 ? p.good : p.action,
+                      fontWeight: FontWeight.w800),
+                ),
+              ]),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: LinearProgressIndicator(
+                  value: pct,
+                  minHeight: 6,
+                  backgroundColor: p.line,
+                  valueColor: AlwaysStoppedAnimation(
+                      pct >= 1.0 ? p.good : p.action),
+                ),
+              ),
+            ],
+          ),
         ),
       ]),
     );
@@ -575,17 +629,18 @@ class _DefaultPasswordReminder extends ConsumerWidget {
   }
 }
 
-/// Today's weight, steps and sleep at a glance; tap to log or edit.
+/// Current week's weight, steps and sleep at a glance; tap to log or edit.
 class _DailyLogCard extends ConsumerWidget {
   const _DailyLogCard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
+    final weekly = ref.watch(weeklyLogProvider).asData?.value;
     final today = dateOnly(DateTime.now());
     final logs =
         ref.watch(dailyLogsProvider).asData?.value ?? const <DailyLog>[];
-    final t = logs.where((l) => l.date == today).firstOrNull;
+    final t = weekly?.log ?? logs.where((l) => l.date == today).firstOrNull;
 
     final stats = <String>[
       if (t?.weightKg != null) '${formatKg(t!.weightKg)} kg',
@@ -594,15 +649,26 @@ class _DailyLogCard extends ConsumerWidget {
     ];
 
     return AppCard(
-      onTap: () => showDailyLogSheet(context),
+      onTap: () => showDailyLogSheet(context, weekly: true),
       child: Row(children: [
         IconTile(
-            icon: Icons.monitor_weight_outlined, color: p.action, size: 44),
-        const SizedBox(width: 14),
+            icon: Icons.monitor_weight_outlined, color: p.text, size: 34),
+        const SizedBox(width: 12),
         Expanded(
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text("Today's log", style: AppText.bodyStrong),
+            Row(children: [
+              Text('Weekly log', style: AppText.bodyStrong),
+              if (weekly != null &&
+                  weekly.weekStart.isNotEmpty &&
+                  weekly.weekEnd.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Text(
+                  '${weekly.weekStart.substring(5)} – ${weekly.weekEnd.substring(5)}',
+                  style: AppText.caption.copyWith(color: p.muted, fontSize: 11),
+                ),
+              ],
+            ]),
             const SizedBox(height: 4),
             if (stats.isEmpty)
               Text('Weight, steps, sleep and how you feel',

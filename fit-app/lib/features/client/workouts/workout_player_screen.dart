@@ -187,7 +187,33 @@ class _PlayerState extends ConsumerState<_Player> {
       byExercise.putIfAbsent(state.rows[i].exerciseId, () => []).add(i);
     }
 
-    return Scaffold(
+    return PopScope(
+      canPop: state.finishing,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final navigator = Navigator.of(context);
+        final ok = await showDialog<bool>(
+              context: context,
+              builder: (d) => AlertDialog(
+                title: const Text('Leave active workout?'),
+                content: const Text(
+                    'Your logged sets are saved, and you can resume anytime.'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.of(d).pop(false),
+                      child: const Text('Cancel')),
+                  FilledButton(
+                      onPressed: () => Navigator.of(d).pop(true),
+                      child: const Text('Leave workout')),
+                ],
+              ),
+            ) ??
+            false;
+        if (ok && mounted) {
+          navigator.pop();
+        }
+      },
+      child: Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
         title: Text(day.name,
@@ -332,6 +358,7 @@ class _PlayerState extends ConsumerState<_Player> {
           ),
         ],
       ),
+    ),
     );
   }
 

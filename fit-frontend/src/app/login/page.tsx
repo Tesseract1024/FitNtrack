@@ -3,13 +3,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useState, type FormEvent } from 'react';
+import { Suspense, useRef, useState, type FormEvent } from 'react';
 import { BrandMark } from '@/components/brand-mark';
 import { Field } from '@/components/ui';
 import { errorText, post } from '@/lib/api';
 import { clearAppCaches } from '@/lib/pwa';
 
 function ForgotPasswordForm({ onBack }: { onBack: () => void }) {
+  const emailRef = useRef<HTMLInputElement>(null);
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -17,10 +18,16 @@ function ForgotPasswordForm({ onBack }: { onBack: () => void }) {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    const resolvedEmail = (emailRef.current?.value ?? email).trim().toLowerCase();
+    if (!resolvedEmail) {
+      setError('Please enter your account email.');
+      return;
+    }
+    setEmail(resolvedEmail);
     setBusy(true);
     setError(null);
     try {
-      await post('auth/password/forgot', { email: email.trim().toLowerCase() });
+      await post('auth/password/forgot', { email: resolvedEmail });
       setSent(true);
     } catch (err) {
       setError(errorText(err));
@@ -54,6 +61,8 @@ function ForgotPasswordForm({ onBack }: { onBack: () => void }) {
       </p>
       <Field label="Email">
         <input
+          ref={emailRef}
+          name="email"
           className="input"
           type="email"
           autoComplete="email"
@@ -64,7 +73,7 @@ function ForgotPasswordForm({ onBack }: { onBack: () => void }) {
         />
       </Field>
       {error ? <p role="alert" className="text-sm text-red">{error}</p> : null}
-      <button className="btn btn-primary w-full" disabled={busy || !email.trim()}>
+      <button className="btn btn-primary w-full" disabled={busy}>
         {busy ? 'Sending…' : 'Send reset link'}
       </button>
       <div className="flex items-center justify-between pt-1 text-sm">
@@ -83,6 +92,8 @@ function LoginForm() {
   const router = useRouter();
   const qc = useQueryClient();
   const params = useSearchParams();
+  const identifierRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<'login' | 'forgot'>('login');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -96,10 +107,20 @@ function LoginForm() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    const resolvedIdentifier = (identifierRef.current?.value ?? identifier).trim();
+    const resolvedPassword = passwordRef.current?.value ?? password;
+    if (!resolvedIdentifier || !resolvedPassword) {
+      setError('Please enter your account ID and password.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identifier, password }) });
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ identifier: resolvedIdentifier, password: resolvedPassword }),
+      });
       const json = await res.json().catch(() => null);
       if (!res.ok) {
         setError(json?.message ?? 'Could not sign in. Try again.');
@@ -131,11 +152,13 @@ function LoginForm() {
     <form onSubmit={submit} className="space-y-4" noValidate>
       {params.get('expired') ? <p className="rounded-[var(--radius-control)] bg-yellow-tint px-3 py-2 text-sm">Your session ended. Sign in to continue.</p> : null}
       <Field label="Username, email or mobile number">
-        <input className="input" autoComplete="username" autoFocus value={identifier} onChange={(e) => setIdentifier(e.target.value)} required />
+        <input ref={identifierRef} name="identifier" className="input" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus value={identifier} onChange={(e) => setIdentifier(e.target.value)} required />
       </Field>
       <Field label="Password">
         <div className="relative w-full" style={{ position: 'relative' }}>
           <input
+            ref={passwordRef}
+            name="password"
             className="input pr-11"
             style={{ paddingRight: '2.75rem' }}
             type={showPassword ? 'text' : 'password'}
@@ -174,7 +197,7 @@ function LoginForm() {
         </div>
       </Field>
       {error ? <p role="alert" className="text-sm text-red">{error}</p> : null}
-      <button className="btn btn-primary w-full" disabled={busy || !identifier || !password}>{busy ? 'Signing in…' : 'Sign in'}</button>
+      <button type="submit" className="btn btn-primary w-full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       <div className="flex justify-end">
         <button type="button" className="btn btn-text px-0 text-sm" onClick={() => { setError(null); setMode('forgot'); }}>
           Forgot password?

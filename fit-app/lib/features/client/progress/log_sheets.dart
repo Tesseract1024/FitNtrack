@@ -10,12 +10,12 @@ import '../../auth/session_controller.dart';
 import 'progress_models.dart';
 import 'progress_providers.dart';
 
-Future<void> showDailyLogSheet(BuildContext context) =>
+Future<void> showDailyLogSheet(BuildContext context, {bool weekly = false}) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => const _DailyLogSheet(),
+      builder: (_) => _DailyLogSheet(weekly: weekly),
     );
 
 Future<void> showMeasurementSheet(BuildContext context) =>
@@ -43,7 +43,8 @@ double? _d(TextEditingController c) =>
     double.tryParse(c.text.trim().replaceAll(',', '.'));
 
 class _DailyLogSheet extends ConsumerStatefulWidget {
-  const _DailyLogSheet();
+  const _DailyLogSheet({this.weekly = false});
+  final bool weekly;
   @override
   ConsumerState<_DailyLogSheet> createState() => _DailyLogState();
 }
@@ -59,11 +60,14 @@ class _DailyLogState extends ConsumerState<_DailyLogSheet> {
   @override
   void initState() {
     super.initState();
-    // Pre-fill with today's entry if there is one.
+    // Pre-fill with weekly log or today's entry if there is one.
+    final weeklyLog = ref.read(weeklyLogProvider).asData?.value.log;
     final logs =
         ref.read(dailyLogsProvider).asData?.value ?? const <DailyLog>[];
     final today = dateOnly(DateTime.now());
-    final t = logs.where((l) => l.date == today).firstOrNull;
+    final t = widget.weekly
+        ? (weeklyLog ?? logs.where((l) => l.date == today).firstOrNull)
+        : logs.where((l) => l.date == today).firstOrNull;
     if (t != null) {
       if (t.weightKg != null) _weight.text = '${t.weightKg}';
       if (t.steps != null) _steps.text = '${t.steps}';
@@ -101,7 +105,10 @@ class _DailyLogState extends ConsumerState<_DailyLogSheet> {
       _error = null;
     });
     try {
-      await ref.read(apiProvider).put('/me/daily-logs', body: body);
+      await ref
+          .read(apiProvider)
+          .put(widget.weekly ? '/me/weekly-log' : '/me/daily-logs', body: body);
+      ref.invalidate(weeklyLogProvider);
       ref.invalidate(dailyLogsProvider);
       ref.invalidate(weightTrendProvider);
       if (!mounted) return;
@@ -141,7 +148,8 @@ class _DailyLogState extends ConsumerState<_DailyLogSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Today\'s log', style: AppText.title),
+              Text(widget.weekly ? 'Weekly log' : 'Today\'s log',
+                  style: AppText.title),
               const SizedBox(height: 16),
               _Num(_weight, 'Weight (kg)'),
               const SizedBox(height: 12),

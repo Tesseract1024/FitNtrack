@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
-import { LineChart } from '@/components/chart';
+import { BarChart } from '@/components/chart';
 import { PainReportBadge } from '@/components/pain-reports';
 import { ProgressSeriesPanel } from '@/components/progress-series-panel';
 import { useToast } from '@/components/toast';
@@ -172,7 +172,7 @@ export function ProgressTab({ clientId, o, readOnly = false }: { clientId: strin
         </div>
         <div className="panel p-4">
           {weight.isLoading ? <LoadingRows rows={3} /> : weight.isError ? <ErrorNote error={weight.error} /> : (
-            <LineChart points={(weight.data?.points ?? []).map((p) => ({ date: p.date, value: p.weightKg }))} unit="kg" goal={o.weight.goalKg} emptyText="No weight entries in this period" />
+            <BarChart points={(weight.data?.points ?? []).map((p) => ({ date: p.date, value: p.weightKg }))} unit="kg" goal={o.weight.goalKg} emptyText="No weight entries in this period" />
           )}
         </div>
       </section>
@@ -190,7 +190,7 @@ export function ProgressTab({ clientId, o, readOnly = false }: { clientId: strin
             {metrics.data.map((m) => (
               <div key={m.questionId} className="panel p-4">
                 <p className="mb-1 font-semibold">{m.label}{m.unit ? <span className="faint font-normal"> ({m.unit})</span> : null}</p>
-                <LineChart height={150} points={m.points} unit={m.unit ?? undefined} />
+                <BarChart height={175} points={m.points} unit={m.unit ?? undefined} />
               </div>
             ))}
           </div>

@@ -11,6 +11,7 @@ import { Avatar, ConfirmSheet } from '@/components/ui';
 import { get } from '@/lib/api';
 import { todayISO } from '@/lib/format';
 import { useMe } from '@/lib/hooks';
+import { applyThemePreferences, readCachedThemePreferences, type UserSettings } from '@/lib/preferences';
 import { clearAppCaches } from '@/lib/pwa';
 import type { DueCheckin, HealthScreeningStatusResponse, TodayWorkout } from '@/lib/types';
 
@@ -31,6 +32,8 @@ function ClientIcon({ name }: { name: string }) {
       return <svg {...props}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>;
     case 'notifications':
       return <svg {...props}><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></svg>;
+    case 'settings':
+      return <svg {...props}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>;
     default:
       return <svg {...props}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>;
   }
@@ -44,7 +47,6 @@ const CLIENT_NAV = [
   { href: '/me/progress', label: 'Progress', icon: 'progress' },
   { href: '/me/messages', label: 'Messages', icon: 'messages' },
   { href: '/me/notifications', label: 'Notifications', icon: 'notifications' },
-  { href: '/me/profile', label: 'Profile', icon: 'profile' },
 ];
 
 const BOTTOM_NAV_HREFS = ['/me', '/me/workouts', '/me/calendar', '/me/checkins', '/me/messages'];
@@ -60,6 +62,7 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
   const [desktopOpen, setDesktopOpen] = useState(true);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [pendingNavHref, setPendingNavHref] = useState<string | null>(null);
   const [dismissPwd, setDismissPwd] = useState(false);
   const [exitingImpersonation, setExitingImpersonation] = useState(false);
   const canUseClientMessages = Boolean(me.data && (me.data.role === 'CLIENT' || me.data.impersonatedBy));
@@ -92,6 +95,25 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
     refetchInterval: 30_000,
     enabled: Boolean(me.data),
   });
+
+  const clientSettings = useQuery({
+    queryKey: ['my-settings'],
+    queryFn: () => get<UserSettings>('me/settings'),
+    enabled: Boolean(me.data),
+  });
+
+  useEffect(() => {
+    const cached = readCachedThemePreferences();
+    if (cached) applyThemePreferences(cached);
+  }, []);
+
+  useEffect(() => {
+    if (!clientSettings.data) return;
+    applyThemePreferences({
+      theme: clientSettings.data.theme,
+      compactMode: clientSettings.data.compactMode,
+    });
+  }, [clientSettings.data]);
   const dueCheckins = useQuery({
     queryKey: ['me-checkins-due'],
     queryFn: () => get<DueCheckin[]>('me/checkins/due'),
@@ -108,7 +130,16 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
   const msgCount = unreadMsgs.data?.count ?? 0;
   const notifCount = unreadNotifs.data?.count ?? 0;
   const dueCount = (dueCheckins.data ?? []).filter((d) => !d.submission).length;
-  const isWorkoutActive = todayWorkout.data?.session?.status === 'IN_PROGRESS';
+  const isWorkoutActive =
+    todayWorkout.data?.session?.status === 'IN_PROGRESS' ||
+    (typeof window !== 'undefined' && Boolean((window as { __fitntrackActiveWorkout?: boolean }).__fitntrackActiveWorkout));
+
+  const guardNavClick = (e: { preventDefault: () => void }, href: string) => {
+    if (path.startsWith('/me/workouts') && href !== '/me/workouts' && isWorkoutActive) {
+      e.preventDefault();
+      setPendingNavHref(href);
+    }
+  };
 
   useEffect(() => setMobileOpen(false), [path]);
   useEffect(() => setDismissPwd(false), [me.data?.id]);
@@ -213,7 +244,21 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
               aria-expanded={mobileOpen || desktopOpen}
               className="absolute right-0 top-0 flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-neutral-300 transition-colors hover:bg-white/10 hover:text-white"
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <span className={clsx(mobileOpen ? 'hidden' : 'flex', desktopOpen ? 'lg:hidden' : 'lg:flex', 'items-center justify-center')}>
+                <BrandMark />
+              </span>
+              <svg
+                className={clsx(mobileOpen ? 'block' : 'hidden', desktopOpen ? 'lg:block' : 'lg:hidden')}
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
                 <line x1="3" y1="6" x2="21" y2="6" />
                 <line x1="3" y1="12" x2="21" y2="12" />
                 <line x1="3" y1="18" x2="21" y2="18" />
@@ -236,6 +281,7 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
                     href={n.href}
                     title={n.label}
                     aria-current={isCurrent ? 'page' : undefined}
+                    onClick={(e) => guardNavClick(e, n.href)}
                     className={clsx(
                       'relative flex h-10 items-center overflow-hidden rounded-[var(--radius-control)] text-[0.9rem] font-semibold transition-colors',
                       isCurrent ? 'bg-blue text-white shadow-sm' : 'text-neutral-300 hover:bg-white/10 hover:text-white',
@@ -295,17 +341,43 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
                 <span className={clsx('truncate pr-3', labelReveal)}>Back to Coach Portal</span>
               </Link>
             ) : null}
-            <div className="flex h-12 items-center overflow-hidden rounded-[var(--radius-control)] bg-white/5">
+            <Link
+              href="/me/settings"
+              title="Settings"
+              aria-current={active('/me/settings') ? 'page' : undefined}
+              onClick={(e) => guardNavClick(e, '/me/settings')}
+              className={clsx(
+                'flex h-10 items-center overflow-hidden rounded-[var(--radius-control)] text-[0.9rem] font-semibold transition-colors',
+                active('/me/settings') ? 'bg-blue text-white' : 'text-neutral-300 hover:bg-white/10 hover:text-white',
+              )}
+            >
+              <span className={clsx('flex h-10 w-10 shrink-0 items-center justify-center', active('/me/settings') ? 'text-white' : 'text-neutral-400')}>
+                <ClientIcon name="settings" />
+              </span>
+              <span className={clsx('pr-3', labelReveal)}>Settings</span>
+            </Link>
+            <Link
+              href="/me/profile"
+              title="Profile"
+              aria-current={active('/me/profile') ? 'page' : undefined}
+              onClick={(e) => guardNavClick(e, '/me/profile')}
+              className={clsx(
+                'flex h-12 items-center overflow-hidden rounded-[var(--radius-control)] transition-colors',
+                active('/me/profile')
+                  ? 'bg-blue text-white shadow-sm'
+                  : 'bg-white/5 hover:bg-white/10',
+              )}
+            >
               <div className="flex h-10 w-10 shrink-0 items-center justify-center">
                 <Avatar name={me.data?.fullName ?? '·'} size={30} />
               </div>
               <div className={clsx('min-w-0 flex-1 pr-2.5', labelReveal)}>
                 <p className="truncate text-sm font-semibold text-white">{me.data?.fullName ?? 'Athlete'}</p>
-                <p className="truncate text-[0.72rem] font-medium text-neutral-400">
-                  {me.data?.username ? `@${me.data.username}` : 'Client Hub'}
+                <p className={clsx('truncate text-[0.72rem] font-medium', active('/me/profile') ? 'text-white/80' : 'text-neutral-400')}>
+                  {me.data?.username ? `@${me.data.username}` : 'Profile'}
                 </p>
               </div>
-            </div>
+            </Link>
             <button
               type="button"
               onClick={() => setConfirmSignOut(true)}
@@ -377,7 +449,7 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
       {/* Mobile / iOS Bottom Tab Navigation */}
       <nav
         aria-label="Mobile tabs"
-        className="fixed bottom-0 left-[3.75rem] right-0 z-30 border-t border-rule-strong bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
+        className="fixed bottom-0 left-[3.75rem] right-0 z-30 border-t border-rule-strong bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
       >
         <ul className="grid grid-cols-5">
           {bottomNav.map((n) => {
@@ -388,6 +460,7 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
                 <Link
                   href={n.href}
                   aria-current={isCurrent ? 'page' : undefined}
+                  onClick={(e) => guardNavClick(e, n.href)}
                   className={clsx(
                     'relative flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[0.68rem] font-bold',
                     isCurrent ? 'text-blue' : 'text-ink-2',
@@ -423,6 +496,19 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
         danger
         busy={signingOut}
         onConfirm={signOut}
+      />
+
+      <ConfirmSheet
+        open={Boolean(pendingNavHref)}
+        onClose={() => setPendingNavHref(null)}
+        title="Leave active workout?"
+        body="You have a workout in progress. Your logged sets are saved, and you can resume anytime from Workouts. Are you sure you want to switch tabs?"
+        confirmLabel="Leave workout"
+        onConfirm={() => {
+          const dest = pendingNavHref;
+          setPendingNavHref(null);
+          if (dest) router.push(dest);
+        }}
       />
     </div>
   );

@@ -741,6 +741,24 @@ function ClientWorkoutsInner() {
   const activeSession = w?.session ?? null;
   const editingSession = editSessionId ? (editSessionQ.data ?? null) : null;
   const targetSession = editSessionId ? editingSession : activeSession;
+
+  const hasInProgressWorkout = targetSession?.status === 'IN_PROGRESS';
+  useEffect(() => {
+    const win = window as { __fitntrackActiveWorkout?: boolean };
+    win.__fitntrackActiveWorkout = hasInProgressWorkout;
+    return () => {
+      win.__fitntrackActiveWorkout = false;
+    };
+  }, [hasInProgressWorkout]);
+
+  useEffect(() => {
+    if (!hasInProgressWorkout) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [hasInProgressWorkout]);
   const matchedEditProgramDay =
     editingSession?.programDayId && programQ.data?.program.days
       ? programQ.data.program.days.find((d) => d.id === editingSession.programDayId) ?? null

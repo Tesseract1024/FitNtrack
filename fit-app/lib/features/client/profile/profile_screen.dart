@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
@@ -170,6 +171,22 @@ class ProfileScreen extends ConsumerWidget {
                 title: 'Name and mobile number',
                 value: 'Update your profile information',
                 onTap: () => showEditDetailsSheet(context),
+              ),
+            ]),
+            const SizedBox(height: 16),
+            const _SectionTitle('Preferences'),
+            _Group(children: [
+              _Row(
+                icon: Icons.tune_rounded,
+                title: 'Settings & theme',
+                value: 'Dark mode, units, rest timer & notifications',
+                onTap: () => context.push('/settings'),
+              ),
+              _Row(
+                icon: Icons.health_and_safety_outlined,
+                title: 'Health & Fitness Check',
+                value: 'View or update your PAR-Q screening',
+                onTap: () => context.push('/client/health-check'),
               ),
             ]),
             const SizedBox(height: 18),

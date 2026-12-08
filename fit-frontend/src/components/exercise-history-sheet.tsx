@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { LineChart } from '@/components/chart';
+import { BarChart } from '@/components/chart';
 import { ErrorNote, LoadingRows, Sheet } from '@/components/ui';
 import { get } from '@/lib/api';
 import { fmtDay } from '@/lib/format';
@@ -90,7 +90,7 @@ export function ExerciseHistorySheet({
                   </button>
                 </div>
               </div>
-              <LineChart height={160} points={points} unit="kg" />
+              <BarChart height={175} points={points} unit="kg" />
             </div>
           ) : null}
 

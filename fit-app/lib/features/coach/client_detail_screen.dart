@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,7 +17,9 @@ import 'data/coach_models.dart';
 import 'data/coach_providers.dart';
 import 'widgets/assign_sheet.dart';
 import 'widgets/coach_calendar_tab.dart';
+import 'widgets/coach_client_progress_tab.dart';
 import 'widgets/coach_widgets.dart';
+import 'widgets/health_screening_card.dart';
 import 'widgets/review_sheet.dart';
 
 const _dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -90,7 +92,10 @@ class ClientDetailScreen extends ConsumerWidget {
               _TrainingTab(o: o),
               CoachClientCalendarView(clientId: clientId),
               _CheckinsTab(clientId: clientId),
-              _ProgressTab(o: o),
+              CoachClientProgressTab(
+                o: o,
+                onRespondPain: (r) => _respondPain(context, ref, o.client.id, r),
+              ),
               _NotesTab(clientId: clientId),
             ]),
           ),
@@ -493,7 +498,7 @@ class _OverviewTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     String kg(double? v) => v == null
-        ? '–'
+        ? 'â€“'
         : (v == v.roundToDouble()
             ? v.toStringAsFixed(0)
             : v.toStringAsFixed(1));
@@ -535,6 +540,8 @@ class _OverviewTab extends StatelessWidget {
             ]);
           }),
           const SizedBox(height: 16),
+          CoachHealthScreeningCard(clientId: o.client.id),
+          const SizedBox(height: 16),
           const SectionHeader('Program'),
           AppCard(
             child: o.programName == null
@@ -563,7 +570,7 @@ class _OverviewTab extends StatelessWidget {
                               o.trainingWeekdays
                                   .map((d) => _dayNames[d - 1])
                                   .join(', '),
-                          ].join('  ·  '),
+                          ].join('  Â·  '),
                           style: AppText.body
                               .copyWith(color: p.muted, fontSize: 15),
                         ),
@@ -626,7 +633,7 @@ class _OverviewTab extends StatelessWidget {
                                     plural(o.recentSessions[i].sets, 'set'),
                                   if (o.recentSessions[i].durationSec != null)
                                     '${(o.recentSessions[i].durationSec! / 60).round()} min',
-                                ].join('  ·  '),
+                                ].join('  Â·  '),
                                 style: AppText.caption
                                     .copyWith(color: p.muted, fontSize: 13),
                               ),
@@ -716,7 +723,7 @@ class _TrainingTab extends ConsumerWidget {
                     Row(children: [
                       Expanded(
                           child: _MiniKpi(
-                              label: 'Sessions · 7d',
+                              label: 'Sessions Â· 7d',
                               value: '$last7',
                               sub: '${completed.length} in 30d')),
                       const SizedBox(width: 8),
@@ -726,7 +733,7 @@ class _TrainingTab extends ConsumerWidget {
                           value:
                               '${o.workoutsCompleted}/${o.workoutsScheduled}',
                           sub: o.adherencePct != null
-                              ? '${o.adherencePct}% · 30d'
+                              ? '${o.adherencePct}% Â· 30d'
                               : 'No plan',
                         ),
                       ),
@@ -736,7 +743,7 @@ class _TrainingTab extends ConsumerWidget {
                       Expanded(
                           child: _MiniKpi(
                               label: 'Avg session',
-                              value: avgMin != null ? '$avgMin min' : '—',
+                              value: avgMin != null ? '$avgMin min' : 'â€”',
                               sub: 'Completed')),
                       const SizedBox(width: 8),
                       Expanded(
@@ -744,7 +751,7 @@ class _TrainingTab extends ConsumerWidget {
                           label: 'Last session',
                           value: last?.scheduledDate != null
                               ? shortDate(last!.scheduledDate!)
-                              : '—',
+                              : 'â€”',
                           sub: last?.title ?? 'None yet',
                         ),
                       ),
@@ -845,7 +852,7 @@ class _CoachSessionCard extends StatelessWidget {
                     '${(s.durationSec! / 60).round()} min',
                   '${s.sets.length} sets',
                   if (s.rating != null) '${s.rating}/5',
-                ].join(' · '),
+                ].join(' Â· '),
                 style: AppText.caption.copyWith(color: p.muted, fontSize: 12),
               ),
             ]),
@@ -908,7 +915,7 @@ class _CoachSessionDetailScreen extends ConsumerWidget {
                               if (s.scheduledDate != null)
                                 shortDate(s.scheduledDate!),
                               if (s.programName != null) s.programName!,
-                            ].join(' · '),
+                            ].join(' Â· '),
                             style: AppText.caption.copyWith(color: p.muted),
                           ),
                         ]),
@@ -922,7 +929,7 @@ class _CoachSessionDetailScreen extends ConsumerWidget {
                       label: 'Duration',
                       value: s.durationSec != null
                           ? '${(s.durationSec! / 60).round()} min'
-                          : '—',
+                          : 'â€”',
                       sub: 'Session time',
                     ),
                   ),
@@ -949,7 +956,7 @@ class _CoachSessionDetailScreen extends ConsumerWidget {
                   Expanded(
                     child: _MiniKpi(
                       label: 'Difficulty',
-                      value: s.rating != null ? '${s.rating} of 5' : '—',
+                      value: s.rating != null ? '${s.rating} of 5' : 'â€”',
                       sub: 'Client effort',
                     ),
                   ),
@@ -1011,7 +1018,7 @@ class _CoachSessionDetailScreen extends ConsumerWidget {
                                           Text(
                                             ex.targetSets != null &&
                                                     ex.targetReps != null
-                                                ? 'Prescribed ${ex.targetSets} × ${ex.targetReps} reps'
+                                                ? 'Prescribed ${ex.targetSets} Ã— ${ex.targetReps} reps'
                                                 : ex.muscleGroup,
                                             style: AppText.caption.copyWith(
                                                 color: p.muted, fontSize: 12),
@@ -1091,14 +1098,14 @@ class _CoachSessionDetailScreen extends ConsumerWidget {
                                         child: Text(
                                           st.weightKg != null
                                               ? '${st.weightKg} kg'
-                                              : '—',
+                                              : 'â€”',
                                           style: AppText.caption,
                                         ),
                                       ),
                                       Text(
                                         st.rpe != null
                                             ? 'RPE ${st.rpe}'
-                                            : (st.isWarmup ? 'Warm-up' : '—'),
+                                            : (st.isWarmup ? 'Warm-up' : 'â€”'),
                                         style: AppText.caption
                                             .copyWith(color: p.muted),
                                       ),
@@ -1183,7 +1190,7 @@ class _Coach1RmSheet extends ConsumerWidget {
                   if (best != null)
                     AppCard(
                       child: Text(
-                        'Best: ${jd(best['weightKg']) ?? 0} kg × ${ji(best['reps']) ?? 0}  ·  e1RM ${jd(best['estimated1Rm']) ?? 0} kg',
+                        'Best: ${jd(best['weightKg']) ?? 0} kg Ã— ${ji(best['reps']) ?? 0}  Â·  e1RM ${jd(best['estimated1Rm']) ?? 0} kg',
                         style: AppText.bodyStrong,
                       ),
                     ),
@@ -1262,265 +1269,6 @@ class _CheckinsTab extends ConsumerWidget {
                 ),
         );
   }
-}
-
-class _ProgressTab extends ConsumerWidget {
-  const _ProgressTab({required this.o});
-  final ClientOverview o;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final p = context.palette;
-    String n(double? v) => v == null
-        ? '–'
-        : (v == v.roundToDouble()
-            ? v.toStringAsFixed(0)
-            : v.toStringAsFixed(1));
-    final logs = ref.watch(clientDailyLogsProvider(o.client.id));
-    final painReports = ref.watch(clientPainReportsProvider(o.client.id));
-    final photos = ref.watch(clientPhotosProvider(o.client.id));
-    return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-        children: [
-          const SectionHeader('Progress photos'),
-          photos.when(
-            loading: () => const SkeletonBox(height: 110),
-            error: (e, _) => ErrorView(
-                error: e,
-                onRetry: () =>
-                    ref.invalidate(clientPhotosProvider(o.client.id))),
-            data: (list) => list.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text('No progress photos yet.',
-                        style: AppText.body.copyWith(color: p.muted)),
-                  )
-                : Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: SizedBox(
-                      height: 170,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: list.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 10),
-                        itemBuilder: (_, i) {
-                          final ph = list[i];
-                          return SizedBox(
-                            width: 128,
-                            child: AppCard(
-                              padding: const EdgeInsets.all(6),
-                              child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Expanded(
-                                      child: ClipRRect(
-                                        borderRadius: BorderRadius.circular(8),
-                                        child: Image.network(
-                                          ph.url,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) => Center(
-                                              child: Icon(
-                                                  Icons.broken_image_outlined,
-                                                  color: p.muted)),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      '${ph.pose.toLowerCase()}${ph.takenAt != null ? ' · ${shortDate(ph.takenAt!)}' : ''}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppText.caption.copyWith(
-                                          color: p.muted, fontSize: 12),
-                                    ),
-                                  ]),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-          ),
-          const SectionHeader('Pain & discomfort'),
-          painReports.when(
-            loading: () => const SkeletonBox(height: 80),
-            error: (e, _) => ErrorView(
-                error: e,
-                onRetry: () =>
-                    ref.invalidate(clientPainReportsProvider(o.client.id))),
-            data: (list) => list.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text('No pain or discomfort reports.',
-                        style: AppText.body.copyWith(color: p.muted)),
-                  )
-                : Column(children: [
-                    for (final r in list.take(6))
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: AppCard(
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(children: [
-                                  Expanded(
-                                      child: Text(r.bodyArea,
-                                          style: AppText.bodyStrong)),
-                                  StatusChip(
-                                    r.isActive
-                                        ? 'Active · ${r.severity}/10'
-                                        : 'Resolved',
-                                    tone: r.isActive
-                                        ? ChipTone.bad
-                                        : ChipTone.good,
-                                  ),
-                                ]),
-                                const SizedBox(height: 4),
-                                Text(
-                                  [
-                                    if (r.reportedDate != null)
-                                      shortDate(r.reportedDate!),
-                                    if (r.exerciseName != null) r.exerciseName!,
-                                  ].join('  ·  '),
-                                  style:
-                                      AppText.caption.copyWith(color: p.muted),
-                                ),
-                                if ((r.notes ?? '').isNotEmpty) ...[
-                                  const SizedBox(height: 6),
-                                  Text(r.notes!,
-                                      style:
-                                          AppText.body.copyWith(fontSize: 14)),
-                                ],
-                                if ((r.coachResponse ?? '').isNotEmpty) ...[
-                                  const SizedBox(height: 6),
-                                  Text('Coach response: ${r.coachResponse!}',
-                                      style: AppText.caption
-                                          .copyWith(color: p.text)),
-                                ],
-                                if (!o.client.isDeleted) ...[
-                                  const SizedBox(height: 6),
-                                  Align(
-                                    alignment: Alignment.centerRight,
-                                    child: TextButton(
-                                      onPressed: () => _respondPain(
-                                          context, ref, o.client.id, r),
-                                      child: Text(r.isActive
-                                          ? 'Respond / Resolve'
-                                          : 'Update response'),
-                                    ),
-                                  ),
-                                ],
-                              ]),
-                        ),
-                      ),
-                  ]),
-          ),
-          const SizedBox(height: 8),
-          AppCard(
-            child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _Mini(
-                      label: 'Start',
-                      value:
-                          o.startingKg == null ? '–' : '${n(o.startingKg)} kg'),
-                  _Mini(
-                      label: 'Now',
-                      value:
-                          o.currentKg == null ? '–' : '${n(o.currentKg)} kg'),
-                  _Mini(
-                      label: 'Goal',
-                      value: o.goalKg == null ? '–' : '${n(o.goalKg)} kg'),
-                  _Mini(
-                    label: 'Change',
-                    value: o.changeKg == null
-                        ? '–'
-                        : '${o.changeKg! > 0 ? '+' : ''}${n(o.changeKg)} kg',
-                  ),
-                ]),
-          ),
-          const SizedBox(height: 16),
-          const SectionHeader('Daily logs, last 30 days'),
-          logs.when(
-            loading: () => const SkeletonBox(height: 160),
-            error: (e, _) => SizedBox(
-                height: 180,
-                child: ErrorView(
-                    error: e,
-                    onRetry: () =>
-                        ref.invalidate(clientDailyLogsProvider(o.client.id)))),
-            data: (list) => list.isEmpty
-                ? Text('No daily logs yet.',
-                    style: AppText.body.copyWith(color: p.muted))
-                : AppCard(
-                    padding: EdgeInsets.zero,
-                    child: Column(children: [
-                      for (var i = 0; i < list.length; i++) ...[
-                        if (i > 0) Divider(height: 1, color: p.line),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                          child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                SizedBox(
-                                    width: 64,
-                                    child: Text(shortDate(list[i].date),
-                                        style: AppText.bodyStrong
-                                            .copyWith(fontSize: 15))),
-                                Expanded(
-                                  child: Wrap(
-                                      spacing: 10,
-                                      runSpacing: 4,
-                                      children: [
-                                        if (list[i].weightKg != null)
-                                          _Tag('${n(list[i].weightKg)} kg'),
-                                        if (list[i].steps != null)
-                                          _Tag('${list[i].steps} steps'),
-                                        if (list[i].sleepHours != null)
-                                          _Tag(
-                                              '${n(list[i].sleepHours)} h sleep'),
-                                        if (list[i].waterLiters != null &&
-                                            list[i].waterLiters! > 0)
-                                          _Tag(
-                                              '${n(list[i].waterLiters)} L water',
-                                              color: p.water),
-                                        if (list[i].energy != null)
-                                          _Tag('Energy ${list[i].energy}/5'),
-                                        if (list[i].mood != null)
-                                          _Tag('Mood ${list[i].mood}/5'),
-                                      ]),
-                                ),
-                              ]),
-                        ),
-                      ],
-                    ]),
-                  ),
-          ),
-        ]);
-  }
-}
-
-class _Mini extends StatelessWidget {
-  const _Mini({required this.label, required this.value});
-  final String label, value;
-  @override
-  Widget build(BuildContext context) => Column(children: [
-        Text(value, style: AppText.bodyStrong),
-        Text(label,
-            style: AppText.caption
-                .copyWith(color: context.palette.muted, fontSize: 12)),
-      ]);
-}
-
-class _Tag extends StatelessWidget {
-  const _Tag(this.text, {this.color});
-  final String text;
-  final Color? color;
-  @override
-  Widget build(BuildContext context) => Text(text,
-      style: AppText.caption
-          .copyWith(fontSize: 14, color: color ?? context.palette.text));
 }
 
 class _NotesTab extends ConsumerStatefulWidget {
@@ -1771,7 +1519,7 @@ class _PainRespondSheetState extends ConsumerState<_PainRespondSheet> {
           const SizedBox(height: 16),
           FilledButton(
               onPressed: _saving ? null : _submit,
-              child: Text(_saving ? 'Saving…' : 'Save')),
+              child: Text(_saving ? 'Savingâ€¦' : 'Save')),
         ],
       ),
     );

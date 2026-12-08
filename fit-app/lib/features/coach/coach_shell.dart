@@ -70,13 +70,17 @@ class CoachShell extends ConsumerWidget {
             },
             destinations: [
               const NavigationDestination(
-                  icon: Icon(Icons.space_dashboard_outlined),
-                  selectedIcon: Icon(Icons.space_dashboard_rounded),
-                  label: 'Today'),
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home_rounded),
+                  label: 'Home'),
               const NavigationDestination(
                   icon: Icon(Icons.people_outline_rounded),
                   selectedIcon: Icon(Icons.people_rounded),
                   label: 'Clients'),
+              const NavigationDestination(
+                  icon: Icon(Icons.calendar_month_outlined),
+                  selectedIcon: Icon(Icons.calendar_month_rounded),
+                  label: 'Calendar'),
               NavigationDestination(
                 icon: Badge(
                     isLabelVisible: toReview > 0,
@@ -87,17 +91,6 @@ class CoachShell extends ConsumerWidget {
                     label: Text('$toReview'),
                     child: const Icon(Icons.fact_check_rounded)),
                 label: 'Check-ins',
-              ),
-              NavigationDestination(
-                icon: Badge(
-                    isLabelVisible: unread > 0,
-                    label: Text(unread > 99 ? '99+' : '$unread'),
-                    child: const Icon(Icons.chat_bubble_outline_rounded)),
-                selectedIcon: Badge(
-                    isLabelVisible: unread > 0,
-                    label: Text(unread > 99 ? '99+' : '$unread'),
-                    child: const Icon(Icons.chat_bubble_rounded)),
-                label: 'Messages',
               ),
               const NavigationDestination(
                   icon: Icon(Icons.menu_book_outlined),
@@ -198,8 +191,8 @@ class _CoachDrawer extends ConsumerWidget {
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                 children: [
                   _DrawerItem(
-                    icon: Icons.space_dashboard_outlined,
-                    label: 'Today',
+                    icon: Icons.home_outlined,
+                    label: 'Home',
                     selected: shell.currentIndex == 0,
                     onTap: () => goBranch(0),
                   ),
@@ -212,25 +205,25 @@ class _CoachDrawer extends ConsumerWidget {
                   _DrawerItem(
                     icon: Icons.calendar_month_outlined,
                     label: 'Calendar',
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      Haptics.tap();
-                      context.push('/coach/calendar');
-                    },
+                    selected: shell.currentIndex == 2,
+                    onTap: () => goBranch(2),
                   ),
                   _DrawerItem(
                     icon: Icons.fact_check_outlined,
                     label: 'Check-ins',
                     badge: toReview > 0 ? '$toReview' : null,
-                    selected: shell.currentIndex == 2,
-                    onTap: () => goBranch(2),
+                    selected: shell.currentIndex == 3,
+                    onTap: () => goBranch(3),
                   ),
                   _DrawerItem(
                     icon: Icons.chat_bubble_outline_rounded,
                     label: 'Messages',
                     badge: unread > 0 ? (unread > 99 ? '99+' : '$unread') : null,
-                    selected: shell.currentIndex == 3,
-                    onTap: () => goBranch(3),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      Haptics.tap();
+                      context.push('/coach/messages');
+                    },
                   ),
                   _DrawerItem(
                     icon: Icons.menu_book_outlined,
@@ -238,9 +231,27 @@ class _CoachDrawer extends ConsumerWidget {
                     selected: shell.currentIndex == 4,
                     onTap: () => goBranch(4),
                   ),
+                  _DrawerItem(
+                    icon: Icons.bar_chart_rounded,
+                    label: 'Progress',
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      Haptics.tap();
+                      context.push('/coach/progress');
+                    },
+                  ),
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Divider(height: 1, color: p.line),
+                  ),
+                  _DrawerItem(
+                    icon: Icons.tune_rounded,
+                    label: 'Settings & theme',
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      Haptics.tap();
+                      context.push('/settings');
+                    },
                   ),
                   _DrawerItem(
                     icon: Icons.lock_outline_rounded,

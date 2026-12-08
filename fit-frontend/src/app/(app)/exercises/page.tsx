@@ -85,7 +85,7 @@ function AttachmentField({ exerciseId, saved, value, onChange, required, onBusy 
       {progress !== null ? (
         <div className="rounded-[var(--radius-control)] border border-rule p-4">
           <p className="text-sm font-semibold">Uploading… {progress}%</p>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#eceee9]"><div className="h-full rounded-full bg-blue transition-[width]" style={{ width: `${progress}%` }} /></div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2"><div className="h-full rounded-full bg-blue transition-[width]" style={{ width: `${progress}%` }} /></div>
         </div>
       ) : shown ? (
         <div className="flex items-center gap-3 rounded-[var(--radius-control)] border border-rule p-3">
@@ -311,11 +311,44 @@ export default function ExercisesPage() {
     <>
       <PageHeader title="Exercises" note="Your library. Add a YouTube video or a PDF / Excel guide, then add exercises to programs or straight to a client's plan." actions={<button className="btn btn-primary" onClick={openNew}>+ Add an exercise</button>} />
       <div className="panel mb-5 flex flex-wrap items-center justify-between gap-3 p-3.5">
-        <div className="flex flex-wrap items-center gap-3">
-          <input className="input max-w-xs" type="search" placeholder="Search exercises" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search exercises" />
-          <select className="input max-w-[13rem]" value={group} onChange={(e) => { setGroup(e.target.value); setPage(1); }} aria-label="Muscle group"><option value="">All muscle groups</option>{MUSCLE_GROUPS.map((m) => <option key={m} value={m}>{titleCase(m)}</option>)}</select>
+        <div className="flex flex-1 flex-wrap items-center gap-3">
+          <input
+            className="input w-full sm:w-72"
+            type="search"
+            placeholder="Search exercises…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Search exercises"
+          />
+          <select
+            className="input w-full sm:w-52"
+            value={group}
+            onChange={(e) => { setGroup(e.target.value); setPage(1); }}
+            aria-label="Muscle group"
+          >
+            <option value="">All muscle groups</option>
+            {MUSCLE_GROUPS.map((m) => <option key={m} value={m}>{titleCase(m)}</option>)}
+          </select>
+          {(search || group || archived) ? (
+            <button
+              type="button"
+              className="btn btn-text btn-sm"
+              onClick={() => { setSearch(''); setDebounced(''); setGroup(''); setArchived(false); setPage(1); }}
+            >
+              Clear filters
+            </button>
+          ) : null}
         </div>
-        <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-ink-2"><input type="checkbox" checked={archived} onChange={(e) => { setArchived(e.target.checked); setPage(1); }} /> Show archived</label>
+        <div className="flex items-center gap-4">
+          {q.data ? (
+            <span className="faint text-xs font-semibold">
+              {q.data.meta.total} {q.data.meta.total === 1 ? 'exercise' : 'exercises'}
+            </span>
+          ) : null}
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-ink-2">
+            <input type="checkbox" checked={archived} onChange={(e) => { setArchived(e.target.checked); setPage(1); }} /> Show archived
+          </label>
+        </div>
       </div>
       {q.isError ? <ErrorNote error={q.error} retry={() => q.refetch()} /> : (
         <div className="panel overflow-x-auto">
@@ -323,24 +356,36 @@ export default function ExercisesPage() {
             <Empty title={debounced || group ? 'No exercises match' : 'Your library is empty'} action={!debounced && !group ? <button className="btn btn-primary" onClick={openNew}>Add the first exercise</button> : undefined}>{debounced || group ? 'Try a different search.' : 'Add the movements you program most. You pick from this list when building a program.'}</Empty>
           ) : (
             <table className="ledger">
-              <thead><tr><th>Demo</th><th>Exercise</th><th>Muscle group</th><th>Equipment</th><th /></tr></thead>
+              <thead><tr><th>Demo</th><th>Exercise</th><th>Muscle group</th><th>Equipment</th><th className="text-right">Actions</th></tr></thead>
               <tbody>{q.data?.items.map((e) => (
                 <tr key={e.id} className="row-link" onClick={() => edit(e)}>
-                  <td className="w-[6rem]">
+                  <td className="w-[6.5rem]">
                     {e.youtubeVideoId ? (
                       <VideoThumb videoId={e.youtubeVideoId} thumbnailUrl={e.thumbnailUrl} title={e.name} onPlay={() => setVideo({ id: e.youtubeVideoId!, title: e.name })} />
                     ) : e.attachment ? (
                       <button type="button" className="flex items-center" onClick={(ev) => { ev.stopPropagation(); openExerciseFile(e.id).catch((err) => toast.error(err)); }} aria-label={`Open ${e.attachment.name}`}>
                         <FileIcon kind={e.attachment.kind} />
                       </button>
-                    ) : <span className="faint text-sm">None</span>}
+                    ) : (
+                      <span className="inline-flex h-10 w-16 items-center justify-center rounded-[8px] border border-rule bg-surface-2 text-xs font-semibold text-ink-3">
+                        No media
+                      </span>
+                    )}
                   </td>
                   <td>
-                    <span className={`font-semibold ${e.archivedAt ? 'faint' : ''}`}>{e.name}</span>
-                    {e.archivedAt ? <span className="ml-2"><Chip>Archived</Chip></span> : null}
-                    {e.attachment && e.youtubeVideoId ? <span className="faint ml-2 text-[0.78rem]">+ {e.attachment.kind === 'pdf' ? 'PDF' : 'spreadsheet'}</span> : null}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`font-semibold ${e.archivedAt ? 'faint' : 'text-ink'}`}>{e.name}</span>
+                      {e.archivedAt ? <Chip>Archived</Chip> : null}
+                      {e.attachment && e.youtubeVideoId ? (
+                        <Chip tone="blue">+ {e.attachment.kind === 'pdf' ? 'PDF' : 'Sheet'}</Chip>
+                      ) : null}
+                    </div>
+                    {e.description ? (
+                      <p className="muted mt-0.5 line-clamp-1 max-w-md text-xs">{e.description}</p>
+                    ) : null}
                   </td>
-                  <td>{displayMuscleGroup(e)}</td><td className="muted">{e.equipment ?? ''}</td>
+                  <td><Chip>{displayMuscleGroup(e)}</Chip></td>
+                  <td className="muted text-sm">{e.equipment || <span className="faint">—</span>}</td>
                   <td className="num whitespace-nowrap">
                     <div className="inline-flex items-center justify-end gap-2">
                       {e.archivedAt ? (

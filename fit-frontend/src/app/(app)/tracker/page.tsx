@@ -7,13 +7,14 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { WeekPips } from '@/components/chart';
 import { ExerciseHistorySheet } from '@/components/exercise-history-sheet';
+import { SessionBreakdownSheet } from '@/components/session-breakdown';
 import { SubmissionSheet } from '@/components/submission-sheet';
 import { Avatar, Empty, ErrorNote, Plate, Skeleton, type Tone } from '@/components/ui';
 import { get } from '@/lib/api';
 import { fmtDay, relativeTime } from '@/lib/format';
 import type { Overview, RosterRow } from '@/lib/types';
 import { Ledger } from './ledger';
-import { BodyPanel, CheckinsPanel, ConversationPanel, KeyNumbers, Lifts, MuscleBalance, UpNext, WeeklyVolume, WeightPanel, WellbeingPanel } from './panels';
+import { BodyPanel, CheckinsPanel, CompletedWorkoutsPanel, ConversationPanel, KeyNumbers, Lifts, MuscleBalance, UpNext, WeeklyVolume, WeightPanel, WellbeingPanel } from './panels';
 import type { Tracker } from './types';
 
 const RANGES = [7, 30, 90] as const;
@@ -155,6 +156,7 @@ function Flags({ t }: { t: Tracker }) {
 function TrackerView({ clientId, range, onRange }: { clientId: string; range: Range; onRange: (r: Range) => void }) {
   const [checkin, setCheckin] = useState<string | null>(null);
   const [historyId, setHistoryId] = useState<string | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
   const q = useQuery({
     queryKey: ['tracker', clientId, range],
     queryFn: () => get<Tracker>(`admin/dashboard/clients/${clientId}/tracker`, { days: range }),
@@ -180,7 +182,7 @@ function TrackerView({ clientId, range, onRange }: { clientId: string; range: Ra
       <Header t={t} range={range} onRange={onRange} />
       <Flags t={t} />
       <KeyNumbers t={t} />
-      <Ledger key={`${t.client.id}-${t.range.days}`} days={t.days} upcoming={t.upcoming} onOpenCheckin={setCheckin} />
+      <Ledger key={`${t.client.id}-${t.range.days}`} days={t.days} upcoming={t.upcoming} onOpenCheckin={setCheckin} onOpenSession={setSessionId} />
       <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
         <WeightPanel t={t} />
         <WellbeingPanel t={t} />
@@ -191,8 +193,9 @@ function TrackerView({ clientId, range, onRange }: { clientId: string; range: Ra
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
         <Lifts t={t} onSelectExercise={setHistoryId} />
-        <BodyPanel t={t} />
+        <CompletedWorkoutsPanel t={t} onOpenSession={setSessionId} />
       </div>
+      <BodyPanel t={t} />
       <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
         <UpNext t={t} />
         <CheckinsPanel t={t} onOpen={setCheckin} />
@@ -203,6 +206,7 @@ function TrackerView({ clientId, range, onRange }: { clientId: string; range: Ra
       </p>
       <SubmissionSheet id={checkin} onClose={() => { setCheckin(null); void q.refetch(); }} />
       <ExerciseHistorySheet exerciseId={historyId} clientId={t.client.id} onClose={() => setHistoryId(null)} />
+      <SessionBreakdownSheet sessionId={sessionId} onClose={() => setSessionId(null)} onHistory={setHistoryId} />
     </div>
   );
 }
