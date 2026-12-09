@@ -200,7 +200,7 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
   return (
     <div
       className={clsx(
-        'min-h-[100dvh] bg-paper pl-[3.75rem] transition-[padding] duration-300 ease-out',
+        'min-h-[100dvh] bg-paper pl-0 transition-[padding] duration-300 ease-out',
         desktopOpen ? 'lg:pl-[15.75rem]' : 'lg:pl-[3.75rem]',
       )}
     >
@@ -210,6 +210,52 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
       >
         Skip to main content
       </a>
+
+      {/* Mobile / iOS standalone top bar with safe-area top inset */}
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-rule bg-paper/95 px-3.5 pb-2.5 pt-[calc(0.625rem+var(--safe-area-top))] pl-[calc(0.875rem+var(--safe-area-left))] pr-[calc(0.875rem+var(--safe-area-right))] backdrop-blur-xl lg:hidden">
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Open navigation menu"
+            aria-expanded={mobileOpen}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-rule bg-surface text-ink hover:bg-surface-2"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <Link href="/me" className="flex min-w-0 items-center gap-2" onClick={(e) => guardNavClick(e, '/me')}>
+            <BrandMark />
+            <span className="truncate text-base font-extrabold tracking-tight text-ink">Fit N Track</span>
+          </Link>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Link
+            href="/me/notifications"
+            aria-label="Notifications"
+            onClick={(e) => guardNavClick(e, '/me/notifications')}
+            className="relative inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] text-ink-2 hover:bg-surface"
+          >
+            <ClientIcon name="notifications" />
+            {notifCount > 0 ? (
+              <span className="absolute right-1.5 top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-blue px-1 text-[0.62rem] font-extrabold text-white">
+                {notifCount}
+              </span>
+            ) : null}
+          </Link>
+          <Link
+            href="/me/profile"
+            aria-label="Profile"
+            onClick={(e) => guardNavClick(e, '/me/profile')}
+            className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] hover:bg-surface"
+          >
+            <Avatar name={me.data?.fullName ?? '·'} size={30} />
+          </Link>
+        </div>
+      </header>
 
       {/* Mobile & tablet backdrop when sidebar is expanded */}
       <div
@@ -221,15 +267,15 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
         aria-hidden="true"
       />
 
-      {/* Single unified left sidebar for all screen sizes */}
+      {/* Slide-out drawer on mobile, collapsible sidebar on desktop */}
       <aside
         className={clsx(
-          'fixed inset-y-0 left-0 z-50 overflow-y-auto overflow-x-hidden bg-ink px-2.5 py-5 transition-[width] duration-300 ease-out lg:z-30 lg:py-6',
-          mobileOpen ? 'w-[15.75rem] shadow-2xl lg:shadow-none' : 'w-[3.75rem]',
+          'fixed inset-y-0 left-0 z-50 overflow-y-auto overflow-x-hidden bg-ink px-2.5 pb-[calc(1.25rem+var(--safe-area-bottom))] pl-[calc(0.625rem+var(--safe-area-left))] pt-[calc(1.25rem+var(--safe-area-top))] transition-[transform,width] duration-300 ease-out lg:z-30 lg:translate-x-0 lg:px-2.5 lg:py-6',
+          mobileOpen ? 'w-[16rem] translate-x-0 shadow-2xl lg:shadow-none' : 'w-[16rem] -translate-x-full',
           desktopOpen ? 'lg:w-[15.75rem]' : 'lg:w-[3.75rem]',
         )}
       >
-        <nav aria-label="Client navigation" className="flex h-full flex-col text-neutral-200">
+        <nav aria-label="Client navigation" className="flex min-h-full flex-col text-neutral-200">
           <div className="relative mb-6 flex h-10 items-center overflow-hidden">
             <Link href="/me" className={clsx('flex items-center overflow-hidden pr-10', labelReveal)}>
               <span className="flex h-10 w-10 shrink-0 items-center justify-center">
@@ -398,7 +444,7 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
         </nav>
       </aside>
 
-      <main id="main-content" tabIndex={-1} className="min-w-0 px-3.5 pt-6 pb-[calc(5.75rem+env(safe-area-inset-bottom))] outline-none sm:px-8 sm:pt-7 lg:px-10 lg:py-9">
+      <main id="main-content" tabIndex={-1} className="min-w-0 px-3.5 pt-4 pb-[calc(5.75rem+var(--safe-area-bottom))] pl-[calc(0.875rem+var(--safe-area-left))] pr-[calc(0.875rem+var(--safe-area-right))] outline-none sm:px-8 sm:pt-7 lg:px-10 lg:py-9">
         <div className="mx-auto max-w-[76rem]">
           {me.data?.impersonatedBy ? (
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-control)] border border-amber-300 bg-yellow-tint px-4 py-2.5 text-sm font-semibold text-amber-900">
@@ -449,7 +495,7 @@ export default function ClientLayout({ children }: { children: ReactNode }) {
       {/* Mobile / iOS Bottom Tab Navigation */}
       <nav
         aria-label="Mobile tabs"
-        className="fixed bottom-0 left-[3.75rem] right-0 z-30 border-t border-rule-strong bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
+        className="fixed bottom-0 inset-x-0 z-30 border-t border-rule-strong bg-surface/95 pb-[var(--safe-area-bottom)] pl-[var(--safe-area-left)] pr-[var(--safe-area-right)] backdrop-blur-xl lg:hidden"
       >
         <ul className="grid grid-cols-5">
           {bottomNav.map((n) => {

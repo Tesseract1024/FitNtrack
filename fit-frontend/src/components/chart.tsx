@@ -16,7 +16,7 @@ export function LineChart({ points, unit, goal, height = 200, emptyText = 'No re
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setW(Math.max(260, Math.round(e.contentRect.width))));
+    const ro = new ResizeObserver(([e]) => setW(Math.max(180, Math.round(e.contentRect.width))));
     ro.observe(el);
     return () => ro.disconnect();
   }, [points.length === 0]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -86,7 +86,7 @@ export function BarChart({
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setW(Math.max(260, Math.round(e.contentRect.width))));
+    const ro = new ResizeObserver(([e]) => setW(Math.max(180, Math.round(e.contentRect.width))));
     ro.observe(el);
     return () => ro.disconnect();
   }, [points.length === 0]); // eslint-disable-line react-hooks/exhaustive-deps

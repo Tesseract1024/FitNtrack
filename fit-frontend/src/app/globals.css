@@ -59,6 +59,12 @@ html[data-compact='true'] {
 }
 
 @layer base {
+  :root {
+    --safe-area-top: env(safe-area-inset-top, 0px);
+    --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-area-left: env(safe-area-inset-left, 0px);
+    --safe-area-right: env(safe-area-inset-right, 0px);
+  }
   html {
     background: var(--color-paper);
     color: var(--color-ink);
@@ -67,6 +73,7 @@ html[data-compact='true'] {
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
     font-variant-numeric: tabular-nums;
     overscroll-behavior: none;
     overflow-x: clip;
@@ -240,16 +247,16 @@ html[data-theme='dark'] .btn-quiet:hover:not(:disabled) { border-color: rgba(255
 
 dialog.sheet {
   margin: auto; border: 1px solid var(--color-rule); border-radius: var(--radius-panel); padding: 0;
-  width: min(35rem, calc(100vw - 1.5rem));
-  max-height: calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  width: min(35rem, calc(100vw - 1.5rem - var(--safe-area-left) - var(--safe-area-right)));
+  max-height: calc(100dvh - 1.5rem - var(--safe-area-top) - var(--safe-area-bottom));
   overflow: hidden;
   background: var(--color-surface); color: var(--color-ink);
   box-shadow: 0 28px 80px rgba(17, 18, 20, 0.28);
 }
-dialog.sheet.wide { width: min(54rem, calc(100vw - 1.5rem)); }
+dialog.sheet.wide { width: min(54rem, calc(100vw - 1.5rem - var(--safe-area-left) - var(--safe-area-right))); }
 dialog.sheet::backdrop { background: rgba(17, 18, 20, 0.5); backdrop-filter: blur(4px); }
 
-@media (max-width: 767px) {
+@media (pointer: coarse), (max-width: 1023px) {
   .input { font-size: 16px; }
   .btn { min-height: 2.75rem; }
   .btn-sm { min-height: 2.35rem; }

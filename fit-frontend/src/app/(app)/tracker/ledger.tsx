@@ -280,8 +280,8 @@ export function Ledger({ days, upcoming, onOpenCheckin, onOpenSession }: { days:
                 onClick={() => setSelected(d.date)}
                 onKeyDown={(e) => move(e, d.date)}
                 className={clsx(
-                  'relative flex flex-col overflow-hidden rounded-[6px] border text-left transition-all',
-                  compact ? 'h-9 items-center justify-center' : 'min-h-[4.75rem] p-1.5 pl-2.5',
+                  'relative flex min-w-0 flex-col overflow-hidden rounded-[6px] border text-left transition-all',
+                  compact ? 'h-9 items-center justify-center' : 'min-h-[4.25rem] p-1 pl-1.5 sm:min-h-[4.75rem] sm:p-1.5 sm:pl-2.5',
                   CELL[d.state],
                   hasActiveFilter && !matched && 'opacity-20 grayscale',
                   hasActiveFilter && matched && 'ring-1 ring-ink/30',

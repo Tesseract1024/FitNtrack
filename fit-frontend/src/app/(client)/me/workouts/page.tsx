@@ -293,13 +293,16 @@ function ExerciseLoggerCard({
               <tr key={row.setNumber} className={row.completed ? 'bg-green-tint/35' : undefined}>
                 <td className="font-bold text-ink">{row.setNumber}</td>
                 <td>
-                  <input
-                    type="checkbox"
-                    checked={row.isWarmup}
-                    disabled={isLocked}
-                    onChange={(e) => updateSet(idx, { isWarmup: e.target.checked })}
-                    aria-label={`Set ${row.setNumber} warmup`}
-                  />
+                  <label className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center sm:min-h-0 sm:min-w-0">
+                    <input
+                      type="checkbox"
+                      className="h-5 w-5 accent-[var(--color-blue)] sm:h-4 sm:w-4"
+                      checked={row.isWarmup}
+                      disabled={isLocked}
+                      onChange={(e) => updateSet(idx, { isWarmup: e.target.checked })}
+                      aria-label={`Set ${row.setNumber} warmup`}
+                    />
+                  </label>
                 </td>
                 <td>
                   <input
@@ -379,7 +382,7 @@ function ExerciseLoggerCard({
                     aria-pressed={row.completed}
                     aria-label={row.completed ? `Set ${row.setNumber} completed` : `Mark set ${row.setNumber} complete`}
                     className={clsx(
-                      'inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors',
+                      'inline-flex h-11 w-11 items-center justify-center rounded-full border transition-colors sm:h-9 sm:w-9',
                       row.completed
                         ? 'border-green bg-green text-white shadow-sm hover:bg-green/90'
                         : 'border-rule-strong bg-surface text-ink-3 hover:border-green hover:text-green',
@@ -392,7 +395,7 @@ function ExerciseLoggerCard({
                 </td>
                 <td className="num">
                   {sets.length > 1 && !isLocked ? (
-                    <button type="button" onClick={() => removeSet(idx)} className="btn btn-text text-xs text-red">
+                    <button type="button" onClick={() => removeSet(idx)} aria-label={`Remove set ${row.setNumber}`} className="btn btn-text min-h-[44px] min-w-[44px] text-base text-red sm:min-h-[1.9rem] sm:min-w-0 sm:text-xs">
                       ×
                     </button>
                   ) : null}
@@ -929,19 +932,19 @@ function ClientWorkoutsInner() {
 
       {/* Rest Timer Banner */}
       {restLeft > 0 ? (
-        <div className="sticky top-3 z-20 mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-panel)] bg-ink px-5 py-3.5 text-white shadow-lg">
+        <div className="sticky top-[calc(4rem+var(--safe-area-top))] z-20 mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-panel)] bg-ink px-4 py-3 text-white shadow-lg sm:px-5 sm:py-3.5 lg:top-3">
           <div className="flex items-center gap-3">
             <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-blue-400" />
             <span className="text-sm font-semibold text-slate-300">Rest Timer</span>
             <span className="text-2xl font-bold tabular-nums text-white">{fmtClock(restLeft)}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => setRestLeft((s) => Math.max(0, s - 15))} className="rounded-md border border-white/20 bg-white/10 px-2.5 py-1 text-xs font-bold hover:bg-white/20">-15s</button>
-            <button type="button" onClick={() => setRestLeft((s) => s + 15)} className="rounded-md border border-white/20 bg-white/10 px-2.5 py-1 text-xs font-bold hover:bg-white/20">+15s</button>
-            <button type="button" onClick={() => setRestPaused((p) => !p)} className="rounded-md bg-blue px-3 py-1 text-xs font-bold text-white hover:bg-blue-deep">
+            <button type="button" onClick={() => setRestLeft((s) => Math.max(0, s - 15))} className="min-h-[40px] rounded-md border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold hover:bg-white/20">-15s</button>
+            <button type="button" onClick={() => setRestLeft((s) => s + 15)} className="min-h-[40px] rounded-md border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold hover:bg-white/20">+15s</button>
+            <button type="button" onClick={() => setRestPaused((p) => !p)} className="min-h-[40px] rounded-md bg-blue px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-deep">
               {restPaused ? 'Resume' : 'Pause'}
             </button>
-            <button type="button" onClick={() => setRestLeft(0)} className="rounded-md border border-white/20 bg-white/10 px-2.5 py-1 text-xs font-bold hover:bg-white/20">Dismiss</button>
+            <button type="button" onClick={() => setRestLeft(0)} className="min-h-[40px] rounded-md border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold hover:bg-white/20">Dismiss</button>
           </div>
         </div>
       ) : null}
@@ -978,7 +981,7 @@ function ClientWorkoutsInner() {
                         type="button"
                         onClick={() => setWorkoutPaused((p) => !p)}
                         aria-label={workoutPaused ? 'Resume workout timer' : 'Pause workout timer'}
-                        className="ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-surface text-ink-2 hover:bg-blue hover:text-white"
+                        className="ml-0.5 inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink-2 hover:bg-blue hover:text-white sm:h-7 sm:w-7"
                       >
                         {workoutPaused ? (
                           <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4" /></svg>
@@ -1357,7 +1360,7 @@ function ClientWorkoutsInner() {
             <div className="grid gap-4 md:grid-cols-2">
               {programQ.data.program.days.map((day) => (
                 <div key={day.id} className="panel overflow-hidden">
-                  <div className="flex items-center justify-between border-b border-rule bg-paper/70 px-5 py-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule bg-paper/70 px-4 py-3.5 sm:px-5">
                     <div>
                       <span className="text-xs font-bold uppercase tracking-wider text-ink-3">Day {day.dayNumber}</span>
                       <h3 className="text-base font-bold text-ink">{day.name}</h3>
@@ -1462,7 +1465,7 @@ function ClientWorkoutsInner() {
                       {s.rating ? ` · Rated ${s.rating}/5` : ''}
                     </p>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <span className="text-xs font-bold text-ink-3">{s.sets.length} sets logged</span>
                     {s.sets.length > 0 ? (
                       <button
@@ -1569,6 +1572,7 @@ function ClientWorkoutsInner() {
                 <div className="flex items-center gap-1.5">
                   <input
                     type="number"
+                    inputMode="numeric"
                     min={1}
                     max={600}
                     className="input w-20 py-1 text-center text-sm font-bold"
@@ -1590,7 +1594,7 @@ function ClientWorkoutsInner() {
                     type="button"
                     onClick={() => setEditingTime(true)}
                     aria-label="Edit workout time"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-rule bg-surface text-ink-2 hover:bg-surface-2"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-rule bg-surface text-ink-2 hover:bg-surface-2 sm:h-8 sm:w-8"
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M12 20h9" />

@@ -217,8 +217,8 @@ export default function ProfilePage() {
 
             <dl className="mb-6 divide-y divide-rule rounded-[var(--radius-control)] border border-rule bg-surface-2/35 px-4 text-sm">
               <div className="flex items-center justify-between gap-4 py-3">
-                <dt className="muted">Email</dt>
-                <dd className="font-semibold text-ink">{me.data?.email}</dd>
+                <dt className="muted shrink-0">Email</dt>
+                <dd className="min-w-0 break-all text-right font-semibold text-ink">{me.data?.email}</dd>
               </div>
               <div className="flex items-center justify-between gap-4 py-3">
                 <dt className="muted">Username</dt>

@@ -179,6 +179,7 @@ export function AssignSheet({ open, onClose, clientId, programId, programName }:
                 <span>Custom:</span>
                 <input
                   type="number"
+                  inputMode="numeric"
                   min={1}
                   max={52}
                   value={durationCount}
@@ -207,6 +208,7 @@ export function AssignSheet({ open, onClose, clientId, programId, programName }:
                 <span>Custom:</span>
                 <input
                   type="number"
+                  inputMode="numeric"
                   min={1}
                   max={24}
                   value={durationCount}

@@ -282,6 +282,7 @@ export default function SettingsPage() {
             <Field label="Default rest timer (sec)">
               <input
                 type="number"
+                inputMode="numeric"
                 min={15}
                 max={600}
                 className="input"
@@ -296,7 +297,7 @@ export default function SettingsPage() {
         </section>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-paper/95 px-5 py-3 backdrop-blur lg:left-[15.75rem]">
+      <div className="fixed inset-x-0 bottom-[calc(3.4rem+var(--safe-area-bottom))] z-30 border-t border-rule bg-paper/95 px-4 py-2.5 backdrop-blur lg:bottom-0 lg:left-[15.75rem] lg:px-5 lg:py-3">
         <div className="mx-auto flex max-w-[72rem] items-center justify-between gap-3 lg:px-7">
           <p className="text-sm">
             {dirty ? <span className="font-medium text-ink">You have unsaved settings changes.</span> : <span className="faint">All settings synced</span>}

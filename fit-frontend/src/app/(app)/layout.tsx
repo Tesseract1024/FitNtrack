@@ -32,6 +32,8 @@ function NavIcon({ name }: { name: string }) {
       return <svg {...props}><path d="M6.5 6.5h11" /><path d="M6.5 17.5h11" /><path d="M6 20V4" /><path d="M18 20V4" /><path d="M3 15V9" /><path d="M21 15V9" /></svg>;
     case 'notifications':
       return <svg {...props}><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></svg>;
+    case 'more':
+      return <svg {...props}><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></svg>;
     default:
       return <svg {...props}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>;
   }
@@ -46,6 +48,13 @@ const NAV = [
   { href: '/checkins', label: 'Check-ins', icon: 'checkins' },
   { href: '/programs', label: 'Programs', icon: 'programs' },
   { href: '/exercises', label: 'Exercises', icon: 'exercises' },
+];
+
+const COACH_BOTTOM_NAV = [
+  { href: '/today', label: 'Today', icon: 'today' },
+  { href: '/clients', label: 'Clients', icon: 'clients' },
+  { href: '/programs', label: 'Programs', icon: 'programs' },
+  { href: '/messages', label: 'Messages', icon: 'messages' },
 ];
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -123,7 +132,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div
       className={clsx(
-        'min-h-screen bg-paper pl-[3.75rem] transition-[padding] duration-300 ease-out',
+        'min-h-[100dvh] bg-paper pl-0 transition-[padding] duration-300 ease-out',
         desktopOpen ? 'lg:pl-[15.75rem]' : 'lg:pl-[3.75rem]',
       )}
     >
@@ -133,6 +142,47 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       >
         Skip to main content
       </a>
+
+      {/* Mobile / iOS standalone top bar with safe-area top inset */}
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-rule bg-paper/95 px-3.5 pb-2.5 pt-[calc(0.625rem+var(--safe-area-top))] pl-[calc(0.875rem+var(--safe-area-left))] pr-[calc(0.875rem+var(--safe-area-right))] backdrop-blur-xl lg:hidden">
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Open navigation menu"
+            aria-expanded={mobileOpen}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-rule bg-surface text-ink hover:bg-surface-2"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <Link href="/today" className="flex min-w-0 items-center gap-2">
+            <BrandMark />
+            <span className="truncate text-base font-extrabold tracking-tight text-ink">Fit N Track</span>
+          </Link>
+        </div>
+        <div className="flex items-center gap-1">
+          <Link href="/messages" aria-label="Messages" className="relative inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] text-ink-2 hover:bg-surface">
+            <NavIcon name="messages" />
+            {unreadCount > 0 ? (
+              <span className="absolute right-1.5 top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-blue px-1 text-[0.62rem] font-extrabold text-white">
+                {unreadCount}
+              </span>
+            ) : null}
+          </Link>
+          <Link href="/notifications" aria-label="Notifications" className="relative inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] text-ink-2 hover:bg-surface">
+            <NavIcon name="notifications" />
+            {unreadNotifCount > 0 ? (
+              <span className="absolute right-1.5 top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-blue px-1 text-[0.62rem] font-extrabold text-white">
+                {unreadNotifCount}
+              </span>
+            ) : null}
+          </Link>
+        </div>
+      </header>
 
       {/* Mobile & tablet backdrop when sidebar is expanded */}
       <div
@@ -144,15 +194,15 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         aria-hidden="true"
       />
 
-      {/* Single unified left sidebar for all screen sizes */}
+      {/* Slide-out drawer on mobile, collapsible sidebar on desktop */}
       <aside
         className={clsx(
-          'fixed inset-y-0 left-0 z-50 overflow-y-auto overflow-x-hidden bg-[#111214] px-2.5 py-5 transition-[width] duration-300 ease-out lg:z-30 lg:py-6',
-          mobileOpen ? 'w-[15.75rem] shadow-2xl lg:shadow-none' : 'w-[3.75rem]',
+          'fixed inset-y-0 left-0 z-50 overflow-y-auto overflow-x-hidden bg-[#111214] px-2.5 pb-[calc(1.25rem+var(--safe-area-bottom))] pl-[calc(0.625rem+var(--safe-area-left))] pt-[calc(1.25rem+var(--safe-area-top))] transition-[transform,width] duration-300 ease-out lg:z-30 lg:translate-x-0 lg:px-2.5 lg:py-6',
+          mobileOpen ? 'w-[16rem] translate-x-0 shadow-2xl lg:shadow-none' : 'w-[16rem] -translate-x-full',
           desktopOpen ? 'lg:w-[15.75rem]' : 'lg:w-[3.75rem]',
         )}
       >
-        <nav aria-label="Main" className="flex h-full flex-col text-neutral-200">
+        <nav aria-label="Main" className="flex min-h-full flex-col text-neutral-200">
           <div className="relative mb-6 flex h-10 items-center overflow-hidden">
             <Link href="/" className={clsx('flex items-center overflow-hidden pr-10', labelReveal)}>
               <span className="flex h-10 w-10 shrink-0 items-center justify-center">
@@ -313,12 +363,85 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </nav>
       </aside>
 
-      <main id="main-content" tabIndex={-1} className="min-w-0 px-3.5 pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] outline-none sm:px-8 sm:pt-7 lg:px-10 lg:py-9">
+      <main id="main-content" tabIndex={-1} className="min-w-0 px-3.5 pt-4 pb-[calc(5.75rem+var(--safe-area-bottom))] pl-[calc(0.875rem+var(--safe-area-left))] pr-[calc(0.875rem+var(--safe-area-right))] outline-none sm:px-8 sm:pt-7 lg:px-10 lg:py-9">
         <div className="mx-auto max-w-[76rem]">
           <PwaUpdateBanner isWorkoutActive={false} />
           {children}
         </div>
       </main>
+
+      {/* Mobile / iOS Bottom Tab Navigation for Coach/Admin */}
+      <nav
+        aria-label="Mobile tabs"
+        className="fixed bottom-0 inset-x-0 z-30 border-t border-rule-strong bg-surface/95 pb-[var(--safe-area-bottom)] pl-[var(--safe-area-left)] pr-[var(--safe-area-right)] backdrop-blur-xl lg:hidden"
+      >
+        <ul className="grid grid-cols-5">
+          {COACH_BOTTOM_NAV.map((n) => {
+            const isCurrent = active(n.href);
+            const badge = n.href === '/messages' ? unreadCount : 0;
+            return (
+              <li key={n.href}>
+                <Link
+                  href={n.href}
+                  aria-current={isCurrent ? 'page' : undefined}
+                  onClick={(e) => {
+                    if (n.href === '/programs' && path !== '/programs' && typeof window !== 'undefined') {
+                      try {
+                        if (window.localStorage.getItem('fitntrack:program-draft:new')) {
+                          e.preventDefault();
+                          router.push('/programs/new');
+                        }
+                      } catch {
+                        // Ignore storage access errors.
+                      }
+                    }
+                  }}
+                  className={clsx(
+                    'relative flex min-h-[54px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[0.68rem] font-bold',
+                    isCurrent ? 'text-blue' : 'text-ink-2',
+                  )}
+                >
+                  {isCurrent ? <span aria-hidden className="absolute top-0 h-[2.5px] w-8 rounded-b-full bg-blue" /> : null}
+                  <span className="relative">
+                    <NavIcon name={n.icon} />
+                    {badge > 0 ? (
+                      <span className="absolute -right-2.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-blue px-1 text-[0.62rem] font-extrabold text-white">
+                        {badge}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="truncate">{n.label}</span>
+                </Link>
+              </li>
+            );
+          })}
+          <li>
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label="More navigation options"
+              aria-expanded={mobileOpen}
+              className={clsx(
+                'relative flex min-h-[54px] w-full flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[0.68rem] font-bold',
+                mobileOpen || !COACH_BOTTOM_NAV.some((n) => active(n.href)) ? 'text-blue' : 'text-ink-2',
+              )}
+            >
+              {mobileOpen || !COACH_BOTTOM_NAV.some((n) => active(n.href)) ? (
+                <span aria-hidden className="absolute top-0 h-[2.5px] w-8 rounded-b-full bg-blue" />
+              ) : null}
+              <span className="relative">
+                <NavIcon name="more" />
+                {unreadNotifCount > 0 ? (
+                  <span className="absolute -right-2.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-blue px-1 text-[0.62rem] font-extrabold text-white">
+                    {unreadNotifCount}
+                  </span>
+                ) : null}
+              </span>
+              <span className="truncate">More</span>
+            </button>
+          </li>
+        </ul>
+      </nav>
 
       <ConfirmSheet
         open={confirmSignOut}

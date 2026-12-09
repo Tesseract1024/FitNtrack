@@ -38,7 +38,7 @@ function Roster({ rows, selected, onSelect }: { rows: RosterRow[]; selected: str
   }, [rows, q]);
 
   return (
-    <div className="panel flex max-h-[calc(100vh-8rem)] flex-col overflow-hidden lg:sticky lg:top-6">
+    <div className="panel flex max-h-[calc(100dvh-8rem)] flex-col overflow-hidden lg:sticky lg:top-6">
       <div className="border-b border-rule p-3">
         <input className="input" type="search" placeholder={`Search ${rows.length} clients`} value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search clients" />
       </div>

@@ -308,7 +308,7 @@ export function ClientWorkoutCalendar({
                     type="button"
                     onClick={() => onSelectDate(iso)}
                     className={clsx(
-                      'flex min-h-[4.6rem] flex-col justify-between rounded-[var(--radius-control)] border p-2 text-left transition-all hover:border-blue',
+                      'flex min-h-[4.25rem] min-w-0 flex-col justify-between rounded-[var(--radius-control)] border p-1.5 text-left transition-all hover:border-blue sm:min-h-[4.6rem] sm:p-2',
                       vis.cell,
                       !inMonth && 'opacity-45',
                       hasActiveFilter && !matched && 'opacity-20 grayscale',

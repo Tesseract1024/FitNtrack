@@ -116,15 +116,15 @@ export function Sheet({ open, onClose, title, children, wide, footer }: { open: 
       }}
     >
       {open ? (
-        <div className="flex max-h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col">
-          <div className="flex shrink-0 items-center justify-between gap-4 border-b border-rule px-5 py-4">
+        <div className="flex max-h-[calc(100dvh-1.5rem-var(--safe-area-top)-var(--safe-area-bottom))] flex-col">
+          <div className="flex shrink-0 items-center justify-between gap-4 border-b border-rule px-5 py-3.5">
             <h2 className="section-title">{title}</h2>
-            <button className="btn btn-text" onClick={onClose} aria-label="Close">
+            <button className="btn btn-text min-h-[44px] min-w-[44px]" onClick={onClose} aria-label="Close">
               Close
             </button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">{children}</div>
-          {footer ? <div className="flex shrink-0 justify-end gap-2 border-t border-rule bg-surface-2 px-5 py-3">{footer}</div> : null}
+          {footer ? <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-rule bg-surface-2 px-5 py-3 pb-[max(0.75rem,var(--safe-area-bottom))]">{footer}</div> : null}
         </div>
       ) : null}
     </dialog>

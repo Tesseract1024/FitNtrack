@@ -262,7 +262,7 @@ function Inner() {
   return (
     <>
       <PageHeader title="Messages" note="Private conversations with each client. Clients can only message you, never each other." />
-      <div className="panel grid h-[calc(100vh-13rem)] min-h-[28rem] overflow-hidden lg:grid-cols-[20rem_1fr]">
+      <div className="panel grid h-[calc(100dvh-13rem)] min-h-[22rem] overflow-hidden lg:grid-cols-[20rem_1fr]">
         <div className={clsx('min-h-0 border-rule lg:flex lg:flex-col lg:border-r', selected ? 'hidden lg:flex' : 'flex flex-col')}>
           <ConversationList selected={selected} onSelect={select} />
         </div>

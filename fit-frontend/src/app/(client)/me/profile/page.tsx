@@ -252,15 +252,15 @@ export default function ClientProfilePage() {
         <>
           {/* Profile Summary Banner */}
           <section className="panel mb-6 flex flex-wrap items-center justify-between gap-4 p-6">
-            <div className="flex items-center gap-4">
+            <div className="flex min-w-0 items-center gap-4">
               <Avatar name={c.fullName} size={60} />
-              <div>
+              <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <h2 className="text-xl font-extrabold tracking-tight">{c.fullName}</h2>
                   <Chip tone="green">Active</Chip>
                   {c.usingDefaultPassword ? <Chip tone="yellow">Default password</Chip> : null}
                 </div>
-                <p className="muted mt-1 text-sm">
+                <p className="muted mt-1 break-all text-sm">
                   {c.username ? `@${c.username}` : 'Athlete'} · {c.email}
                 </p>
               </div>

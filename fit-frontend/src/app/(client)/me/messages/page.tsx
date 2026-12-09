@@ -140,7 +140,7 @@ export default function ClientMessagesPage() {
     <>
       <PageHeader title="Messages" note="Direct private conversation with your coach." />
 
-      <div className="panel flex h-[min(74vh,46rem)] min-h-[26rem] flex-col overflow-hidden">
+      <div className="panel flex h-[min(70dvh,46rem)] min-h-[20rem] flex-col overflow-hidden">
         <div className="flex items-center justify-between border-b border-rule bg-paper/60 px-5 py-3.5">
           <div>
             <p className="font-bold text-ink">Your Coach</p>

@@ -14,9 +14,6 @@ export const metadata: Metadata = {
     statusBarStyle: 'black-translucent',
     title: 'Fit N Track',
   },
-  other: {
-    'apple-mobile-web-app-capable': 'yes',
-  },
   formatDetection: {
     telephone: false,
   },

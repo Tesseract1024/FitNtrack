@@ -259,7 +259,7 @@ export function ProgramEditor({ program, clientName }: { program: ProgramDetail 
                           const cell = 'input !min-h-[2rem] !px-2 !py-1';
                           return (
                             <tr key={r.key}>
-                              <td><span className="font-semibold">{r.name}</span><input className={`${cell} mt-1 !text-[0.82rem]`} placeholder="Note for the client" aria-label={`Note for ${r.name}`} value={r.notes} onChange={setRow('notes')} /></td>
+                              <td><span className="font-semibold">{r.name}</span><input className={`${cell} mt-1 text-[0.82rem]`} placeholder="Note for the client" aria-label={`Note for ${r.name}`} value={r.notes} onChange={setRow('notes')} /></td>
                               <td><input className={cell} inputMode="numeric" aria-label={`Sets for ${r.name}`} value={r.targetSets} onChange={setRow('targetSets')} /></td>
                               <td><input className={cell} aria-label={`Reps for ${r.name}`} value={r.targetReps} onChange={setRow('targetReps')} placeholder="8-12" /></td>
                               <td><input className={cell} inputMode="decimal" aria-label={`Weight for ${r.name}`} value={r.targetWeightKg} onChange={setRow('targetWeightKg')} /></td>
@@ -287,7 +287,7 @@ export function ProgramEditor({ program, clientName }: { program: ProgramDetail 
         <button className="btn btn-quiet" onClick={() => edit((s) => ({ ...s, days: [...s.days, { key: key(), name: `Day ${s.days.length + 1}`, isRestDay: false, notes: '', rows: [] }] }))}>Add a day</button>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-rule bg-paper/95 px-5 py-3 backdrop-blur lg:left-[15.75rem]">
+      <div className="fixed inset-x-0 bottom-[calc(3.4rem+var(--safe-area-bottom))] z-30 border-t border-rule bg-paper/95 px-4 py-2.5 backdrop-blur lg:bottom-0 lg:left-[15.75rem] lg:px-5 lg:py-3">
         <div className="mx-auto flex max-w-[72rem] flex-wrap items-center justify-between gap-3 lg:px-7">
           <p className="text-sm">
             {problems.length ? (

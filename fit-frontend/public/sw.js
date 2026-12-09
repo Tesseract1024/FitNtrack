@@ -1,5 +1,5 @@
-const CACHE_SHELL = 'fnt-shell-v2';
-const CACHE_STATIC = 'fnt-static-v2';
+const CACHE_SHELL = 'fnt-shell-v3';
+const CACHE_STATIC = 'fnt-static-v3';
 const ALLOWED_CACHES = new Set([CACHE_SHELL, CACHE_STATIC]);
 
 // Strictly public, non-authenticated shell resources only.
@@ -15,7 +15,9 @@ const PRECACHE_URLS = [
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_SHELL).then((cache) => cache.addAll(PRECACHE_URLS)),
+    caches.open(CACHE_SHELL).then((cache) =>
+      Promise.allSettled(PRECACHE_URLS.map((url) => cache.add(url))),
+    ),
   );
 });
 
@@ -63,10 +65,20 @@ function isShellAsset(pathname) {
   );
 }
 
+function isDevOrTunnelHost(hostname) {
+  return (
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname.endsWith('.trycloudflare.com') ||
+    hostname.endsWith('.ngrok-free.app') ||
+    hostname.endsWith('.ngrok.io')
+  );
+}
+
 function isSafeStaticAsset(pathname, hostname) {
-  // Never cache unhashed Turbopack/dev chunks on localhost; only cache static chunks in non-local builds.
+  // Never cache unhashed Turbopack/dev chunks on local or tunnel hosts.
   if (pathname.startsWith('/_next/static/')) {
-    return hostname !== 'localhost' && hostname !== '127.0.0.1';
+    return !isDevOrTunnelHost(hostname);
   }
   return isShellAsset(pathname);
 }
@@ -92,7 +104,9 @@ self.addEventListener('fetch', (event) => {
         if (cached) return cached;
         const res = await fetch(req);
         const cc = (res.headers.get('cache-control') || '').toLowerCase();
-        if (res.ok && res.type === 'basic' && !cc.includes('no-store') && !cc.includes('private')) {
+        const isNextChunk = url.pathname.startsWith('/_next/static/');
+        const canCacheChunk = !isNextChunk || cc.includes('immutable');
+        if (res.ok && res.type === 'basic' && canCacheChunk && !cc.includes('no-store') && !cc.includes('private')) {
           const targetCache = isShellAsset(url.pathname) ? CACHE_SHELL : CACHE_STATIC;
           const cache = await caches.open(targetCache);
           cache.put(req, res.clone()).catch(() => undefined);
