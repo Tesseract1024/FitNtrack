@@ -7,13 +7,6 @@ on:
         description: Optional --dart-define flags (e.g. --dart-define=API_URL=https://api.example.com)
         required: false
         default: ''
-  push:
-    branches:
-      - main
-      - master
-    paths:
-      - 'fit-app/**'
-      - '.github/workflows/ios-unsigned.yml'
 
 jobs:
   build-ios-unsigned:
