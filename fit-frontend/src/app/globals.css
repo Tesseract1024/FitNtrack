@@ -4,7 +4,7 @@
 /*
   Fit N Track Design System
   Warm Porcelain studio canvas (#f7f5f0), Pure White surfaces (#ffffff),
-  Deep Carbon anchors (#111214), Signal Ember accent (#d64014 / #b5310b),
+  Deep Carbon anchors (#111214), Signal Ember accent (#d3141a / #a90f14),
   and Pine Teal completion states (#0f766e).
 */
 @theme {
@@ -20,9 +20,9 @@
   --color-rule-strong: rgba(17, 18, 20, 0.15);
 
   /* Signal Ember brand accent mapped cleanly to existing utility slots */
-  --color-blue: #d64014;
-  --color-blue-deep: #b5310b;
-  --color-blue-tint: #fff2ed;
+  --color-blue: #d3141a;
+  --color-blue-deep: #a90f14;
+  --color-blue-tint: #fff1f1;
   --color-teal: #0f766e;
   --color-teal-tint: #f0fdfa;
 
@@ -47,7 +47,7 @@ html[data-theme='dark'] {
   --color-ink-3: #8e94a0;
   --color-rule: rgba(255, 255, 255, 0.09);
   --color-rule-strong: rgba(255, 255, 255, 0.17);
-  --color-blue-tint: rgba(214, 64, 20, 0.16);
+  --color-blue-tint: rgba(211, 20, 26, 0.16);
   --color-teal-tint: rgba(15, 118, 110, 0.18);
   --color-green-tint: rgba(15, 118, 110, 0.18);
   --color-yellow-tint: rgba(180, 83, 9, 0.22);
@@ -111,7 +111,7 @@ html[data-compact='true'] {
   .studio-hero-bg {
     background-color: #f7f5f0;
     background-image:
-      radial-gradient(ellipse 68% 55% at 50% -6%, rgba(214, 64, 20, 0.13) 0%, rgba(214, 64, 20, 0) 70%),
+      radial-gradient(ellipse 68% 55% at 50% -6%, rgba(211, 20, 26, 0.13) 0%, rgba(211, 20, 26, 0) 70%),
       radial-gradient(ellipse 50% 45% at 88% 24%, rgba(15, 118, 110, 0.08) 0%, rgba(15, 118, 110, 0) 70%),
       linear-gradient(to right, rgba(17, 18, 20, 0.03) 1px, transparent 1px),
       linear-gradient(to bottom, rgba(17, 18, 20, 0.03) 1px, transparent 1px);
@@ -139,7 +139,7 @@ html[data-compact='true'] {
   .input:hover { border-color: rgba(17, 18, 20, 0.3); }
   .input:focus {
     border-color: var(--color-blue);
-    box-shadow: 0 0 0 3px rgba(214, 64, 20, 0.14);
+    box-shadow: 0 0 0 3px rgba(211, 20, 26, 0.14);
     outline: none;
   }
   .input[aria-invalid='true'] { border-color: var(--color-red); }
@@ -164,7 +164,7 @@ html[data-compact='true'] {
   .btn-accent {
     background: var(--color-blue);
     color: #ffffff;
-    box-shadow: 0 2px 10px rgba(214, 64, 20, 0.24);
+    box-shadow: 0 2px 10px rgba(211, 20, 26, 0.24);
   }
   .btn-accent:hover:not(:disabled) { background: var(--color-blue-deep); }
   .btn-quiet {
@@ -261,3 +261,18 @@ dialog.sheet::backdrop { background: rgba(17, 18, 20, 0.5); backdrop-filter: blu
   .btn { min-height: 2.75rem; }
   .btn-sm { min-height: 2.35rem; }
 }
+
+.fnt-marquee{animation:fnt-scroll 28s linear infinite}
+@keyframes fnt-scroll{to{transform:translateX(-33.333%)}}
+.fnt-reveal>*{opacity:0;transform:translateY(24px);transition:opacity .6s ease,transform .6s ease}
+.fnt-in>*{opacity:1;transform:none}
+.fnt-in>*:nth-child(2){transition-delay:.08s}.fnt-in>*:nth-child(3){transition-delay:.16s}
+.fnt-in>*:nth-child(4){transition-delay:.24s}.fnt-in>*:nth-child(5){transition-delay:.32s}.fnt-in>*:nth-child(6){transition-delay:.4s}
+@media (prefers-reduced-motion:reduce){.fnt-marquee{animation:none}.fnt-reveal>*{opacity:1;transform:none;transition:none}}
+.fnt-float{animation:fnt-float 6s ease-in-out infinite}
+.fnt-spin{animation:fnt-spin 40s linear infinite}
+@keyframes fnt-float{50%{transform:translateY(-16px) rotate(var(--r,0deg))}}
+@keyframes fnt-spin{to{transform:rotate(360deg)}}
+.fnt-pulse{stroke-dasharray:500;stroke-dashoffset:500;animation:fnt-dash 3s ease-in-out infinite}
+@keyframes fnt-dash{60%,100%{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.fnt-float,.fnt-spin,.fnt-pulse{animation:none;stroke-dashoffset:0}}

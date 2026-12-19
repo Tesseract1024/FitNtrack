@@ -1,5 +1,5 @@
-const CACHE_SHELL = 'fnt-shell-v3';
-const CACHE_STATIC = 'fnt-static-v3';
+const CACHE_SHELL = 'fnt-shell-v4';
+const CACHE_STATIC = 'fnt-static-v4';
 const ALLOWED_CACHES = new Set([CACHE_SHELL, CACHE_STATIC]);
 
 // Strictly public, non-authenticated shell resources only.
@@ -7,7 +7,6 @@ const PRECACHE_URLS = [
   '/offline',
   '/manifest.webmanifest',
   '/apple-touch-icon.png',
-  '/icons/brand-logo.jpg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
 ];

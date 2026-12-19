@@ -233,7 +233,7 @@ export default function LoginPage() {
           </p>
           <h2 className="font-display mt-3 text-4xl font-black uppercase leading-[0.98] tracking-tight text-white xl:text-5xl">
             Train Smarter.
-            <span className="block text-[#ff5a26]">Track Everything.</span>
+            <span className="block text-[#e5171c]">Track Everything.</span>
           </h2>
         </div>
       </section>

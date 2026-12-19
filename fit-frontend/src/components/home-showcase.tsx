@@ -47,17 +47,6 @@ function SignedInLiveBar({ role, homeDest }: { role: 'ADMIN' | 'CLIENT' | null; 
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {role === 'ADMIN' ? (
-          <>
-            <Link href="/clients" className="btn btn-quiet btn-sm">Clients</Link>
-            <Link href="/tracker" className="btn btn-quiet btn-sm">Tracker</Link>
-          </>
-        ) : null}
-        <Link href={homeDest} className="btn btn-primary btn-sm">
-          {role === 'CLIENT' ? 'Open Client Hub →' : 'Open Today Console →'}
-        </Link>
-      </div>
     </div>
   );
 }
@@ -132,7 +121,7 @@ function PlatformShowcaseConsole({ isSignedIn, homeDest, role }: { isSignedIn: b
   const selectedClient = DEMO_CLIENTS.find((c) => c.id === demoClientId) ?? DEMO_CLIENTS[0];
 
   return (
-    <div className="overflow-hidden rounded-3xl border border-rule-strong bg-surface shadow-[0_24px_64px_-24px_rgba(17,18,20,0.16)]">
+    <div className="overflow-hidden rounded-3xl border border-rule-strong bg-surface ">
       {/* Showcase Header & Interactive Mode Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-rule bg-paper/70 px-5 py-4 sm:px-7">
         <div>
@@ -226,13 +215,13 @@ function PlatformShowcaseConsole({ isSignedIn, homeDest, role }: { isSignedIn: b
               <div>
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
                   <div>
-                    <span className="text-[0.68rem] font-extrabold uppercase tracking-widest text-[#ff8d6b]">
+                    <span className="text-[0.68rem] font-extrabold uppercase tracking-widest text-[#ff6b6b]">
                       Client Tracker Preview
                     </span>
                     <h3 className="mt-1 text-2xl font-bold text-white">{selectedClient.name}</h3>
                     <p className="text-xs text-neutral-400">{selectedClient.program} · {selectedClient.status}</p>
                   </div>
-                  <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-extrabold text-emerald-400">
+                  <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-extrabold text-[#ff6b6b]">
                     {selectedClient.adherence}% Plan Followed
                   </span>
                 </div>
@@ -244,11 +233,11 @@ function PlatformShowcaseConsole({ isSignedIn, homeDest, role }: { isSignedIn: b
                   </div>
                   <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
                     <p className="text-[0.65rem] font-bold uppercase tracking-wider text-neutral-400">30d Tonnage</p>
-                    <p className="mt-1 font-display text-2xl font-black text-[#ff6b3d]">{selectedClient.tonnage}</p>
+                    <p className="mt-1 font-display text-2xl font-black text-[#ff4d4d]">{selectedClient.tonnage}</p>
                   </div>
                   <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3.5">
                     <p className="text-[0.65rem] font-bold uppercase tracking-wider text-neutral-400">Top e1RM</p>
-                    <p className="mt-1 font-display text-lg font-black text-emerald-400">{selectedClient.e1rm}</p>
+                    <p className="mt-1 font-display text-lg font-black text-[#ff6b6b]">{selectedClient.e1rm}</p>
                   </div>
                 </div>
 
@@ -261,12 +250,6 @@ function PlatformShowcaseConsole({ isSignedIn, homeDest, role }: { isSignedIn: b
 
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
                 <span className="text-xs text-neutral-400">Real-time sync across Web &amp; Flutter App</span>
-                <Link
-                  href={isSignedIn && role === 'ADMIN' ? '/tracker' : homeDest}
-                  className="rounded-lg bg-[#ff5a26] px-4 py-2 text-xs font-extrabold text-white hover:bg-[#e04818]"
-                >
-                  {isSignedIn && role === 'ADMIN' ? 'Open Real Tracker →' : 'Sign In to Try Live →'}
-                </Link>
               </div>
             </div>
           </div>
@@ -295,13 +278,6 @@ function PlatformShowcaseConsole({ isSignedIn, homeDest, role }: { isSignedIn: b
                 <p className="mt-1 text-xs text-ink-2">Steps, hydration, sleep &amp; weight</p>
               </div>
             </div>
-
-            <Link
-              href={isSignedIn ? (role === 'CLIENT' ? '/me' : '/today') : '/login'}
-              className="btn btn-primary btn-sm"
-            >
-              {isSignedIn ? 'Open Your Workspace →' : 'Sign In to Explore →'}
-            </Link>
           </div>
 
           {/* Interactive Phone Mockup */}
@@ -310,10 +286,10 @@ function PlatformShowcaseConsole({ isSignedIn, homeDest, role }: { isSignedIn: b
               <div className="mx-auto mb-3 h-1.5 w-16 rounded-full bg-white/20" />
               <div className="flex items-center justify-between pb-3 border-b border-white/10">
                 <div>
-                  <p className="text-[0.65rem] font-bold uppercase tracking-widest text-[#ff8d6b]">Today&apos;s Workout</p>
+                  <p className="text-[0.65rem] font-bold uppercase tracking-widest text-[#ff6b6b]">Today&apos;s Workout</p>
                   <p className="text-base font-extrabold text-white">Upper Body Push</p>
                 </div>
-                <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[0.68rem] font-bold text-emerald-400">
+                <span className="rounded-full bg-[#e5171c]/20 px-2.5 py-0.5 text-[0.68rem] font-bold text-[#ff6b6b]">
                   {mobileSets.filter(Boolean).length}/3 Sets
                 </span>
               </div>
@@ -328,11 +304,11 @@ function PlatformShowcaseConsole({ isSignedIn, homeDest, role }: { isSignedIn: b
                     }
                     className={clsx(
                       'flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs transition-colors',
-                      done ? 'border-emerald-500/40 bg-emerald-500/15 text-white' : 'border-white/10 bg-white/[0.04] text-neutral-300',
+                      done ? 'border-[#e5171c]/40 bg-[#e5171c]/15 text-white' : 'border-white/10 bg-white/[0.04] text-neutral-300',
                     )}
                   >
                     <span className="font-bold">Set {idx + 1} · 80kg × 6</span>
-                    <span className={done ? 'font-extrabold text-emerald-400' : 'text-neutral-400'}>
+                    <span className={done ? 'font-extrabold text-[#ff6b6b]' : 'text-neutral-400'}>
                       {done ? 'Done ✓' : 'Tap to log'}
                     </span>
                   </button>
@@ -841,10 +817,10 @@ export function WorkflowExplorer() {
 
       {/* Right: Interactive Live Preview Panel */}
       <div className="lg:col-span-6">
-        <div className="overflow-hidden rounded-2xl border border-rule-strong bg-[#14161b] p-6 text-white shadow-[0_24px_60px_-20px_rgba(17,18,20,0.45)]">
+        <div className="overflow-hidden rounded-2xl border border-rule-strong bg-[#14161b] p-6 text-white">
           <div className="flex items-center justify-between border-b border-white/10 pb-4">
             <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#ff5a26]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#e5171c]" />
               <span className="text-xs font-extrabold uppercase tracking-widest text-neutral-300">
                 {step === 0 ? 'Step 01 · Client Onboarding' : step === 1 ? 'Step 02 · Live Set Logger' : 'Step 03 · Coach Review'}
               </span>
@@ -862,7 +838,7 @@ export function WorkflowExplorer() {
                   <p className="mt-1 text-base font-bold text-white">Aarav Sharma</p>
                   <p className="text-xs text-neutral-400">@aarav_fit · Upper / Lower 4-Day Split</p>
                 </div>
-                <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 text-[0.7rem] font-bold text-emerald-400">
+                <span className="rounded-full bg-[#e5171c]/15 px-2.5 py-1 text-[0.7rem] font-bold text-[#ff6b6b]">
                   Isolated Plan
                 </span>
               </div>
@@ -879,7 +855,7 @@ export function WorkflowExplorer() {
                       setCopied(true);
                       setTimeout(() => setCopied(false), 1800);
                     }}
-                    className="rounded-lg bg-[#ff5a26] px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-[#e04818]"
+                    className="rounded-lg bg-[#e5171c] px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-[#c41016]"
                   >
                     {copied ? 'Copied for WhatsApp ✓' : 'Copy Invite Message'}
                   </button>
@@ -898,7 +874,7 @@ export function WorkflowExplorer() {
                   <p className="text-xs font-bold uppercase tracking-wider text-neutral-400">Bench Press · Target 3 × 6–8</p>
                   <p className="mt-0.5 text-base font-bold text-white">Click sets to mark complete</p>
                 </div>
-                <span className="rounded-lg border border-[#ff5a26]/40 bg-[#ff5a26]/15 px-2.5 py-1 text-xs font-extrabold text-[#ff8d6b]">
+                <span className="rounded-lg border border-[#e5171c]/40 bg-[#e5171c]/15 px-2.5 py-1 text-xs font-extrabold text-[#ff6b6b]">
                   e1RM: 96 kg
                 </span>
               </div>
@@ -914,12 +890,12 @@ export function WorkflowExplorer() {
                     className={clsx(
                       'flex w-full items-center justify-between rounded-xl border px-4 py-2.5 text-sm transition-colors',
                       done
-                        ? 'border-emerald-500/40 bg-emerald-500/15 text-white'
+                        ? 'border-[#e5171c]/40 bg-[#e5171c]/15 text-white'
                         : 'border-white/10 bg-white/[0.03] text-neutral-300 hover:border-white/25',
                     )}
                   >
                     <span className="font-bold">Set {i + 1} · 80 kg × 6 reps · RPE 8</span>
-                    <span className={clsx('text-xs font-extrabold', done ? 'text-emerald-400' : 'text-neutral-400')}>
+                    <span className={clsx('text-xs font-extrabold', done ? 'text-[#ff6b6b]' : 'text-neutral-400')}>
                       {done ? 'Logged ✓' : 'Tap to log'}
                     </span>
                   </button>
@@ -942,7 +918,7 @@ export function WorkflowExplorer() {
               <div className="grid grid-cols-3 gap-2.5">
                 <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
                   <p className="text-[0.65rem] font-bold uppercase tracking-wider text-neutral-400">30d Adherence</p>
-                  <p className="mt-1 font-display text-2xl font-black text-emerald-400">91%</p>
+                  <p className="mt-1 font-display text-2xl font-black text-[#ff6b6b]">91%</p>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
                   <p className="text-[0.65rem] font-bold uppercase tracking-wider text-neutral-400">Monthly Check-in</p>
@@ -950,7 +926,7 @@ export function WorkflowExplorer() {
                 </div>
                 <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
                   <p className="text-[0.65rem] font-bold uppercase tracking-wider text-neutral-400">Plan Drift</p>
-                  <p className="mt-1 font-display text-2xl font-black text-[#ff8d6b]">v2 Ready</p>
+                  <p className="mt-1 font-display text-2xl font-black text-[#ff6b6b]">v2 Ready</p>
                 </div>
               </div>
 
@@ -964,7 +940,7 @@ export function WorkflowExplorer() {
                     onClick={() => setReviewed((v) => !v)}
                     className={clsx(
                       'rounded-lg px-3.5 py-1.5 text-xs font-extrabold transition-colors',
-                      reviewed ? 'bg-emerald-500 text-white' : 'bg-[#ff5a26] text-white hover:bg-[#e04818]',
+                      reviewed ? 'bg-[#e5171c] text-white' : 'bg-[#e5171c] text-white hover:bg-[#c41016]',
                     )}
                   >
                     {reviewed ? 'Reviewed & Replied ✓' : 'Send Coach Feedback'}
@@ -1035,10 +1011,9 @@ export function PortalMatrix({ isSignedIn, role }: { isSignedIn: boolean; role: 
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {items.map((item, idx) => (
-          <Link
+          <div
             key={item.title}
-            href={item.href}
-            className="group flex flex-col justify-between rounded-2xl border border-rule bg-surface p-5 transition-all hover:-translate-y-0.5 hover:border-blue hover:shadow-[0_12px_30px_-15px_rgba(214,64,20,0.28)]"
+            className="group flex flex-col justify-between rounded-2xl border border-rule bg-surface p-5 transition-all hover:border-ink/30"
           >
             <div>
               <div className="flex items-center justify-between gap-2">
@@ -1052,11 +1027,7 @@ export function PortalMatrix({ isSignedIn, role }: { isSignedIn: boolean; role: 
               <h3 className="mt-4 text-base font-bold text-ink group-hover:text-blue">{item.title}</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{item.desc}</p>
             </div>
-            <div className="mt-4 flex items-center justify-between border-t border-rule pt-3 text-xs font-bold text-ink-3 group-hover:text-blue">
-              <span>{selected === 'coach' ? 'Open module' : 'Open client view'}</span>
-              <span className="transition-transform group-hover:translate-x-1">→</span>
-            </div>
-          </Link>
+          </div>
         ))}
       </div>
     </div>

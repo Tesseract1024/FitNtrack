@@ -24,11 +24,10 @@ export function HomeNav({ isSignedIn, role, homeDest, homeLabel }: HomeNavProps)
   }, []);
 
   const links = [
-    { href: '#studio', label: 'Start', accent: true },
-    { href: '#workflow', label: 'Training' },
-    { href: '#bento', label: 'Capabilities' },
+    { href: '#studio', label: 'Home' },
+    { href: '#programs', label: 'Programs' },
+    { href: '#tools', label: 'Tools' },
     { href: '#portals', label: 'Portals' },
-    { href: '#modules', label: 'Directory' },
   ];
 
   return (
@@ -42,22 +41,21 @@ export function HomeNav({ isSignedIn, role, homeDest, homeLabel }: HomeNavProps)
     >
       <header className="mx-auto flex h-16 w-full max-w-[90rem] items-center justify-between gap-3 px-4 sm:h-18 sm:gap-4 sm:px-8 lg:px-14">
         {/* Brand */}
-        <Link href="/" className="flex shrink-0 items-center gap-2.5">
-          <BrandMark dark />
-          <span className="text-[1rem] font-extrabold tracking-tight text-white sm:text-[1.05rem]">
-            Fit N Track
+        <Link href="/" className="flex shrink-0 items-center gap-3">
+          <BrandMark dark className="h-10 w-10" />
+          <span className="text-[1.3rem] font-bold tracking-tight text-white sm:text-[1.45rem]">
+            Fit<span className="text-[#ff4d4d]">N</span>track
           </span>
         </Link>
 
         {/* Center / Right Uppercase Navigation */}
-        <nav aria-label="Primary" className="hidden items-center gap-6 md:flex">
+        <nav aria-label="Primary" className="hidden items-center gap-9 md:flex">
           {links.map((item) => (
             <a
               key={item.href}
               href={item.href}
               className={clsx(
-                'text-[0.73rem] font-bold uppercase tracking-[0.14em] transition-colors',
-                item.accent ? 'text-[#ff6b3d] hover:text-white' : 'text-neutral-300 hover:text-white',
+                'relative py-1 text-[0.92rem] font-medium text-neutral-300 transition-colors after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:bg-[#e5171c] after:transition-transform hover:text-white hover:after:scale-x-100',
               )}
             >
               {item.label}
@@ -67,15 +65,10 @@ export function HomeNav({ isSignedIn, role, homeDest, homeLabel }: HomeNavProps)
 
         {/* Right Action (Single Sign In / Portal CTA) */}
         <div className="flex items-center gap-2.5">
-          {isSignedIn ? (
-            <span className="hidden rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-[0.7rem] font-bold uppercase tracking-wider text-emerald-300 sm:inline-flex">
-              {role === 'CLIENT' ? 'Client' : 'Coach'}
-            </span>
-          ) : null}
 
           <Link
             href={homeDest}
-            className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-md bg-blue px-3 text-[0.68rem] font-extrabold uppercase tracking-wider text-white transition-colors hover:bg-blue-deep sm:px-4 sm:text-[0.73rem]"
+            className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#e5171c] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#c41016] sm:px-5"
           >
             <span>{homeLabel}</span>
             <span aria-hidden>→</span>

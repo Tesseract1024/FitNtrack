@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { BrandMark } from '@/components/brand-mark';
+import { OneRmCalc } from '@/components/one-rm-calc';
+import { Reveal } from '@/components/reveal';
 import { HomeNav } from '@/components/home-nav';
-import { HeroWorkspaceBento, PortalMatrix, WorkflowExplorer } from '@/components/home-showcase';
+import { HeroWorkspaceBento, PortalMatrix } from '@/components/home-showcase';
 import { readValidRefreshClaims } from '@/lib/jwt-claims';
 import { readTokens } from '@/lib/server-session';
 
@@ -24,286 +26,168 @@ export default async function HomePage() {
           <img
             src="/icons/hero-athlete.jpg"
             alt=""
-            className="h-full w-full object-cover object-[22%_top] opacity-85 sm:object-[18%_center] lg:object-left"
+            className="h-full w-full object-cover object-[30%_top] opacity-100 sm:object-[18%_center] lg:object-left"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-[#121317]/70 to-[#121317] lg:via-[#121317]/60" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#121317] via-transparent to-[#121317]/65" />
+          <div className="absolute inset-0 bg-gradient-to-b from-transparent from-30% via-[#121317]/85 via-52% to-[#121317] sm:hidden" />
+          <div className="absolute inset-0 hidden bg-gradient-to-r from-transparent via-[#121317]/70 to-[#121317]/90 sm:block lg:via-[#121317]/60" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#121317] via-transparent to-[#121317]/65 max-sm:to-transparent" />
         </div>
+
+
 
         <HomeNav isSignedIn={isSignedIn} role={role} homeDest={homeDest} homeLabel={homeLabel} />
 
-        <section id="studio" className="relative z-10 flex w-full flex-1 items-end px-3 pt-6 pb-6 sm:px-8 sm:pt-10 sm:pb-10 lg:px-14 lg:pt-14 lg:pb-16">
+        <section id="studio" className="relative z-10 flex w-full flex-1 items-end px-5 pt-[21rem] pb-8 sm:px-8 sm:pt-10 sm:pb-10 lg:px-14 lg:pt-14 lg:pb-16">
           <div className="mx-auto grid w-full max-w-[90rem] grid-cols-12 items-end gap-3 sm:gap-6 lg:gap-10">
             {/* Left: Floating Performance Telemetry Cards over Athlete Photo */}
-            <div className="col-span-5 grid min-w-0 grid-cols-1 gap-2 sm:col-span-6 sm:grid-cols-2 sm:gap-3 lg:col-span-5 lg:max-w-[520px] lg:gap-4">
-              {/* Card 1: Varied Training Dual-Wave Chart */}
-              <div className="min-w-0 rounded-xl border border-white/10 bg-[#181920]/85 p-2.5 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.75)] backdrop-blur-xl sm:rounded-2xl sm:p-4 lg:p-5">
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="text-[0.54rem] font-extrabold uppercase tracking-[0.08em] text-neutral-200 sm:text-[0.65rem] lg:text-[0.72rem] lg:tracking-[0.12em]">
-                    Varied Training
-                  </span>
-                  <span className="shrink-0 rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[0.52rem] font-bold text-neutral-200 sm:text-[0.62rem] lg:px-2 lg:text-[0.68rem]">
-                    +25%
-                  </span>
+            <div className="order-2 col-span-12 grid min-w-0 grid-cols-2 gap-3 sm:order-none sm:col-span-6 sm:gap-3 lg:col-span-5 lg:max-w-[520px] lg:gap-4">
+              {/* Card 1: Varied Training */}
+              <div className="group relative min-w-0 overflow-hidden rounded-2xl border border-white/10 bg-[#171920] p-4 shadow-none  transition-all duration-300  hover:border-[#e5171c]/50 sm:p-5">
+                <div className="relative flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[0.62rem] font-extrabold uppercase tracking-[0.14em] text-neutral-400">Varied Training</p>
+                    <p className="font-display mt-1 text-2xl font-black text-white sm:text-3xl">+25<span className="text-[#e5171c]">%</span></p>
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#e5171c]/15 px-2 py-1 text-[0.62rem] font-bold text-[#ff6b6b]">Example</span>
                 </div>
-
-                <div className="mt-2 sm:mt-3 lg:mt-4">
-                  <svg viewBox="0 0 220 76" className="h-10 w-full overflow-visible sm:h-14 lg:h-20" fill="none">
-                    <line x1="0" y1="38" x2="220" y2="38" stroke="rgba(255,255,255,0.08)" strokeDasharray="3 4" />
-                    <path
-                      d="M4 54 C36 22, 62 18, 92 42 C118 62, 146 16, 176 34 C194 45, 206 44, 216 32"
-                      stroke="#8b5cf6"
-                      strokeWidth="2.6"
-                      strokeLinecap="round"
-                    />
-                    <path
-                      d="M4 40 C34 14, 62 46, 94 36 C122 28, 148 12, 178 24 C196 31, 206 20, 216 14"
-                      stroke="#ff5a26"
-                      strokeWidth="2.8"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </div>
-
-                <div className="mt-1.5 flex items-center justify-between gap-1 text-[0.5rem] font-bold uppercase tracking-wider text-neutral-400 sm:mt-2 sm:text-[0.58rem] lg:text-[0.65rem]">
-                  <span className="inline-flex items-center gap-1">
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#ff5a26] lg:h-2 lg:w-2" />
-                    Progress
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#8b5cf6] lg:h-2 lg:w-2" />
-                    Old Habits
-                  </span>
+                <svg viewBox="0 0 220 80" className="relative mt-3 h-16 w-full overflow-visible sm:h-20" fill="none" preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id="fnt-area" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stopColor="#e5171c" stopOpacity=".45" />
+                      <stop offset="1" stopColor="#e5171c" stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
+                  {[20, 40, 60].map((y) => (
+                    <line key={y} x1="0" x2="220" y1={y} y2={y} stroke="rgba(255,255,255,0.07)" strokeDasharray="3 5" />
+                  ))}
+                  <path d="M4 52 C34 40, 62 56, 94 46 C122 38, 148 50, 178 42 C196 38, 208 40, 216 36" stroke="#9ca3af" strokeOpacity=".8" strokeWidth="2.2" strokeLinecap="round" />
+                  <path d="M4 66 C34 44, 62 50, 94 38 C122 28, 148 30, 178 18 C196 12, 208 12, 216 6 L216 80 L4 80 Z" fill="url(#fnt-area)" />
+                  <path d="M4 66 C34 44, 62 50, 94 38 C122 28, 148 30, 178 18 C196 12, 208 12, 216 6" stroke="#e5171c" strokeWidth="3" strokeLinecap="round" />
+                  <circle cx="216" cy="6" r="4.5" fill="#fff" stroke="#e5171c" strokeWidth="2.5" />
+                </svg>
+                <div className="relative mt-3 flex items-center justify-between gap-2 text-[0.62rem] font-bold uppercase tracking-wider text-neutral-400">
+                  <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#e5171c]" />Progress</span>
+                  <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#9ca3af]" />Old Habits</span>
                 </div>
               </div>
 
-              {/* Card 2: Training Intensity Ring */}
-              <div className="flex min-w-0 flex-col justify-between rounded-xl border border-white/10 bg-[#181920]/85 p-2.5 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.75)] backdrop-blur-xl sm:rounded-2xl sm:p-4 lg:p-5">
-                <span className="text-center text-[0.54rem] font-extrabold uppercase tracking-[0.08em] text-neutral-200 sm:text-[0.65rem] lg:text-[0.72rem] lg:tracking-[0.12em]">
-                  Training Intensity
-                </span>
-
-                <div className="my-1.5 flex items-center justify-center sm:my-2 lg:my-3">
-                  <div className="relative flex h-12 w-12 items-center justify-center sm:h-16 sm:w-16 lg:h-24 lg:w-24">
-                    <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
-                      <circle cx="50" cy="50" r="40" stroke="rgba(255,255,255,0.1)" strokeWidth="7" fill="none" />
-                      <circle
-                        cx="50"
-                        cy="50"
-                        r="40"
-                        stroke="#8b5cf6"
-                        strokeWidth="7"
-                        strokeLinecap="round"
-                        strokeDasharray="251.3"
-                        strokeDashoffset="20.1"
-                        fill="none"
-                      />
+              {/* Card 2: Training Intensity */}
+              <div className="group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-white/10 bg-[#171920] p-4 shadow-none  transition-all duration-300  hover:border-[#9ca3af]/60 sm:p-5">
+                <p className="relative text-[0.62rem] font-extrabold uppercase tracking-[0.14em] text-neutral-400">Training Intensity</p>
+                <div className="relative my-3 flex items-center justify-center">
+                  <div className="relative flex h-24 w-24 items-center justify-center sm:h-28 sm:w-28">
+                    <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" fill="none">
+                      <defs>
+                        <linearGradient id="fnt-ring" x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0" stopColor="#e5171c" />
+                          <stop offset="1" stopColor="#ff6b6b" />
+                        </linearGradient>
+                      </defs>
+                      <circle cx="50" cy="50" r="40" stroke="rgba(255,255,255,0.08)" strokeWidth="8" />
+                      <circle cx="50" cy="50" r="40" stroke="#e5171c" strokeWidth="8" strokeLinecap="round" strokeDasharray="251.3" strokeDashoffset="20.1" />
                     </svg>
-                    <span className="absolute text-sm font-extrabold tracking-tight text-white sm:text-base lg:text-2xl">
-                      92<span className="text-[0.52rem] font-bold text-neutral-400 sm:text-[0.65rem] lg:text-xs">%</span>
-                    </span>
+                    <span className="font-display absolute text-3xl font-black text-white">92<span className="text-xs font-bold text-neutral-400">%</span></span>
                   </div>
                 </div>
-
-                <div className="flex items-center justify-between gap-1 text-[0.5rem] font-bold uppercase tracking-wider text-neutral-400 sm:text-[0.58rem] lg:text-[0.65rem]">
+                <div className="relative flex items-center justify-between gap-2 text-[0.62rem] font-bold uppercase tracking-wider text-neutral-400">
                   <span>Progress</span>
-                  <span className="shrink-0 rounded border border-white/15 bg-white/5 px-1.5 py-0.5 text-[0.52rem] font-bold text-neutral-200 sm:text-[0.62rem] lg:px-2 lg:text-[0.68rem]">
-                    +20%
-                  </span>
+                  <span className="rounded-full bg-[#e5171c]/15 px-2 py-1 text-[#ff6b6b]">Example</span>
                 </div>
               </div>
             </div>
 
             {/* Right: Bold Condensed Headline + Concise Subtext + Sharp CTA */}
-            <div className="col-span-7 min-w-0 sm:col-span-6 lg:col-span-7 lg:ml-auto lg:max-w-xl lg:pb-6">
-
-              <h1 className="font-display mt-1.5 text-[1.25rem] font-black uppercase leading-[0.95] tracking-tight text-white sm:mt-3 sm:text-[2.35rem] md:text-[2.9rem] lg:text-[3.75rem] xl:text-[4rem]">
+            <div className="order-1 col-span-12 min-w-0 sm:order-none sm:col-span-6 lg:col-span-7 lg:ml-auto lg:max-w-xl lg:pb-6">
+              <h1 className="font-display mt-1.5 text-[2.35rem] font-black uppercase leading-[0.95] tracking-tight text-white sm:mt-3 sm:text-[2.35rem] md:text-[2.9rem] lg:text-[3.75rem] xl:text-[4rem]">
                 Personal Training Built For{' '}
-                <span className="text-[#ff5a26]">Real Results.</span>
+                <span className="text-[#e5171c]">Real Results.</span>
               </h1>
 
-              <p className="mt-2 max-w-[46ch] text-[0.68rem] leading-relaxed text-neutral-300 sm:mt-4 sm:text-sm lg:text-base">
-                Personalized workout splits, monthly check-ins, daily habit logs, and direct coach feedback—synced seamlessly across web and mobile.
+              <p className="mt-3 max-w-[46ch] text-[0.95rem] leading-relaxed text-neutral-300 sm:mt-4 sm:text-sm lg:text-base">
+                Workout splits, check-ins and coach feedback — one app, web and mobile.
               </p>
 
               <div className="mt-3.5 flex flex-wrap items-center gap-2 sm:mt-6 sm:gap-3 lg:mt-7 lg:gap-4">
                 <a
                   href="#portals"
-                  className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-blue px-3 text-[0.58rem] font-extrabold uppercase tracking-wider text-white shadow-lg transition-colors hover:bg-blue-deep sm:h-10 sm:px-5 sm:text-[0.7rem] lg:h-11 lg:px-7 lg:text-xs lg:tracking-widest"
+                  className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-md bg-[#e5171c] px-4 text-xs   sm:flex-none font-extrabold uppercase tracking-wider text-white transition-all hover:bg-[#c41016] sm:h-10 sm:px-5 sm:text-[0.7rem] lg:h-11 lg:px-7 lg:text-xs lg:tracking-widest"
                 >
                   <span>Explore Portals</span>
                   <span aria-hidden>↓</span>
                 </a>
                 <a
                   href="#tools"
-                  className="inline-flex h-8 items-center justify-center rounded-md border border-white/20 bg-white/5 px-3 text-[0.58rem] font-extrabold uppercase tracking-wider text-neutral-200 transition-colors hover:bg-white/10 hover:text-white sm:h-10 sm:px-5 sm:text-[0.7rem] lg:h-11 lg:px-6 lg:text-xs lg:tracking-widest"
+                  className="inline-flex h-12 flex-1 items-center justify-center rounded-md border border-white/25 bg-white/[0.06] px-4 text-xs  sm:flex-none font-extrabold uppercase tracking-wider text-neutral-200 transition-colors hover:bg-white/10 hover:text-white sm:h-10 sm:px-5 sm:text-[0.7rem] lg:h-11 lg:px-6 lg:text-xs lg:tracking-widest"
                 >
                   Interactive Tools
                 </a>
               </div>
+
+              <dl className="mt-6 grid grid-cols-3 divide-x divide-white/10 rounded-2xl border border-white/10 bg-white/[0.04] py-3  sm:mt-8 sm:py-4 [&>div]:px-3 sm:[&>div]:px-5">
+                {[['6', 'Check-in Types'], ['7/30/90', 'Day Tracking'], ['1', 'Account, Web + App']].map(([n, l]) => (
+                  <div key={l}>
+                    <dt className="font-display text-xl font-black text-white sm:text-2xl lg:text-3xl">{n}</dt>
+                    <dd className="mt-0.5 text-[0.6rem] font-bold uppercase tracking-wider text-neutral-400 sm:text-[0.65rem]">{l}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           </div>
         </section>
       </div>
 
+
+      {/* Focus areas */}
+      <div className="border-y border-white/10 bg-[#0d0e12]">
+        <ul className="mx-auto grid max-w-6xl grid-cols-2 divide-white/10 px-5 sm:grid-cols-3 sm:px-8 lg:grid-cols-6 lg:divide-x">
+          {[['strength', 'Strength'], ['hypertrophy', 'Hypertrophy'], ['fatloss', 'Fat Loss'], ['mobility', 'Mobility'], ['habits', 'Habits'], ['checkin', 'Check-ins']].map(([icon, label]) => (
+            <li key={label} className="flex items-center justify-center gap-3 py-5 lg:py-6">
+              <img src={`/images/icons/${icon}.svg`} alt="" className="h-6 w-6 opacity-90" />
+              <span className="text-sm font-semibold text-neutral-200">{label}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {/* Programs */}
+      <section id="programs" className="relative overflow-hidden bg-[#0d0e12] py-16 text-white sm:py-24">
+        <div className="relative mx-auto max-w-6xl px-5 sm:px-8">
+          <p className="text-xs font-extrabold uppercase tracking-widest text-[#ff6b6b]">Training Programs</p>
+          <h2 className="font-display !text-white mt-2 max-w-2xl text-3xl font-black uppercase leading-[1.02] sm:text-5xl">
+            Pick a goal. <span className="text-[#e5171c]">We build the plan.</span>
+          </h2>
+          <Reveal className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              ['strength', 'Strength', 'Progressive overload with tracked e1RM and auto PRs.'],
+              ['hypertrophy', 'Muscle Building', 'Volume-managed splits tuned to your recovery.'],
+              ['fatloss', 'Fat Loss', 'Training, steps and nutrition habits in one loop.'],
+              ['mobility', 'Mobility & Longevity', 'Move well, stay pain-free, train for decades.'],
+              ['habits', 'Daily Habits', 'Sleep, water and steps logged and reviewed.'],
+              ['checkin', 'Monthly Check-ins', 'Photos, measures and direct coach feedback.'],
+            ].map(([icon, title, desc], i) => (
+              <div key={title} className="group relative overflow-hidden rounded-2xl border border-white/10 bg-[#171920] p-6 transition-all  hover:border-[#e5171c]/60">
+                <span className="absolute right-4 top-3 font-display text-5xl font-black text-white/[0.04]">0{i + 1}</span>
+                <div className="flex h-14 w-14 items-center justify-center rounded-xl border border-[#e5171c]/30 bg-[#e5171c]/10">
+                  <img src={`/images/icons/${icon}.svg`} alt="" className="h-8 w-8" />
+                </div>
+                <h3 className="mt-5 text-lg font-extrabold !text-white">{title}</h3>
+                <div className="mt-5 h-0.5 w-8 bg-[#e5171c] transition-all group-hover:w-16" />
+              </div>
+            ))}
+          </Reveal>
+        </div>
+      </section>
+
+      {/* 1RM Calculator */}
+      <section id="calculator" className="bg-[#121317] py-16 text-white sm:py-24">
+        <div className="mx-auto max-w-6xl px-5 sm:px-8">
+          <OneRmCalc />
+        </div>
+      </section>
+
       {/* Section 1.2: Interactive Studio Tools (Card-Free Open Layout) */}
       <section id="tools" className="mx-auto max-w-6xl px-5 py-14 sm:px-8 sm:py-20">
         <HeroWorkspaceBento isSignedIn={isSignedIn} role={role} homeDest={homeDest} />
-      </section>
-
-      {/* Section 1.5: Interactive 3-Step Coaching Workflow */}
-      <section id="workflow" className="border-t border-rule bg-surface py-16 sm:py-22">
-        <div className="mx-auto max-w-6xl px-5 sm:px-8">
-          <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="text-xs font-extrabold uppercase tracking-widest text-blue-deep">Coaching Flow</p>
-              <h2 className="mt-1 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-                Built for how real coaching operates
-              </h2>
-            </div>
-            <p className="max-w-sm text-sm text-ink-2">
-              Click any step below to preview how onboarding, live set logging, and coach reviews work.
-            </p>
-          </div>
-
-          <WorkflowExplorer />
-        </div>
-      </section>
-
-      {/* Section 2: Full-Bleed Dark Capabilities Bento Grid */}
-      <section id="bento" className="bg-[#121317] py-16 text-white sm:py-24">
-        <div className="mx-auto max-w-6xl px-5 sm:px-8">
-          <div className="mb-10 flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pb-6">
-            <div>
-              <p className="text-xs font-extrabold uppercase tracking-widest text-[#ff8d6b]">Complete Coaching Suite</p>
-              <h2 className="mt-2 text-2xl font-bold text-white sm:text-3xl">
-                Every workflow in one unified system
-              </h2>
-            </div>
-            <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[0.7rem] font-bold uppercase tracking-widest text-neutral-300">
-              Coach · Client · Mobile
-            </span>
-          </div>
-
-          <div className="grid gap-5 md:grid-cols-2">
-            {/* Bento 1: Programs & Media */}
-            <Link
-              href={isSignedIn && role === 'ADMIN' ? '/programs' : '/login'}
-              className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#181a20] p-6 transition-all hover:-translate-y-0.5 hover:border-[#ff5a26]/50 hover:bg-[#1c1f27]"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-4">
-                  <span className="font-display text-3xl font-black text-[#ff6b3d]">15 MB</span>
-                  <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[0.68rem] font-bold uppercase tracking-widest text-neutral-300">
-                    Programs &amp; Media
-                  </span>
-                </div>
-                <h3 className="mt-4 text-lg font-bold text-white group-hover:text-[#ff8d6b]">
-                  Isolated client plans with guide attachments
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-neutral-300">
-                  Attach YouTube demos and PDF or Excel guides while keeping custom client edits safe.
-                </p>
-              </div>
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4">
-                <div className="flex flex-wrap gap-1.5 text-[0.68rem] font-semibold text-neutral-300">
-                  <span className="rounded-md bg-white/5 px-2 py-1">squat-cues.pdf</span>
-                  <span className="rounded-md bg-white/5 px-2 py-1">split-sheet.xlsx</span>
-                  <span className="rounded-md bg-[#ff5a26]/15 px-2 py-1 text-[#ff8d6b]">YouTube HD</span>
-                </div>
-                <span className="text-xs font-bold text-neutral-400 transition-transform group-hover:translate-x-1 group-hover:text-white">→</span>
-              </div>
-            </Link>
-
-            {/* Bento 2: Check-ins */}
-            <Link
-              href={isSignedIn && role === 'ADMIN' ? '/checkins' : '/login'}
-              className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#181a20] p-6 transition-all hover:-translate-y-0.5 hover:border-emerald-400/50 hover:bg-[#1c1f27]"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-4">
-                  <span className="font-display text-3xl font-black text-emerald-400">6 Types</span>
-                  <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[0.68rem] font-bold uppercase tracking-widest text-neutral-300">
-                    Check-ins
-                  </span>
-                </div>
-                <h3 className="mt-4 text-lg font-bold text-white group-hover:text-emerald-300">
-                  Monthly check-in cadence
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-neutral-300">
-                  Scheduled monthly forms paired with daily weight, steps, sleep, and hydration logs.
-                </p>
-              </div>
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4">
-                <div className="flex flex-wrap gap-1.5 text-[0.68rem] font-semibold text-neutral-300">
-                  {['Number', 'Scale', 'Yes/No', 'Text', 'Choice', 'Photo'].map((t) => (
-                    <span key={t} className="rounded-md bg-white/5 px-2 py-1">{t}</span>
-                  ))}
-                </div>
-                <span className="text-xs font-bold text-neutral-400 transition-transform group-hover:translate-x-1 group-hover:text-white">→</span>
-              </div>
-            </Link>
-
-            {/* Bento 3: Privacy */}
-            <Link
-              href={isSignedIn && role === 'ADMIN' ? '/clients' : '/login'}
-              className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#181a20] p-6 transition-all hover:-translate-y-0.5 hover:border-white/30 hover:bg-[#1c1f27]"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-4">
-                  <span className="font-display text-3xl font-black text-white">100%</span>
-                  <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[0.68rem] font-bold uppercase tracking-widest text-neutral-300">
-                    Privacy
-                  </span>
-                </div>
-                <h3 className="mt-4 text-lg font-bold text-white">Private client spaces</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-neutral-300">
-                  Clients see only their own workouts, measurements, messages, and progress photos.
-                </p>
-              </div>
-              <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4 text-[0.7rem] font-semibold text-neutral-300">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                  Strict RBAC + Argon2id + Token Rotation
-                </span>
-                <span className="text-xs font-bold text-neutral-400 transition-transform group-hover:translate-x-1 group-hover:text-white">→</span>
-              </div>
-            </Link>
-
-            {/* Bento 4: Tracker & PRs */}
-            <Link
-              href={isSignedIn && role === 'ADMIN' ? '/tracker' : '/login'}
-              className="group flex flex-col justify-between rounded-2xl border border-white/10 bg-[#181a20] p-6 transition-all hover:-translate-y-0.5 hover:border-[#ff5a26]/50 hover:bg-[#1c1f27]"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-4">
-                  <span className="font-display text-3xl font-black text-[#ff6b3d]">7 / 30 / 90</span>
-                  <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[0.68rem] font-bold uppercase tracking-widest text-neutral-300">
-                    Tracker &amp; PRs
-                  </span>
-                </div>
-                <h3 className="mt-4 text-lg font-bold text-white group-hover:text-[#ff8d6b]">
-                  Adherence matrix &amp; auto Epley PRs
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-neutral-300">
-                  Track completed sessions, tonnage, muscle sets, and e1RM progression at a glance.
-                </p>
-              </div>
-              <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4">
-                <div className="flex items-end gap-1.5 h-5" aria-hidden>
-                  {[40, 65, 50, 80, 70, 95, 85].map((h, i) => (
-                    <span
-                      key={i}
-                      className="w-2.5 rounded-t bg-[#ff5a26]/60 group-hover:bg-[#ff5a26] transition-colors"
-                      style={{ height: `${h}%` }}
-                    />
-                  ))}
-                </div>
-                <span className="text-xs font-bold text-neutral-400 transition-transform group-hover:translate-x-1 group-hover:text-white">→</span>
-              </div>
-            </Link>
-          </div>
-        </div>
       </section>
 
       {/* Section 3: Interactive Coach & Client Portals */}
@@ -321,112 +205,111 @@ export default async function HomePage() {
                 Engineered for serious coaching
               </h2>
             </div>
-            {isSignedIn ? (
-              <Link href={homeDest} className="btn btn-quiet btn-sm">
-                Open {homeLabel} →
-              </Link>
-            ) : null}
           </div>
 
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <div className="rounded-2xl border border-rule bg-paper/70 p-6 transition-colors hover:border-ink/25 hover:bg-surface">
               <p className="font-display text-4xl font-black text-ink sm:text-5xl">6</p>
               <p className="mt-2 text-xs font-extrabold uppercase tracking-wider text-ink-3">Check-in Question Types</p>
-              <p className="mt-1 text-xs text-ink-2">Number, scale, boolean, text, choice &amp; photo</p>
             </div>
-            <div className="rounded-2xl border border-rule bg-paper/70 p-6 transition-colors hover:border-blue/35 hover:bg-surface">
-              <p className="font-display text-4xl font-black text-blue sm:text-5xl">1RM</p>
+            <div className="rounded-2xl border border-rule bg-paper/70 p-6 transition-colors hover:border-ink/25 hover:bg-surface">
+              <p className="font-display text-4xl font-black text-ink sm:text-5xl">1RM</p>
               <p className="mt-2 text-xs font-extrabold uppercase tracking-wider text-ink-3">Automatic Epley PRs</p>
-              <p className="mt-1 text-xs text-ink-2">Computed live from every completed set</p>
             </div>
             <div className="rounded-2xl border border-rule bg-paper/70 p-6 transition-colors hover:border-ink/25 hover:bg-surface">
               <p className="font-display text-4xl font-black text-ink sm:text-5xl">90d</p>
               <p className="mt-2 text-xs font-extrabold uppercase tracking-wider text-ink-3">Adherence &amp; Volume Matrix</p>
-              <p className="mt-1 text-xs text-ink-2">7, 30, and 90-day client tracker windows</p>
             </div>
-            <div className="rounded-2xl border border-rule bg-paper/70 p-6 transition-colors hover:border-green/35 hover:bg-surface">
-              <p className="font-display text-4xl font-black text-green sm:text-5xl">24/7</p>
+            <div className="rounded-2xl border border-rule bg-paper/70 p-6 transition-colors hover:border-ink/25 hover:bg-surface">
+              <p className="font-display text-4xl font-black text-ink sm:text-5xl">1 API</p>
               <p className="mt-2 text-xs font-extrabold uppercase tracking-wider text-ink-3">Web &amp; Mobile Sync</p>
-              <p className="mt-1 text-xs text-ink-2">One REST API powering web and Flutter</p>
             </div>
           </div>
 
-          <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-rule-strong bg-paper px-6 py-6 sm:px-8">
-            <div>
-              <h3 className="text-lg font-bold text-ink sm:text-xl">Ready to manage your roster without spreadsheets?</h3>
-              <p className="mt-1 text-sm text-ink-2">Jump straight into your workspace or explore the interactive portals above.</p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <Link href={homeDest} className="btn btn-primary">
-                {isSignedIn ? `Open ${homeLabel} →` : 'Sign In to Workspace →'}
-              </Link>
-              <a href="#portals" className="btn btn-quiet">
-                Explore Portals ↑
-              </a>
-            </div>
-          </div>
         </div>
       </section>
 
       {/* Studio Footer */}
-      <footer className="bg-ink text-white">
-        <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8 sm:py-16">
-          <div className="grid gap-10 border-b border-white/10 pb-12 md:grid-cols-12">
-            <div className="md:col-span-4">
-              <Link href="/" className="inline-flex items-center gap-2.5">
-                <BrandMark dark className="h-8 w-8" />
-                <span className="text-lg font-extrabold tracking-tight text-white">Fit N Track</span>
-              </Link>
-              <p className="mt-4 max-w-xs text-sm leading-relaxed text-neutral-300">
-                Precision strength, habit, and check-in coaching platform built for coaches and their clients across web and mobile.
-              </p>
-              <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-semibold text-neutral-300">
-                <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                <span>Private Coach &amp; Client Workspace</span>
-              </div>
+      <footer className="bg-[#0b0c0f] text-white">
+        {/* CTA band */}
+        <div className="border-b border-white/10">
+          <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-12 sm:px-8 md:flex-row md:items-center md:justify-between">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#ff4d4d]">Get started</p>
+              <h2 className="font-display mt-2 text-3xl font-black uppercase leading-tight !text-white sm:text-4xl">
+                Train smarter. Track everything.
+              </h2>
             </div>
+            <div className="flex shrink-0 flex-wrap gap-3">
+              <Link href={homeDest} className="inline-flex h-12 items-center rounded-lg bg-[#e5171c] px-7 text-sm font-semibold text-white transition-colors hover:bg-[#c41016]">
+                {isSignedIn ? `Open ${homeLabel}` : 'Sign In'} →
+              </Link>
+              <a href="#programs" className="inline-flex h-12 items-center rounded-lg border border-white/20 px-7 text-sm font-semibold text-white transition-colors hover:border-white/50">
+                View Programs
+              </a>
+            </div>
+          </div>
+        </div>
 
-            <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-8">
-              <div>
-                <h3 className="text-xs font-extrabold uppercase tracking-widest text-neutral-400">Platform</h3>
-                <ul className="mt-4 space-y-2.5 text-sm text-neutral-300">
-                  <li><a href="#studio" className="hover:text-white">Studio Overview</a></li>
-                  <li><a href="#bento" className="hover:text-white">Capabilities</a></li>
-                  <li><a href="#portals" className="hover:text-white">Coach &amp; Client Portals</a></li>
-                  <li><a href="#modules" className="hover:text-white">Module Directory</a></li>
-                </ul>
-              </div>
-
-              <div>
-                <h3 className="text-xs font-extrabold uppercase tracking-widest text-neutral-400">Coach Suite</h3>
-                <ul className="mt-4 space-y-2.5 text-sm text-neutral-300">
-                  <li><Link href={isSignedIn && role === 'ADMIN' ? '/today' : '/login'} className="hover:text-white">Today &amp; Roster</Link></li>
-                  <li><Link href={isSignedIn && role === 'ADMIN' ? '/clients' : '/login'} className="hover:text-white">Clients &amp; Notes</Link></li>
-                  <li><Link href={isSignedIn && role === 'ADMIN' ? '/programs' : '/login'} className="hover:text-white">Programs &amp; Diff</Link></li>
-                  <li><Link href={isSignedIn && role === 'ADMIN' ? '/checkins' : '/login'} className="hover:text-white">Monthly Check-ins</Link></li>
-                </ul>
-              </div>
-
-              <div>
-                <h3 className="text-xs font-extrabold uppercase tracking-widest text-neutral-400">Client Hub</h3>
-                <ul className="mt-4 space-y-2.5 text-sm text-neutral-300">
-                  <li><Link href={isSignedIn && role === 'CLIENT' ? '/me' : '/login'} className="hover:text-white">Today Hub</Link></li>
-                  <li><Link href={isSignedIn && role === 'CLIENT' ? '/me/workouts' : '/login'} className="hover:text-white">Workouts &amp; Player</Link></li>
-                  <li><Link href={isSignedIn && role === 'CLIENT' ? '/me/checkins' : '/login'} className="hover:text-white">Check-ins &amp; Feedback</Link></li>
-                  <li><Link href={isSignedIn && role === 'CLIENT' ? '/me/progress' : '/login'} className="hover:text-white">Progress &amp; Photos</Link></li>
-                </ul>
-              </div>
+        {/* Main grid */}
+        <div className="mx-auto grid max-w-6xl gap-12 px-5 py-14 sm:px-8 lg:grid-cols-12">
+          <div className="lg:col-span-4">
+            <Link href="/" className="inline-flex items-center gap-3">
+              <BrandMark dark className="h-11 w-11" />
+              <span className="text-2xl font-bold tracking-tight text-white">Fit<span className="text-[#ff4d4d]">N</span>track</span>
+            </Link>
+            <p className="mt-5 max-w-xs text-sm leading-relaxed text-neutral-400">
+              The coaching platform for personal trainers and their clients — programs, check-ins and progress in one place.
+            </p>
+            <p className="mt-8 text-xs font-bold uppercase tracking-[0.2em] text-neutral-500">Platforms</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {[
+                ['Web', 'M3 5h18v12H3zM8 21h8M12 17v4'],
+                                ['Mobile App', 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2'],
+              ].map(([label, d]) => (
+                <span key={label} className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-neutral-200">
+                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+                  {label}
+                </span>
+              ))}
             </div>
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 text-xs text-neutral-400">
-            <p>© {new Date().getFullYear()} Fit N Track. Strength &amp; Habit Coaching Platform.</p>
-            <div className="flex flex-wrap items-center gap-4">
-              <span>Coach-Issued Accounts</span>
-              <span aria-hidden>·</span>
-              <span>Encrypted Sessions</span>
-              <span aria-hidden>·</span>
-              <span>Web &amp; Mobile</span>
+          <div className="grid grid-cols-2 gap-10 sm:grid-cols-3 lg:col-span-8">
+            {[
+              ['Explore', [['Home', '#studio'], ['Programs', '#programs'], ['1RM Calculator', '#calculator'], ['Product Tour', '#tools'], ['Portals', '#portals']]],
+              ['For Coaches', [['Today & Roster', '#portals'], ['Program Builder', '#portals'], ['Monthly Check-ins', '#portals'], ['Progress Tracker', '#portals'], ['Coaching Chat', '#portals']]],
+              ['For Clients', [['Daily Workouts', '#portals'], ['Habit Logging', '#portals'], ['Progress Photos', '#portals'], ['Personal Records', '#portals'], ['Coach Feedback', '#portals']]],
+            ].map(([title, items]) => (
+              <div key={title as string}>
+                <h3 className="text-xs font-bold uppercase tracking-[0.2em] !text-neutral-500">{title as string}</h3>
+                <ul className="mt-5 space-y-3.5">
+                  {(items as string[][]).map(([l, h]) => (
+                    <li key={l}>
+                      <a href={h} className="text-sm text-neutral-300 transition-colors hover:text-white">{l}</a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Bottom bar */}
+        <div className="border-t border-white/10">
+          <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 py-6 text-xs text-neutral-500 sm:px-8 md:flex-row md:items-center md:justify-between">
+            <p>© {new Date().getFullYear()} FitNtrack. All rights reserved.</p>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+              {[
+                ['Encrypted sessions', 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4'],
+                ['Private client data', 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'],
+                ['Coach-issued accounts', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0'],
+              ].map(([l, d]) => (
+                <span key={l} className="inline-flex items-center gap-1.5">
+                  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+                  {l}
+                </span>
+              ))}
             </div>
           </div>
         </div>
