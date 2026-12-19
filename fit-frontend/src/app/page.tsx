@@ -24,7 +24,7 @@ export default async function HomePage() {
         {/* Architectural Luxury Gym Photography + Smooth Charcoal Fade */}
         <div aria-hidden className="pointer-events-none absolute inset-0">
           <img
-            src="/images/hero-coaching.jpg"
+            src="/images/hero-gym.jpg"
             alt=""
             className="h-full w-full object-cover object-[35%_center] opacity-100 sm:object-[25%_center] lg:object-center"
           />

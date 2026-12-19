@@ -212,7 +212,7 @@ export default function LoginPage() {
       <section className="relative hidden overflow-hidden bg-[#121317] p-12 text-white lg:flex lg:flex-col lg:justify-between xl:p-16">
         <div aria-hidden className="pointer-events-none absolute inset-0">
           <img
-            src="/images/hero-coaching.jpg"
+            src="/images/hero-gym.jpg"
             alt=""
             className="h-full w-full object-cover object-left opacity-75"
           />
