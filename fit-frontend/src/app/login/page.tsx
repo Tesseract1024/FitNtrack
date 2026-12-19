@@ -131,9 +131,9 @@ function LoginForm() {
       const fallback = role === 'CLIENT' ? '/me' : '/today';
       const safeNext =
         next &&
-        next.startsWith('/') &&
-        !next.startsWith('//') &&
-        (role === 'CLIENT' ? next.startsWith('/me') : !next.startsWith('/me'))
+          next.startsWith('/') &&
+          !next.startsWith('//') &&
+          (role === 'CLIENT' ? next.startsWith('/me') : !next.startsWith('/me'))
           ? next
           : fallback;
       // Always clear any previous account's in-memory queries and SW runtime cache before navigating.
@@ -174,11 +174,10 @@ function LoginForm() {
             aria-label={showPassword ? 'Hide password' : 'Show password'}
             title={showPassword ? 'Hide password' : 'Show password'}
             style={{ position: 'absolute', right: '0.5rem', top: '50%', transform: 'translateY(-50%)' }}
-            className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
-              showPassword
-                ? 'bg-blue-tint text-blue hover:bg-blue/15'
-                : 'text-ink-3 hover:bg-surface-2 hover:text-ink'
-            }`}
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors ${showPassword
+              ? 'bg-blue-tint text-blue hover:bg-blue/15'
+              : 'text-ink-3 hover:bg-surface-2 hover:text-ink'
+              }`}
           >
             {showPassword ? (
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -213,9 +212,9 @@ export default function LoginPage() {
       <section className="relative hidden overflow-hidden bg-[#121317] p-12 text-white lg:flex lg:flex-col lg:justify-between xl:p-16">
         <div aria-hidden className="pointer-events-none absolute inset-0">
           <img
-            src="/icons/hero-athlete.jpg"
+            src="/images/hero-coaching.jpg"
             alt=""
-            className="h-full w-full object-cover object-center opacity-55"
+            className="h-full w-full object-cover object-left opacity-75"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#121317] via-[#121317]/45 to-[#121317]/75" />
         </div>

@@ -21,12 +21,12 @@ export default async function HomePage() {
     <div className="min-h-screen bg-paper text-ink">
       {/* Dark Athletic Hero */}
       <div className="relative flex min-h-[520px] flex-col justify-between overflow-hidden bg-[#121317] text-white sm:min-h-[600px] lg:min-h-[100dvh]">
-        {/* Background Athlete Photography + Smooth Charcoal Fade */}
+        {/* Architectural Luxury Gym Photography + Smooth Charcoal Fade */}
         <div aria-hidden className="pointer-events-none absolute inset-0">
           <img
-            src="/icons/hero-athlete.jpg"
+            src="/images/hero-coaching.jpg"
             alt=""
-            className="h-full w-full object-cover object-[30%_top] opacity-100 sm:object-[18%_center] lg:object-left"
+            className="h-full w-full object-cover object-[35%_center] opacity-100 sm:object-[25%_center] lg:object-center"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-transparent from-30% via-[#121317]/85 via-52% to-[#121317] sm:hidden" />
           <div className="absolute inset-0 hidden bg-gradient-to-r from-transparent via-[#121317]/70 to-[#121317]/90 sm:block lg:via-[#121317]/60" />
@@ -265,7 +265,7 @@ export default async function HomePage() {
             <div className="mt-3 flex flex-wrap gap-2">
               {[
                 ['Web', 'M3 5h18v12H3zM8 21h8M12 17v4'],
-                                ['Mobile App', 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2'],
+                ['Mobile App', 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2'],
               ].map(([label, d]) => (
                 <span key={label} className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-semibold text-neutral-200">
                   <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
